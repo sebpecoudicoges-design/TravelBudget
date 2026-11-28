@@ -181,10 +181,11 @@ function tbFriendlyAuthError(error) {
   return raw;
 }
 
-function tbSetAuthMessage(message, kind) {
+function tbSetAuthMessage(message, kind, modeDefault = false) {
   const elMsg = document.getElementById("auth-msg");
   if (!elMsg) return;
   elMsg.textContent = message || "";
+  elMsg.toggleAttribute("data-auth-mode-message", modeDefault);
   elMsg.classList.remove("error", "success");
   const resolved = kind || tbAuthMessageKind(message);
   if (resolved) elMsg.classList.add(resolved);
@@ -226,20 +227,24 @@ function tbEnsureAuthMarkup() {
       <section class="auth-hero">
         <div>
           <h2 id="auth-title">${tbAuthText("Ton budget, synchronise.", "Your budget, synced.")}</h2>
-          <p id="auth-subtitle">${tbAuthText("Connecte-toi pour retrouver tes voyages, wallets, documents, partages et analyses.", "Sign in to access your trips, wallets, documents, shared expenses and analysis.")}</p>
+          <p id="auth-subtitle"></p>
           <ul>
-            <li>${tbAuthText("Donnees protegees par Supabase Auth et RLS.", "Data protected by Supabase Auth and RLS.")}</li>
-            <li>${tbAuthText("Lecture hors ligne apres premiere synchronisation.", "Offline reading after first sync.")}</li>
-            <li>${tbAuthText("Invitations Trip et validations visibles dans les notifications.", "Trip invites and approvals visible in notifications.")}</li>
+            <li></li>
+            <li></li>
+            <li></li>
           </ul>
         </div>
         <p class="auth-muted" style="color:rgba(255,255,255,.70);"><img src="/pwa-icon.svg" width="20" height="20" alt="" style="vertical-align:middle;margin-right:.4rem">TravelBudget · ${window.TB_BUILD_LABEL || "V10"}</p>
       </section>
       <section class="auth-panel">
+        <div class="tb-auth-language" role="group" aria-label="${tbAuthText("Langue", "Language")}">
+          <button type="button" data-auth-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
+          <button type="button" data-auth-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+        </div>
         <div class="auth-tabs" role="tablist">
-          <button id="auth-tab-signin" class="auth-tab" type="button" onclick="setAuthMode('signin')">${tbAuthText("Connexion", "Sign in")}</button>
-          <button id="auth-tab-signup" class="auth-tab" type="button" onclick="setAuthMode('signup')">${tbAuthText("Creer compte", "Create account")}</button>
-          <button id="auth-tab-recovery" class="auth-tab" type="button" onclick="setAuthMode('recovery')">${tbAuthText("Mot de passe", "Password")}</button>
+          <button id="auth-tab-signin" class="auth-tab" type="button" onclick="setAuthMode('signin')"></button>
+          <button id="auth-tab-signup" class="auth-tab" type="button" onclick="setAuthMode('signup')"></button>
+          <button id="auth-tab-recovery" class="auth-tab" type="button" onclick="setAuthMode('recovery')"></button>
         </div>
         <div id="auth-msg" class="auth-msg"></div>
         <form class="auth-form" onsubmit="return submitAuthForm(event)">
@@ -248,11 +253,11 @@ function tbEnsureAuthMarkup() {
             <input id="auth-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@email.com" required />
           </div>
           <div id="auth-password-row" class="auth-field">
-            <label for="auth-pass">${tbAuthText("Mot de passe", "Password")}</label>
+            <label for="auth-pass"></label>
             <input id="auth-pass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
           </div>
           <div id="auth-confirm-row" class="auth-field" style="display:none;">
-            <label for="auth-pass-confirm">${tbAuthText("Confirmer le mot de passe", "Confirm password")}</label>
+            <label for="auth-pass-confirm"></label>
             <input id="auth-pass-confirm" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
           </div>
           <p id="auth-helper" class="auth-muted"></p>
@@ -265,13 +270,53 @@ function tbEnsureAuthMarkup() {
         <div class="auth-provider-row">
           <button class="btn auth-google-btn" type="button" onclick="signInWithProvider('google')" aria-label="${tbAuthText("Continuer avec Google", "Continue with Google")}" title="${tbAuthText("Continuer avec Google", "Continue with Google")}"><span class="auth-google-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9c.87-2.6 3.3-4.52 6.16-4.52z"/></svg></span></button>
         </div>
-        <p class="auth-muted auth-provider-note">${tbAuthText("Les providers externes necessitent d'etre actives cote Supabase Auth.", "External providers need to be enabled in Supabase Auth.")}</p>
+        <p class="auth-muted auth-provider-note"></p>
       </section>
     </div>`;
-  setAuthMode(tbAuthMode);
+  const language = box.querySelector(".tb-auth-language");
+  for (const button of language.querySelectorAll("[data-auth-lang]")) {
+    button.addEventListener("click", () => {
+      if (button.dataset.authLang !== window.tbGetLang()) window.tbSetLang(button.dataset.authLang);
+    });
+  }
+  (window.tbOnLangChange || []).push(tbRefreshAuthLanguage);
+  tbRefreshAuthLanguage();
 }
 
-function setAuthMode(mode, msg) {
+function tbRefreshAuthLanguage() {
+  const language = document.querySelector(".tb-auth-language");
+  if (!language) return;
+  const lang = window.tbGetLang();
+  language.setAttribute("aria-label", tbAuthText("Langue", "Language"));
+  for (const button of language.querySelectorAll("[data-auth-lang]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.authLang === lang));
+  }
+  const texts = [
+    ["#auth-subtitle", "Connecte-toi pour retrouver tes voyages, wallets, documents, partages et analyses.", "Sign in to access your trips, wallets, documents, shared expenses and analysis."],
+    [".auth-hero li:nth-child(1)", "Donnees protegees par Supabase Auth et RLS.", "Data protected by Supabase Auth and RLS."],
+    [".auth-hero li:nth-child(2)", "Lecture hors ligne apres premiere synchronisation.", "Offline reading after first sync."],
+    [".auth-hero li:nth-child(3)", "Invitations Trip et validations visibles dans les notifications.", "Trip invites and approvals visible in notifications."],
+    ["#auth-tab-signin", "Connexion", "Sign in"],
+    ["#auth-tab-signup", "Creer compte", "Create account"],
+    ["#auth-tab-recovery", "Mot de passe", "Password"],
+    ['label[for="auth-pass"]', "Mot de passe", "Password"],
+    ['label[for="auth-pass-confirm"]', "Confirmer le mot de passe", "Confirm password"],
+    [".auth-provider-note", "Les providers externes necessitent d'etre actives cote Supabase Auth.", "External providers need to be enabled in Supabase Auth."],
+  ];
+  for (const [selector, fr, en] of texts) {
+    const node = document.querySelector(selector);
+    if (node) node.textContent = tbAuthText(fr, en);
+  }
+  const google = document.querySelector(".auth-google-btn");
+  if (google) {
+    const name = tbAuthText("Continuer avec Google", "Continue with Google");
+    google.setAttribute("aria-label", name);
+    google.title = name;
+  }
+  setAuthMode(tbAuthMode, undefined, { preserveMessage: true });
+}
+
+function setAuthMode(mode, msg, { preserveMessage = false } = {}) {
   tbAuthMode = ["signin", "signup", "recovery"].includes(mode) ? mode : "signin";
   tbEnsureAuthMarkup();
   const copy = {
@@ -333,13 +378,15 @@ function setAuthMode(mode, msg) {
       ? tbAuthText("Google rattache le meme compte si Supabase recoit le meme email verifie.", "Google links to the same account when Supabase receives the same verified email.")
       : "";
   }
+  const message = document.getElementById("auth-msg");
+  if (preserveMessage && message?.textContent && !message.hasAttribute("data-auth-mode-message")) return;
   tbSetAuthMessage(msg || (
     tbAuthMode === "signin"
       ? tbAuthText("Connecte-toi pour synchroniser.", "Sign in to sync.")
       : tbAuthMode === "signup"
         ? tbAuthText("Cree ton compte pour demarrer.", "Create your account to get started.")
         : tbAuthText("On t'enverra un email de reinitialisation.", "We'll send you a password reset email.")
-  ));
+  ), undefined, !msg);
 }
 
 function showAuth(show, msg = "") {

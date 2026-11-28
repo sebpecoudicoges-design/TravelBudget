@@ -298,10 +298,7 @@ function fmtKPICompact(v) {
 }
 
 function projectedEndDisplayWithOptions(opts) {
-  // KPI "Fin période":
-  //   trésorerie actuelle (wallets) - prévision quotidienne (budget/jour) jusqu'à la fin
-  //   + optionnel: inclure les entrées/dépenses non payées/reçues (toggle)
-  // Par défaut, l'horizon = segment courant. opts.scope='period' => horizon = fin de période.
+  // Current wallets + optional pending cash - unused daily allowances.
 
   const includeUnpaid = !!opts?.includeUnpaid;
 const scopeRaw = String(opts?.scope || "segment");
@@ -312,11 +309,6 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
     const c = String(cur || "EUR").toUpperCase();
     if (c === "EUR") return 1;
 
-    // Period base currency: prefer period eurBaseRate (1 EUR = X BASE)
-    const periodBase = String(state?.period?.baseCurrency || "").toUpperCase();
-    const periodRate = Number(state?.period?.eurBaseRate);
-    if (periodBase && c === periodBase && Number.isFinite(periodRate) && periodRate > 0) return periodRate;
-
     // Segment override (fixed)
     if (typeof getBudgetSegmentForDate === "function") {
       const seg = getBudgetSegmentForDate(dateISO);
@@ -325,6 +317,10 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
       const segRate = Number(seg?.eurBaseRateFixed);
       if (segCur && c === segCur && segMode === "fixed" && Number.isFinite(segRate) && segRate > 0) return segRate;
     }
+
+    const periodBase = String(state?.period?.baseCurrency || "").toUpperCase();
+    const periodRate = Number(state?.period?.eurBaseRate);
+    if (periodBase && c === periodBase && Number.isFinite(periodRate) && periodRate > 0) return periodRate;
 
     // Live FX cache
     if (typeof window.fxGetEurRates === "function") {
@@ -349,7 +345,6 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
       } catch (_) {}
       return 0;
     }
-    // 1 EUR = r CUR => CUR -> EUR = / r
     return a / r;
   }
   function _tripNetBalancesEUR(dateISO, rangeStartISO, rangeEndISO) {
@@ -372,7 +367,6 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
     }) || 0;
   }
 
-  // Total wallets now in EUR
   let totalNowEUR = 0;
   for (const w of (state.wallets || [])) {
     const bal = (typeof window.tbGetWalletEffectiveBalance === "function")
@@ -382,10 +376,8 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
     totalNowEUR += _toEURSafe(bal, cur, todayISO);
   }
 
-  // Pending (unpaid/unreceived) in EUR
 const horizonStartISO = String(opts?.rangeStartISO || todayISO);
 
-// Horizon end (default: provided range end; else resolve from scope)
 let horizonEndISO = String(opts?.rangeEndISO || (state?.period?.end || todayISO));
 try {
   if (!opts?.rangeEndISO) {
@@ -409,7 +401,21 @@ try {
     ? ((Number(netPendingEUR(horizonStartISO, horizonEndISO)) || 0) + _tripNetBalancesEUR(todayISO, horizonStartISO, horizonEndISO))
     : 0;
 
-  // Forecast daily budget (sum of daily budgets) in EUR
+  // Do not reserve cash already counted in the wallet or pending total.
+  const budgetRules = window.Core.dailyBudgetRules;
+  const projectionRules = window.TBKpiProjectionRules;
+  const activeTravelId = String(state?.activeTravelId || "");
+  const transactions = (state.transactions || []).filter(tx => budgetRules.transactionMatchesTravel(tx, activeTravelId));
+  const walletIds = new Set((state.wallets || []).map(w => String(w.id)));
+  function _cashAlreadyAccounted(tx) {
+    const walletId = String(tx.walletId ?? tx.wallet_id ?? "");
+    return (walletIds.has(walletId) && budgetRules.transactionAffectsCash(tx)) || (
+      includeUnpaid && _kpiIsCashPendingProjectionTx(tx)
+      && projectionRules?.pendingTxOverlaps?.(tx, horizonStartISO, horizonEndISO)
+    );
+  }
+
+  // Do not reserve unused allowances for elapsed days.
   let forecastEUR = 0;
   const start = parseISODateOrNull(todayISO);
   const end = parseISODateOrNull(horizonEndISO);
@@ -422,9 +428,12 @@ try {
         if (ds === todayISO && typeof getDailyBudgetInfoForDate === "function") {
           const info = getDailyBudgetInfoForDate(ds);
           const infoCur = String(info?.baseCurrency || '').toUpperCase();
-          const remaining = Number(info?.remaining);
+          const configuredDaily = Number(info?.daily);
           if (infoCur) cur = infoCur;
-          if (Number.isFinite(remaining)) daily = Math.max(0, remaining);
+          if (Number.isFinite(configuredDaily)) {
+            // Keep today's income offsets.
+            daily = configuredDaily - (info?.rows || []).reduce((sum, row) => sum + Math.min(0, Number(row.amountBase) || 0), 0);
+          }
         } else if (typeof getBudgetSegmentForDate === "function") {
           const seg = getBudgetSegmentForDate(ds);
           if (seg) {
@@ -437,8 +446,8 @@ try {
       } catch (_) {}
 
       const dailyEUR = _toEURSafe(Math.max(0, daily), cur, ds);
-      forecastEUR += ds === todayISO ? dailyEUR : window.Core.dailyBudgetRules.remainingCashBudgetForDate({
-        transactions: state.transactions || [], dateISO: ds, dailyBudget: dailyEUR,
+      forecastEUR += window.Core.dailyBudgetRules.remainingCashBudgetForDate({
+        transactions, dateISO: ds, dailyBudget: dailyEUR, isCashAccounted: _cashAlreadyAccounted,
         convertAmount: (amount, currency) => _toEURSafe(amount, currency, ds),
       });
     });
