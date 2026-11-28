@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `bce4a42ab07bba799b9052258a670a9e60129832`
-> Empreinte du snapshot : `c6120ffbb228d4ed6aab47829e1d61c1d992047946ce7ce12a29a39af88866fc`
-> Généré le : `2026-11-28T08:41:08.227Z`
+> Commit analysé : `917b2ac84d1a972c3647356708adc1d0db3b5ff5`
+> Empreinte du snapshot : `1c8970054e57cc7c38a7e0e3b7623429e0577d1c67d513139114f6dc43e6ed41`
+> Généré le : `2026-11-28T23:07:23.822Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 65 |
-| Fichiers de tests | 219 |
+| Fichiers de tests | 221 |
 | Migrations Supabase | 176 |
 | Fonctions Edge | 14 |
 | Projet Android présent | Oui |
@@ -379,6 +379,7 @@ Modules :
 - `tests/e2e/android-release.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
+- `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
@@ -403,6 +404,7 @@ Modules :
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
+- `tests/e2e/wallet-period-projection.spec.js`
 
 ### Tous les fichiers de tests
 
@@ -475,6 +477,7 @@ Modules :
 - `tests/e2e/android-release.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
+- `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
@@ -499,6 +502,7 @@ Modules :
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
+- `tests/e2e/wallet-period-projection.spec.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`
 - `tests/features/accounting/accountingData.test.js`
 - `tests/features/accounting/accountingDebts.test.js`

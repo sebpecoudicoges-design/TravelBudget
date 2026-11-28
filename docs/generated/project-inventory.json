@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "bce4a42ab07bba799b9052258a670a9e60129832",
-  "snapshotFingerprint": "c6120ffbb228d4ed6aab47829e1d61c1d992047946ce7ce12a29a39af88866fc",
-  "generatedAt": "2026-11-28T08:41:08.227Z",
+  "commit": "917b2ac84d1a972c3647356708adc1d0db3b5ff5",
+  "snapshotFingerprint": "1c8970054e57cc7c38a7e0e3b7623429e0577d1c67d513139114f6dc43e6ed41",
+  "generatedAt": "2026-11-28T23:07:23.822Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.403"
@@ -353,6 +353,7 @@
     "tests/e2e/android-release.spec.js",
     "tests/e2e/asset-budget-loading.spec.js",
     "tests/e2e/assistant-ai.spec.js",
+    "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
@@ -377,6 +378,7 @@
     "tests/e2e/wallet-currency-ui.spec.js",
     "tests/e2e/wallet-journal.spec.js",
     "tests/e2e/wallet-layout.spec.js",
+    "tests/e2e/wallet-period-projection.spec.js",
     "tests/features/accounting/accountingChargeRegression.test.js",
     "tests/features/accounting/accountingData.test.js",
     "tests/features/accounting/accountingDebts.test.js",
@@ -568,6 +570,7 @@
     "tests/e2e/android-release.spec.js",
     "tests/e2e/asset-budget-loading.spec.js",
     "tests/e2e/assistant-ai.spec.js",
+    "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
@@ -591,7 +594,8 @@
     "tests/e2e/trip-localization.spec.js",
     "tests/e2e/wallet-currency-ui.spec.js",
     "tests/e2e/wallet-journal.spec.js",
-    "tests/e2e/wallet-layout.spec.js"
+    "tests/e2e/wallet-layout.spec.js",
+    "tests/e2e/wallet-period-projection.spec.js"
   ],
   "supabaseMigrations": [
     "supabase/migrations/202605240001_app_error_logs.sql",

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as dailyBudgetRules from '../../src/core/dailyBudgetRules.js';
 
-const boat = { type: 'expense', amount: 226.26, currency: 'EUR', pay_now: true, affects_budget: true, out_of_budget: false, date_start: '2026-10-18', budget_date_start: '2026-12-09', budget_date_end: '2026-12-14' };
+const boat = { type: 'expense', amount: 226.26, wallet_id: 'wallet-1', currency: 'EUR', pay_now: true, affects_budget: true, out_of_budget: false, date_start: '2026-10-18', budget_date_start: '2026-12-09', budget_date_end: '2026-12-14' };
 const stay = { ...boat, amount: 327.75, date_start: '2026-10-19', budget_date_end: '2026-12-11' };
 const remaining = (transactions, dateISO, dailyBudget = 100) => dailyBudgetRules.remainingCashBudgetForDate({ transactions, dateISO, dailyBudget });
 
@@ -30,9 +30,9 @@ describe('paid future budget cash projection', () => {
     const source = fs.readFileSync('public/legacy/js/11_kpi_render_micro_animation.js', 'utf8');
     const fn = source.slice(source.indexOf('function projectedEndDisplayWithOptions('), source.indexOf('function _toBaseForDate('));
     const context = {
-      state: { period: { baseCurrency: 'EUR', end: '2026-12-14', dailyBudgetBase: 100 }, wallets: [{ balance: 1000, currency: 'EUR' }], transactions: [] },
+      state: { period: { baseCurrency: 'EUR', end: '2026-12-14', dailyBudgetBase: 100 }, wallets: [{ id: 'wallet-1', balance: 1000, currency: 'EUR' }], transactions: [] },
       window: { Core: { dailyBudgetRules }, getDisplayDateISO: () => '2026-12-08' },
-      getDailyBudgetInfoForDate: () => ({ remaining: 100, baseCurrency: 'EUR' }),
+      getDailyBudgetInfoForDate: () => ({ daily: 100, baseCurrency: 'EUR' }),
       getBudgetSegmentForDate: () => ({ dailyBudgetBase: 100, baseCurrency: 'EUR' }),
       parseISODateOrNull: (s) => new Date(`${s}T00:00:00Z`),
       toLocalISODate: (d) => d.toISOString().slice(0, 10),
@@ -50,9 +50,16 @@ describe('paid future budget cash projection', () => {
     // A horizon before the allocated dates must still show the cash already paid.
     expect(context.projectedEndDisplayWithOptions({ rangeEndISO: '2026-12-08' })).toBeCloseTo(345.99);
   });
+  it('allows a cash forecast to reserve only pending expenses already counted in its net', () => {
+    const expense = { ...boat, pay_now: false, amount: 60 };
+    expect(remaining([expense], '2026-12-10')).toBe(100);
+    expect(dailyBudgetRules.remainingCashBudgetForDate({
+      transactions: [expense], dateISO: '2026-12-10', dailyBudget: 100, isCashAccounted: (tx) => tx === expense,
+    })).toBe(90);
+  });
   it('routes both the cashflow curve and KPI through the shared rule', () => {
     for (const file of ['11_kpi_render_micro_animation.js', '27_cashflow_curve.js']) {
-      expect(fs.readFileSync(`public/legacy/js/${file}`, 'utf8')).toContain('dailyBudgetRules.remainingCashBudgetForDate');
+      expect(fs.readFileSync(`public/legacy/js/${file}`, 'utf8')).toContain('remainingCashBudgetForDate');
     }
   });
 });

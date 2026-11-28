@@ -421,8 +421,10 @@
       background:rgba(0,0,0,.55);
       display:none;
       z-index:50;
+      overflow-y:auto;
     }
     .auth-box{
+      box-sizing:border-box;
       width:min(900px, calc(100vw - 32px));
       margin:7vh auto 0;
       background: rgba(255,255,255,.85);
@@ -445,17 +447,21 @@
     .auth-hero ul{margin:22px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;}
     .auth-hero li{display:flex;gap:10px;align-items:flex-start;color:rgba(255,255,255,.88);font-weight:700;font-size:13px;}
     .auth-hero li:before{content:"";width:8px;height:8px;border-radius:999px;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18);margin-top:5px;flex:0 0 auto;}
-    .auth-panel{display:flex;flex-direction:column;gap:14px;}
+    .auth-panel{display:flex;flex-direction:column;gap:14px;min-width:0;}
+    .tb-auth-language{align-self:flex-end;display:flex;gap:4px;}
+    .tb-auth-language button{min-width:44px;min-height:44px;border:1px solid var(--tb-line);border-radius:var(--tb-radius-sm);background:var(--tb-surface);color:var(--tb-ink);font:inherit;font-size:12px;font-weight:800;cursor:pointer;}
+    .tb-auth-language button[aria-pressed="true"]{background:var(--tb-surface-soft);text-decoration:underline;text-underline-offset:.22em;}
+    .tb-auth-language button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
     .auth-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:5px;border:1px solid var(--border);border-radius:16px;background:rgba(148,163,184,.10);}
     .auth-tab{border:none;border-radius:12px;background:transparent;color:var(--muted);font-weight:900;padding:10px;cursor:pointer;}
     .auth-tab.active{background:var(--card);color:var(--text);box-shadow:0 8px 20px rgba(15,23,42,.08);}
     .auth-form{display:flex;flex-direction:column;gap:12px;}
     .auth-field{display:flex;flex-direction:column;gap:7px;}
     .auth-field label{font-size:12px;font-weight:900;color:var(--muted);}
-    .auth-field input{width:100%;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);padding:12px 13px;font:inherit;}
+    .auth-field input{box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);padding:12px 13px;font:inherit;}
     .auth-actions{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px;}
     .auth-provider-row{display:flex;gap:10px;flex-wrap:wrap;}
-    .auth-provider-row .btn{flex:1;min-width:180px;}
+    .auth-provider-row .btn{flex:1;min-width:0;}
     .auth-google-btn{display:inline-flex;align-items:center;justify-content:center;gap:0;min-height:48px;}
     .auth-google-mark{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:999px;background:#fff;border:1px solid rgba(15,23,42,.10);box-shadow:0 5px 16px rgba(15,23,42,.14);}
     .auth-google-mark svg{width:24px;height:24px;display:block;}
@@ -476,7 +482,7 @@
     body.tb-capacitor-app .auth-hero ul{display:none!important;}
     body.tb-capacitor-app .auth-panel{gap:8px!important;}
     body.tb-capacitor-app .auth-tabs{grid-template-columns:1fr 1fr 1fr!important;gap:3px!important;padding:3px!important;border-radius:13px!important;}
-    body.tb-capacitor-app .auth-tab{padding:7px 3px!important;font-size:11px!important;border-radius:10px!important;line-height:1.05!important;white-space:nowrap!important;}
+    body.tb-capacitor-app .auth-tab{padding:7px 3px!important;font-size:11px!important;border-radius:10px!important;line-height:1.05!important;white-space:normal!important;}
     body.tb-capacitor-app .auth-msg{font-size:11px!important;line-height:1.25!important;padding:8px 10px!important;border-radius:12px!important;margin:0!important;}
     body.tb-capacitor-app .auth-form{gap:8px!important;}
     body.tb-capacitor-app .auth-field{gap:4px!important;}
@@ -500,7 +506,7 @@
       .auth-hero ul{display:none!important;}
       .auth-panel{gap:10px!important;}
       .auth-tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;border-radius:14px!important;}
-      .auth-tab{padding:8px 4px!important;font-size:11px!important;white-space:nowrap!important;}
+      .auth-tab{padding:8px 4px!important;font-size:11px!important;white-space:normal!important;}
       .auth-msg{font-size:12px!important;padding:9px 10px!important;}
       .auth-form{gap:10px!important;}
       .auth-field{gap:5px!important;}
