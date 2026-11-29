@@ -15,7 +15,7 @@ try {
     grant usage on schema auth to authenticated, anon;
     insert into auth.users values ('${a}'), ('${b}');
   `);
-  await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261128233731_financial_portfolio.sql', import.meta.url), 'utf8'));
+  await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261129042535_financial_portfolio.sql', import.meta.url), 'utf8'));
   await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${a}',false);`);
   await db.query("insert into financial_portfolios values ($1,1,'[]')", [a]);
   assert.equal((await db.query('select count(*)::integer as n from financial_portfolios')).rows[0].n, 1);
