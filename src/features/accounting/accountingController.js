@@ -26,7 +26,7 @@ export function installAccountingRuntime(win = window) {
     const inScope = r => !(r.travel_id || r.travelId) || String(r.travel_id || r.travelId) === String(win.state.activeTravelId);
     const assets = data.assets.filter(inScope);
     const transactions = data.transactions.filter(t => needsAccountingTransaction(t, ui.start, ui.end, today) || needsAccountingTransaction(t, priorYear(ui.start), priorYear(ui.end), today));
-    const rows = [...transactions, ...data.wallets, ...assets, ...(data.tripBalances || [])];
+    const rows = [...transactions, ...data.wallets, ...assets, ...(data.tripBalances || []), ...(data.financialPortfolio || [])];
     const dates = [today, ...assets.map(a => a.purchase_date), ...transactions.map(t => accountingFxDate(t, today))];
     root().innerHTML = '<p role="status">Consolidation avec les taux FX journaliers…</p>';
     const fx = await loadAccountingFx({ currencies: ui.mode === 'native' ? [] : [...rows.map(r => r.currency), ...Object.keys(settings.balances || {}), ...(settings.debts || []).map(d => d.currency), ...(settings.positions || []).map(p => p.currency)], target: ui.currency, dates, today, offline: win.tbIsOfflineMode?.() === true, manualRates: snapshot.manualRates || {}, signal: request.signal });
@@ -36,7 +36,7 @@ export function installAccountingRuntime(win = window) {
   function draw() {
     if (!root() || !data || !ui || identity() !== scope) return;
     const today = data.asOf || localToday();
-    const currencies = [...new Set([ui.currency, ...(settings.debts || []), ...(data.transactions || []), ...(data.wallets || []), ...(data.tripBalances || []), ...(data.assets || [])].map(r => typeof r === 'string' ? r : r.currency).filter(Boolean).map(c => String(c).toUpperCase()))].sort();
+    const currencies = [...new Set([ui.currency, ...(settings.debts || []), ...(data.transactions || []), ...(data.wallets || []), ...(data.tripBalances || []), ...(data.financialPortfolio || []), ...(data.assets || [])].map(r => typeof r === 'string' ? r : r.currency).filter(Boolean).map(c => String(c).toUpperCase()))].sort();
     const options = { ...ui, settings, today, travelId: win.state.activeTravelId };
     const report = buildAccountingReport(data, options);
     const previous = buildAccountingReport(data, { ...options, start: priorYear(ui.start), end: priorYear(ui.end) });

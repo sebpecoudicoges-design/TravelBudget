@@ -1,3 +1,4 @@
+import { isReclassifiedAsset, safeWalletLink, summarizeEnvelope } from '../portfolio/portfolioRules.js';
 import { hasTripPaymentOrigin } from '../../core/tripPaymentOrigin.js';
 import { positionLedger, assetRattachements } from './accountingPositions.js';
 import { debtLedger } from './accountingDebts.js';
@@ -57,6 +58,21 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     if (result.amount === null && Number.isFinite(value)) missingFx.add(`${from}/${currency} ${at}`);
     return result;
   };
+  const portfolio = data.financialPortfolio || [];
+  const linkedInvestments = new Map();
+  const ambiguousInvestmentLinks = new Set();
+  for (const envelope of portfolio) for (const movement of envelope.movements) {
+    if (!['wallet-in','wallet-out'].includes(movement.kind) || !movement.txId) continue;
+    if (linkedInvestments.has(movement.txId)) ambiguousInvestmentLinks.add(movement.txId);
+    linkedInvestments.set(movement.txId, { envelope, movement });
+  }
+  if (data.financialPortfolio === null) warnings.add('Placements hors trésorerie indisponibles : bilan incomplet.');
+  const investmentRows = portfolio.filter(e => e.opening.date <= today && selected(e)).map(e => {
+    const { current, latest } = summarizeEnvelope(e, today);
+    return { id:`investment:${e.id}`, sourceId:e.id, sourceType:'investment', label:e.label,
+      account:e.type === 'equity' ? '261000' : '271000', date:today, ...convert(current / 100, currencyOf(e), today),
+      explanation:`Placement à l’échelle du compte, hors trésorerie. Dernier relevé : ${latest.date} ; mouvements ultérieurs inclus.` };
+  });
   const addExcluded = (tx, reason) => excluded.push({ id: `tx:${tx.id}`, sourceId: tx.id, sourceType: 'transaction', label: tx.label || tx.category || 'Transaction', date: String(tx.dateStart ?? tx.date_start ?? '').slice(0, 10), amount: Number(tx.amount), currency: currencyOf(tx), reason });
   const addAccrual = (tx, value, side, account, label) => {
     if (value === 0) return;
@@ -67,8 +83,15 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     const window = budgetWindow(tx), cashDate = String(tx.cashDate || tx.dateStart || tx.date_start || '').slice(0, 10);
     const principal = ledger.principalByTransaction.get(String(tx.id)) || 0;
     const amount = round(Number(tx.amount) - principal), txLinks = links.filter(l => String(l.transaction_id) === String(tx.id));
+    const investment = linkedInvestments.get(String(tx.id));
+    const validInvestment = investment && !ambiguousInvestmentLinks.has(String(tx.id)) && !txLinks.length && !principal
+      && !positions.claimed.has(String(tx.id)) && !ledger.fundingTransactions.has(String(tx.id))
+      && investment.movement.date <= today && safeWalletLink(tx, investment.movement.kind, investment.envelope.currency, investment.movement.date)
+      && Math.round(Number(tx.amount) * 100) === Math.abs(investment.movement.cents);
+    if (investment && !validInvestment) warnings.add('Certains transferts de placements ne correspondent plus à l’opération Wallet.');
     let reason = '';
-    if (internalAccounting(tx)) reason = 'Mouvement interne de trésorerie exclu';
+    if (validInvestment) reason = 'Transfert Wallet / placement hors trésorerie, hors résultat';
+    else if (internalAccounting(tx)) reason = 'Mouvement interne de trésorerie exclu';
     else if (positions.claimed.has(String(tx.id))) reason = 'Capital rattaché à une caution ou créance, hors résultat';
     else if (ledger.fundingTransactions.has(String(tx.id))) reason = 'Emprunt reçu affecté à une dette, hors revenus';
     else if (!window) { reason = 'Dates budgétaires invalides'; warnings.add('Des dates budgétaires sont invalides : résultat et bilan à vérifier.'); }
@@ -116,7 +139,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     const accumulated = schedule.filter(r => r.date <= today).at(-1)?.cumulative || 0;
     const assetFx = convert(gross, currencyOf(asset), asset.purchase_date);
     const accumulatedFx = convert(accumulated, currencyOf(asset), asset.purchase_date).amount;
-    assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
+    if (!isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
     for (const row of schedule.filter(r => r.date >= start && r.date <= end && r.date <= today && r.amount > 0)) {
       const conversion = convert(row.amount, currencyOf(asset), asset.purchase_date);
       const cumulative = convert(row.cumulative, currencyOf(asset), asset.purchase_date).amount;
@@ -170,7 +193,8 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   const trackedDebt = sum(debtRows);
   const debt = sum([{ amount: declaredDebt }, { amount: accrualLiabilities }, { amount: trackedDebt }, { amount: tripDebt }]);
   const receivable = sum([{ amount: positionAssets }, { amount: declaredReceivable }, { amount: accrualAssets }, { amount: tripReceivable }]);
-  const netAssets = sum(assetRows);
+  const investments = data.financialPortfolio === null ? null : sum(investmentRows);
+  const netAssets = sum([...assetRows, { amount: investments }]);
   const netWorth = [cash, debt, receivable, netAssets].every(Number.isFinite) ? round(cash + netAssets + receivable - debt) : null;
   const availableCash = sum(walletRows.filter(w => w.amount === null || w.amount >= 0));
   const overdraft = sum(walletRows.filter(w => w.amount === null || w.amount < 0).map(w => ({ amount: w.amount === null ? null : -w.amount })));
@@ -179,7 +203,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   const confirmedEquity = equityMode === 'calculated' ? netWorth : unconfirmed.length ? null : declaredEquity;
   const totalFunding = sum([{ amount: confirmedEquity }, { amount: liabilities }]);
   const knownSum = rows => sum(rows.filter(r => Number.isFinite(r.amount)));
-  const knownAssets = knownSum([...positionRows, ...tripRows.filter(t => t.side === 'asset'), ...walletRows.filter(w => w.amount >= 0), ...assetRows, ...accrualRows.filter(r => r.side === 'asset'), ...declaredRows.filter(r => r.key === 'receivable')]);
+  const knownAssets = knownSum([...positionRows, ...tripRows.filter(t => t.side === 'asset'), ...walletRows.filter(w => w.amount >= 0), ...assetRows, ...investmentRows, ...accrualRows.filter(r => r.side === 'asset'), ...declaredRows.filter(r => r.key === 'receivable')]);
   const knownFunding = knownSum([{ amount: confirmedEquity }, ...tripRows.filter(t => t.side === 'liability'), ...debtRows, ...walletRows.filter(w => w.amount < 0).map(w => ({ amount: -w.amount })), ...accrualRows.filter(r => r.side === 'liability'), ...declaredRows.filter(r => r.key === 'debt')]);
   const balanceGap = totalAssets !== null && totalFunding !== null ? round(totalAssets - totalFunding) : null;
   const periodDays = Math.floor((Date.parse(end < today ? end : today) - Date.parse(start)) / 86400000) + 1;
@@ -196,5 +220,5 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   if (reviewCount) warnings.add(`${reviewCount} mouvement(s) à classer ou à confirmer dans le paramétrage.`);
   const indicators = financialIndicators({ entries, income, expenses, depreciation, cash, totalAssets, liabilities, confirmedEquity, netAssets, availableCash, result, periodDays });
   const balanceStatus = balanceGap === null ? 'incomplete' : balanceGap !== 0 ? 'unbalanced' : warnings.size || data.partial ? 'review' : equityMode === 'calculated' ? 'calculated' : 'balanced';
-  return { positionRows, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
+  return { positionRows, investmentRows, investments, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
 }

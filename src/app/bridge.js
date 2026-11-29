@@ -58,18 +58,18 @@ window.Core.walletBalanceRules = walletBalanceRules;
 window.Core.assetRules = assetRules;
 window.tbAssetBudgetTransactionsForRange = (start, end, travelId = window.state?.activeTravelId || window.state?.period?.travel_id || '') => assetRules.buildAssetBudgetTransactions({
   assets: (window.state?.assets || []).filter(asset => !travelId || !asset.travel_id || String(asset.travel_id) === String(travelId)),
-  owners: window.state?.assetOwners || [], rangeStart: start, rangeEnd: end,
+  owners: window.state?.assetOwners || [], disposals: window.state?.assetBudgetDisposals || [], userId: window.sbUser?.id || '', rangeStart: start, rangeEnd: end,
 });
 let assetBudgetScope = 0;
 window.addEventListener('tb:auth_scope_changed', () => {
   assetBudgetScope += 1;
-  if (window.state) { window.state.assets = []; window.state.assetOwners = []; }
+  if (window.state) { window.state.assets = []; window.state.assetOwners = []; window.state.assetBudgetDisposals = []; }
 });
 window.tbLoadAssetBudgetData = async () => {
   const scope = assetBudgetScope;
   const state = window.state;
   const { loadAssetBudgetData } = await bridgeModules.load('assetBudgetData');
-  return loadAssetBudgetData({ client: window.sb, state,
+  return loadAssetBudgetData({ client: window.sb, state, userId:window.sbUser?.id || '',
     offline: navigator.onLine === false || window.tbIsOfflineMode?.(),
     isCurrent: () => scope === assetBudgetScope && state === window.state,
   });

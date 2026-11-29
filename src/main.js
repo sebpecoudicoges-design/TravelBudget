@@ -27,6 +27,7 @@ const deferredModules = createModuleRegistry({
   kpiCashRules: ['/src/features/kpi/kpiCashRules.js', () => import('./features/kpi/kpiCashRules.js')],
   nutritionView: ['/src/features/nutrition/nutritionView.js', () => import('./features/nutrition/nutritionView.js')],
   assetView: ['/src/features/assets/assetView.js', () => import('./features/assets/assetView.js')],
+  portfolioView: ['/src/features/portfolio/portfolioView.js', () => import('./features/portfolio/portfolioView.js')],
   workView: ['/src/features/work/workView.js', () => import('./features/work/workView.js')],
   subscriptionRules: ['/src/core/subscriptionRules.js', () => import('./core/subscriptionRules.js')],
   subscriptionView: ['/src/features/subscriptions/subscriptionView.js', () => import('./features/subscriptions/subscriptionView.js')],
@@ -323,6 +324,7 @@ const domainModules = createRetryableLoader(async key => {
   }
   if (key === 'assets') {
     const assetView = await deferredModules.load('assetView');
+    deferredModules.load('portfolioView').then(view => view.installPortfolio(window)).catch(() => {});
     window.UI.assetView = {
       ...(window.UI.assetView || {}),
       ...assetView,

@@ -1,3 +1,4 @@
+import { validatePortfolio } from '../portfolio/portfolioData.js';
 import { computeWalletBalanceRows } from '../../core/walletBalanceRules.js';
 
 export async function readPages(query, orderBy = ['id']) {
@@ -12,6 +13,13 @@ export async function readPages(query, orderBy = ['id']) {
   }
 }
 
+async function readFinancialPortfolio(client, userId) {
+  const rows = await readPages(() => client.from('financial_portfolios').select('user_id,entries').eq('user_id',userId), ['user_id']);
+  if (!rows.length) return [];
+  if (rows.length !== 1 || rows[0].user_id !== userId) throw new Error('Portefeuille financier indisponible.');
+  return validatePortfolio(rows[0].entries);
+}
+
 // Read-only; RLS is retained and account/travel filters bound the requested data.
 export async function loadAccountingData({ client, userId, travelId }) {
   if (!client || !userId || !travelId) throw new Error('Compte ou voyage indisponible.');
@@ -21,13 +29,14 @@ export async function loadAccountingData({ client, userId, travelId }) {
     readPages(() => client.from('assets').select('*').eq('user_id', userId)),
     readPages(() => client.from('asset_transaction_links').select('*').eq('user_id', userId)),
     readPages(() => client.from('v_trip_user_net_balances').select('trip_id,trip_name,currency,net'), ['trip_id', 'currency']),
+    readFinancialPortfolio(client, userId),
   ]);
   const failure = results.slice(0,4).find(r => r.status === 'rejected');
   if (failure) throw failure.reason;
   const [transactions, wallets, assets, links] = results.map(r => r.value);
   const owners = [];
   for (let i = 0; i < assets.length; i += 100) owners.push(...await readPages(() => client.from('asset_owners').select('*').in('asset_id', assets.slice(i, i + 100).map(a => a.id))));
-  return { tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
+  return { userId, financialPortfolio: results[5].status === 'fulfilled' ? results[5].value : null, tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
 }
 
 export const settingsKey = (userId, travelId) => `tb-accounting-v1:${encodeURIComponent(userId)}:${encodeURIComponent(travelId)}`;

@@ -35,7 +35,7 @@ async function setup(page, width = 1440, theme = 'light') {
       const query = {
         select() { return query; }, eq(key, value) { rows = rows.filter(r => r[key] === value); return query; },
         in(key, values) { rows = rows.filter(r => values.includes(r[key])); return query; }, order() { return query; },
-        async range(from, to) { if (window.failData) return { error: new Error('offline') }; if (window.delayData) await new Promise(resolve => { (window.pendingData ||= []).push(resolve); }); return { data: rows.slice(from, to + 1) }; },
+        async range(from, to) { if (window.failData) return { error: new Error('offline') }; if (window.delayData) await new Promise(resolve => { (window.pendingData ||= []).push({ table, resolve }); }); return { data: rows.slice(from, to + 1) }; },
       }; return query;
     } };
     window.openTxEditModal = id => { window.openedTx = id; };
@@ -183,12 +183,14 @@ test('ignores in-flight data after account change and preserves explicitly dated
     window.delayData = true;
     window.inFlight = window.renderAccounting();
   });
-  await expect.poll(() => page.evaluate(() => window.pendingData?.length)).toBe(5);
+  await expect.poll(() => page.evaluate(() => (window.pendingData || []).map(entry => entry.table).sort())).toEqual([
+    'asset_transaction_links', 'assets', 'financial_portfolios', 'transactions', 'v_trip_user_net_balances', 'wallets',
+  ]);
   await page.evaluate(async () => {
     window.sbUser = { id: 'user-b' };
     window.dispatchEvent(new Event('tb:auth_scope_changed'));
     window.delayData = false;
-    window.pendingData.forEach(resolve => resolve());
+    window.pendingData.forEach(({ resolve }) => resolve());
     await window.inFlight;
   });
   await expect(page.locator('#accounting-root')).toBeEmpty();
@@ -529,4 +531,18 @@ test('accounting leaves unreadable local settings intact instead of showing inco
   await expect(page.getByRole('alert')).toContainText('Paramétrage local illisible');
   await expect(page.locator('.tb-accounting-kpi')).toHaveCount(0);
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe('{interrompu');
+});
+
+test('Bilan includes a dated investment separately from cash and result', async ({ page }) => {
+ await setup(page, 390, 'light');
+ await page.evaluate(() => {
+  window.fixture.financial_portfolios = [{user_id:'user-a',entries:[{id:'demo-rest',label:'Rest fictif',currency:'EUR',type:'retirement',
+   opening:{date:'2026-01-01',cents:200000},movements:[{id:'m',date:'2026-01-09',kind:'employer',cents:45000}]}]}];
+ });
+ await page.locator('[data-ac-refresh]').click();
+ await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
+ await page.getByText('271000 · Titres immobilisés',{exact:true}).first().click();
+ await expect(page.locator('[data-ac-source="investment:demo-rest"]')).toContainText('2\u202f450,00 EUR');
+ await page.locator('[data-ac-source="investment:demo-rest"]').click();
+ await expect(page.locator('#tb-accounting-detail')).toContainText('Dernier relevé : 2026-01-01');
 });

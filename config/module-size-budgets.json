@@ -3,8 +3,8 @@
   "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11.",
   "dist": {
     "initialJsMaxKiB": 279,
-    "lazyJsMaxKiB": 610,
-    "totalJsMaxKiB": 888,
+    "lazyJsMaxKiB": 642,
+    "totalJsMaxKiB": 918,
     "totalCssMaxKiB": 81.5,
     "mainJsGzipMaxKiB": 110,
     "vendorJsMaxKiB": 2340
@@ -14,7 +14,7 @@
     { "name": "guided-setup-on-demand", "maxKiB": 10, "paths": ["public/guided-setup/account.js"] },
     {
       "name": "accounting-domain",
-      "maxKiB": 139.5,
+      "maxKiB": 142.5,
       "paths": [
         "src/features/accounting/accountingRules.js",
         "src/features/accounting/accountingFx.js",
@@ -235,7 +235,7 @@
     },
     {
       "name": "assets-domain",
-      "maxKiB": 125,
+      "maxKiB": 132,
       "paths": [
         "public/legacy/js/41_assets_core.js",
         "public/legacy/js/42_assets_ui.js",

@@ -82,21 +82,33 @@
       const tid = activeTravelId(); if(tid) q = q.or(`travel_id.eq.${tid},travel_id.is.null`);
       const { data, error } = await q; if(error) throw error;
       const assets = (data||[]).map(window.TBAssetsCore.normalizeAsset);
-      if(!assets.length){ CACHE = { assets:[], owners:[], events:[], documentLinks:[], transactionLinks:[], demo:false, empty:true }; if(window.state){ state.assets=[]; state.assetOwners=[]; state.assetTransactionLinks=[]; } return CACHE; }
+      if(!assets.length){ CACHE = { assets:[], owners:[], events:[], documentLinks:[], transactionLinks:[], demo:false, empty:true }; if(window.state){ state.assets=[]; state.assetOwners=[]; state.assetBudgetDisposals=[]; state.assetTransactionLinks=[]; } return CACHE; }
       const ids = assets.map(a=>a.id);
       const ownersRes = await c.from(table('asset_owners','asset_owners')).select('*').in('asset_id', ids).order('created_at',{ascending:true});
       let events = [];
-      try{ const evRes = await c.from(table('asset_ownership_events','asset_ownership_events')).select('*').in('asset_id', ids).order('event_date',{ascending:false}).limit(50); events = evRes.error ? [] : (evRes.data||[]); }catch(_){ events = []; }
+      let eventsComplete = false;
+      try {
+        for (let start = 0; ; start += 500) {
+          const page = await c.from(table('asset_ownership_events','asset_ownership_events')).select('*').in('asset_id', ids)
+            .order('event_date',{ascending:false}).order('id').range(start,start+499);
+          if (page.error) throw page.error;
+          const rows = page.data || [];
+          events.push(...rows);
+          if (rows.length < 500) break;
+        }
+        eventsComplete = true;
+      } catch (_) { events = []; }
       let documentLinks = [];
       try{ const docRes = await c.from(table('asset_documents','asset_documents')).select('*').in('asset_id', ids).order('created_at',{ascending:false}); documentLinks = docRes.error ? [] : (docRes.data||[]); }catch(e){ console.warn('[TB][assets] document links unavailable', e); documentLinks = []; }
       let transactionLinks = [];
       try{ const txLinkRes = await c.from(table('asset_transaction_links','asset_transaction_links')).select('*').in('asset_id', ids).order('created_at',{ascending:false}); transactionLinks = txLinkRes.error ? [] : (txLinkRes.data||[]); }catch(e){ console.warn('[TB][assets] transaction links unavailable', e); transactionLinks = []; }
-      CACHE = { assets, owners: ownersRes.error ? [] : (ownersRes.data||[]), events, documentLinks, transactionLinks, demo:false, empty:false };
+      CACHE = { assets, owners: ownersRes.error ? [] : (ownersRes.data||[]), events, eventsComplete, documentLinks, transactionLinks, demo:false, empty:false };
       try {
         if (window.state) {
           state.assets = CACHE.assets;
           state.assetOwners = CACHE.owners;
           state.assetEvents = CACHE.events;
+          state.assetBudgetDisposals = window.Core?.assetRules?.assetBudgetDisposals?.(assets,CACHE.owners,events,window.sbUser?.id) || [];
           state.assetDocuments = CACHE.documentLinks;
           state.assetTransactionLinks = CACHE.transactionLinks;
         }
@@ -290,9 +302,10 @@ function portfolioSummaryHtml(assets, owners){
         asset,
         owners,
         events:CACHE.events,
+        eventsComplete:CACHE.eventsComplete === true,
         documentLinks:CACHE.documentLinks,
         userId:window.sbUser?.id || '',
-        computeCurrentValue:(row)=>core.computeLinearAssetValue(row),
+        computeCurrentValue:(row, date)=>core.computeLinearAssetValue(row, date),
         computeDepreciationProgress:(row)=>core.computeDepreciationProgress(row),
         computeOwnedValue:(row,pct)=>core.computeOwnedValue(row,pct),
         monthlyBudgetAmount:window.Core?.assetRules?.assetMonthlyBudgetAmount
@@ -311,7 +324,66 @@ function portfolioSummaryHtml(assets, owners){
   }
 
   function emptyState(){ return `<section class="tb-assets-empty"><div><strong>${esc(tr('assets.empty.title'))}</strong><p>${esc(tr('assets.empty.body'))}</p></div><button class="tb-asset-add-btn" type="button" data-tb-asset-open>${esc(tr('assets.action.add_asset'))}</button></section>`; }
-  function renderCharts(assets){ if(!window.echarts) return; for(const asset of assets){ const el = document.getElementById(`asset-chart-${asset.id}`); if(!el) continue; const old = window.echarts.getInstanceByDom ? window.echarts.getInstanceByDom(el) : null; if(old) old.dispose(); const series = window.TBAssetsCore.buildValueSeries(asset, 18); const chart = window.echarts.init(el, "v5", { renderer:'canvas' }); chart.setOption({ grid:{left:4,right:4,top:8,bottom:6}, xAxis:{type:'category',show:false,data:series.map(x=>x.date)}, yAxis:{type:'value',show:false,min:'dataMin'}, tooltip:{trigger:'axis', valueFormatter:v=>money(v, asset.currency)}, series:[{ type:'line', smooth:true, symbol:'none', lineStyle:{ width:4, color:'#22d3ee' }, areaStyle:{ color:{ type:'linear', x:0,y:0,x2:0,y2:1, colorStops:[{offset:0,color:'rgba(6,182,212,.22)'},{offset:1,color:'rgba(6,182,212,.02)'}] } }, data:series.map(x=>Math.round(x.value*100)/100) }] }); } }
+  const valueCharts = new WeakMap();
+  function disposeValueChart(el){
+    const mounted = valueCharts.get(el);
+    if (!mounted) return;
+    mounted.observer?.disconnect();
+    mounted.chart.dispose();
+    valueCharts.delete(el);
+  }
+  function mountValueChart(el, series, formatter, select, labels = {}){
+    if (!window.echarts || !el || !series.some(point => Number.isFinite(point.value))) return;
+    disposeValueChart(el);
+    const chart = window.echarts.init(el, 'v5', { renderer:'canvas' });
+    const events = labels.events === true;
+    const axisText = {color:'#64748b',fontSize:10,margin:5,hideOverlap:true};
+    chart.setOption({
+      animation:!events,
+      grid:events ? {left:15,right:15,top:12,bottom:25} : {left:4,right:4,top:8,bottom:6},
+      xAxis:{type:'category',show:events,data:series.map(x=>x.date),axisTick:{show:false},
+        axisLabel:events ? {...axisText,interval:(index)=>index===0||index===series.length-1,formatter:(_,index)=>labels.axisLabel(index)} : undefined,
+        axisLine:{lineStyle:{color:'#94a3b84d'}}},
+      yAxis:{type:'value',show:events,min:'dataMin',splitNumber:2,axisLabel:{show:false},
+        splitLine:{lineStyle:{color:'#94a3b83d',type:'dashed'}}},
+      tooltip:events ? {trigger:'axis',triggerOn:'mousemove|click',confine:true,renderMode:'richText',
+        backgroundColor:'#0f172a',borderWidth:0,padding:[7,9],textStyle:{color:'#f8fafc',fontSize:11,lineHeight:17},
+        formatter:items=>labels.tooltip(items[0]?.dataIndex),
+        axisPointer:{type:'line',lineStyle:{color:'#64748b',type:'dashed'}}}
+        : {trigger:'axis',confine:true,valueFormatter:formatter},
+      series:[{...(labels.gross ? {name:labels.gross} : {}),type:'line',smooth:events ? false : true,
+        symbol:events ? 'circle' : labels.gross && series.filter(x=>Number.isFinite(x.value)).length === 1 ? 'circle' : 'none',
+        connectNulls:false,symbolSize:events ? 7 : undefined,
+        lineStyle:{width:events ? 2.5 : 4,color:events ? '#0891b2' : '#22d3ee'},
+        itemStyle:events ? {color:'#0891b2',borderColor:'#fff',borderWidth:1.3} : {color:'#22d3ee'},
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(6,182,212,.22)'},{offset:1,color:'rgba(6,182,212,.02)'}]}},
+        data:series.map(x=>x.value)},
+        ...(labels.net ? [{name:labels.net,type:'line',smooth:!events,
+          symbol:series.filter(x=>Number.isFinite(x.net)).length === 1 ? 'circle' : 'none',
+          connectNulls:false,lineStyle:{width:3,color:'#7c3aed',type:'dashed'},
+          itemStyle:{color:'#7c3aed'},data:series.map(x=>x.net)}] : [])],
+    });
+    if (select) chart.getZr().on('click', event => {
+      if (!chart.containPixel({gridIndex:0}, [event.offsetX,event.offsetY])) return;
+      const index = chart.convertFromPixel({xAxisIndex:0}, event.offsetX);
+      if (Number.isInteger(index) && series[index]) select(index);
+    });
+    const observer = window.ResizeObserver ? new window.ResizeObserver(() => {
+      if (el.isConnected && el.clientWidth) chart.resize();
+    }) : null;
+    observer?.observe(el);
+    valueCharts.set(el,{chart,observer});
+  }
+  window.tbAssetValueChart = {mount:mountValueChart,dispose:disposeValueChart};
+  function renderCharts(assets){
+    for (const asset of assets) {
+      const el = document.getElementById(`asset-chart-${asset.id}`);
+      if (!el) continue;
+      const series = window.TBAssetsCore.buildValueSeries(asset,18)
+        .map(x=>({date:x.date,value:Math.round(x.value*100)/100}));
+      mountValueChart(el,series,value=>money(value,asset.currency));
+    }
+  }
 
   function assetModalSpec({ key, title, subtitle, formAttrs, contentHTML, submitLabel, extraActionsHTML='', size='lg' }){
     return window.UI?.assetView?.assetModalSpec?.({ key, title, subtitle, formAttrs, contentHTML, submitLabel, extraActionsHTML, size, tr, esc }) || {};
@@ -347,6 +419,7 @@ function portfolioSummaryHtml(assets, owners){
     transactions,
     today,
     tr,
+    t:atxt,
     esc,
     txLabel,
   });
@@ -381,7 +454,7 @@ function sellAssetModalHtml(asset, transactions){
 }
 async function openSellAssetModal(assetId){
   const asset = findAsset(assetId);
-  if(!asset) return;
+  if(!asset || asset.status === 'sold') return;
 
   const rows = ownerRows(asset);
   if(!rows.length){
@@ -925,27 +998,50 @@ async function updateAssetFromForm(form){
   async function archiveAsset(assetId){ const c = client(); if(!c) throw new Error(tr('common.supabase_unavailable')); const res = await c.from(table('assets','assets')).update({ status:'archived' }).eq('id', assetId); if(res.error) throw res.error; }
   function readOwnerRows(form){ const rows = Array.from(form.querySelectorAll('.tb-owner-row')).map(row=>({ id: row.getAttribute('data-owner-id') || '', display_name: String(row.querySelector('[name="owner_name"]')?.value || '').trim(), ownership_percent: Number(row.querySelector('[name="owner_percent"]')?.value || 0) })).filter(r=>r.display_name); if(!rows.length) throw new Error(tr('assets.error.owner_required')); rows.forEach(r=>{ if(!Number.isFinite(r.ownership_percent) || r.ownership_percent < 0 || r.ownership_percent > 100) throw new Error(tr('assets.error.owner_share_between_0_100')); }); const total = totalPercent(rows); if(Math.abs(total - 100) > 0.01) throw new Error(tr('assets.error.total_shares', { total })); return rows; }
   async function saveOwnersFromForm(form){ const c = client(); if(!c) throw new Error(tr('common.supabase_unavailable')); const assetId = form.getAttribute('data-asset-id'); if(!assetId) throw new Error(tr('transactions.error.not_found')); const uid = await currentUserId(); const rows = readOwnerRows(form); const existing = ownerRows(assetId); const keepIds = rows.filter(r=>r.id).map(r=>String(r.id)); for(const old of existing){ if(old.id && !keepIds.includes(String(old.id))){ const del = await c.from(table('asset_owners','asset_owners')).delete().eq('id', old.id); if(del.error) throw del.error; } } for(const r of rows){ const payload = { asset_id: assetId, display_name:r.display_name, ownership_percent:r.ownership_percent }; if(r.id){ const up = await c.from(table('asset_owners','asset_owners')).update(payload).eq('id', r.id); if(up.error) throw up.error; } else { const ins = await c.from(table('asset_owners','asset_owners')).insert([Object.assign(payload, /toi|moi/i.test(r.display_name) && uid ? { user_id:uid } : {})]); if(ins.error) throw ins.error; } } }
-  async function saveTransferFromForm(form){ const c = client(); if(!c) throw new Error(tr('common.supabase_unavailable')); const assetId = form.getAttribute('data-asset-id'); const asset=findAsset(assetId); if(!asset) throw new Error(tr('transactions.error.not_found')); const fd = new FormData(form); const fromId = String(fd.get('from_owner_id')||''); const toId = String(fd.get('to_owner_id')||''); if(!fromId || !toId || fromId === toId) throw new Error(tr('assets.error.choose_two_owners')); const percent = Number(fd.get('percent')||0); if(!Number.isFinite(percent) || percent <= 0) throw new Error(tr('assets.error.invalid_transfer_share')); const rows = ownerRows(assetId); const from = rows.find(r=>String(r.id)===fromId); const to = rows.find(r=>String(r.id)===toId); if(!from || !to) throw new Error(tr('assets.error.owner_not_found')); if(n(from.ownership_percent,0) < percent) throw new Error(tr('assets.error.owner_not_enough_share', { name: from.display_name })); const nextFrom = Math.round((n(from.ownership_percent,0)-percent)*100)/100; const nextTo = Math.round((n(to.ownership_percent,0)+percent)*100)/100; const up1 = await c.from(table('asset_owners','asset_owners')).update({ ownership_percent: nextFrom }).eq('id', fromId); if(up1.error) throw up1.error; const up2 = await c.from(table('asset_owners','asset_owners')).update({ ownership_percent: nextTo }).eq('id', toId); if(up2.error) throw up2.error; const linkedTxId = String(fd.get('linked_transaction_id') || '').trim() || null;
+  async function saveTransferFromForm(form) {
+    const c = client();
+    if(!c) throw new Error(tr('common.supabase_unavailable'));
+    const assetId = form.getAttribute('data-asset-id');
+    const asset = findAsset(assetId);
+    if(!asset || asset.status === 'sold') throw new Error(tr('transactions.error.not_found'));
+    const fd = new FormData(form);
+    const fromId = String(fd.get('from_owner_id') || '');
+    const toId = String(fd.get('to_owner_id') || '');
+    if(!fromId || !toId || fromId === toId) throw new Error(tr('assets.error.choose_two_owners'));
+    const percent = Number(fd.get('percent') || 0);
+    if(!Number.isFinite(percent) || percent <= 0) throw new Error(tr('assets.error.invalid_transfer_share'));
+    const eventType = String(fd.get('event_type') || 'transfer_share');
+    const amount = Number(fd.get('amount') || 0);
+    if(!['transfer_share','buy_share','sell_share'].includes(eventType) || !Number.isFinite(amount) || amount < 0) throw new Error(tr('assets.error.invalid_sale_price'));
+    if(eventType === 'transfer_share' && amount !== 0) throw new Error(atxt('Choisis Vente de part ou Achat de part si la cession est payante.', 'Choose Sell share or Buy share when payment is involved.'));
+    const currency = String(fd.get('currency') || asset.currency || 'EUR').trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) throw new Error(tr('assets.error.invalid_currency'));
+    const eventDate = String(fd.get('event_date') || today()).slice(0,10);
+    if(eventDate < asset.purchase_date || eventDate > today()) throw new Error(atxt('La date de cession doit être comprise entre l’achat et aujourd’hui.', 'The disposal date must be between purchase and today.'));
+    const rows = ownerRows(assetId);
+    const from = rows.find(r=>String(r.id)===fromId), to = rows.find(r=>String(r.id)===toId);
+    if(!from || !to) throw new Error(tr('assets.error.owner_not_found'));
+    if(n(from.ownership_percent,0) < percent) throw new Error(tr('assets.error.owner_not_enough_share', { name: from.display_name }));
+    const nextFrom = Math.round((n(from.ownership_percent,0)-percent)*100)/100;
+    const nextTo = Math.round((n(to.ownership_percent,0)+percent)*100)/100;
+    const up1 = await c.from(table('asset_owners','asset_owners')).update({ ownership_percent: nextFrom }).eq('id', fromId);
+    if(up1.error) throw up1.error;
+    const up2 = await c.from(table('asset_owners','asset_owners')).update({ ownership_percent: nextTo }).eq('id', toId);
+    if(up2.error) throw up2.error;
+    const linkedTxId = String(fd.get('linked_transaction_id') || '').trim() || null;
 
-const payload = {
-  asset_id: assetId,
-  from_owner_id: fromId,
-  to_owner_id: toId,
-  event_type: String(fd.get('event_type')||'transfer_share'),
-  percent,
-  amount: Number(fd.get('amount')||0),
-  currency: String(fd.get('currency')||asset.currency||'EUR').trim().toUpperCase(),
-  event_date: String(fd.get('event_date')||today()).slice(0,10),
-  linked_transaction_id: linkedTxId,
-  note: String(fd.get('note')||'').trim() || null
-}; const ev = await c.from(table('asset_ownership_events','asset_ownership_events')).insert([payload]); if(ev.error) throw ev.error; }
+    const payload = { asset_id: assetId, from_owner_id: fromId, to_owner_id: toId, event_type: eventType,
+      percent, amount, currency, event_date: eventDate, linked_transaction_id: linkedTxId, note: String(fd.get('note') || '').trim() || null };
+    const ev = await c.from(table('asset_ownership_events','asset_ownership_events')).insert([payload]);
+    if(ev.error) throw ev.error;
+  }
 async function saveTotalAssetSaleFromForm(form){
   const c = client();
   if(!c) throw new Error(tr('common.supabase_unavailable'));
 
   const assetId = form.getAttribute('data-asset-id');
   const asset = findAsset(assetId);
-  if(!asset) throw new Error(tr('transactions.error.not_found'));
+  if(!asset || asset.status === 'sold') throw new Error(tr('transactions.error.not_found'));
 
   const rows = ownerRows(assetId);
   if(!rows.length) throw new Error(tr('assets.error.no_coowner_found'));
@@ -966,26 +1062,39 @@ async function saveTotalAssetSaleFromForm(form){
     throw new Error(tr('assets.error.sale_total_shares', { total }));
   }
 
-  for(const r of rows){
-    const pct = Number(r.ownership_percent || 0);
-    if(pct <= 0) continue;
-
-    const ownerAmount = Math.round((totalAmount * pct / 100) * 100) / 100;
-
-    const payload = {
-      asset_id: assetId,
-      from_owner_id: r.id,
-      to_owner_id: null,
-      event_type: 'sell_share',
-      percent: pct,
-      amount: ownerAmount,
-      currency,
-      event_date: eventDate,
-      linked_transaction_id: linkedTxId,
-      note: `[VENTE_TOTALE] ${note}`
+  let cumulative = 0, allocated = 0;
+  const cents = Math.round(totalAmount * 100);
+  const saleRows = rows.filter(r=>Number(r.ownership_percent)>0).map(r=>{
+    cumulative += Number(r.ownership_percent);
+    const next = Math.round(cents * Math.min(100,cumulative) / 100);
+    const amount = (next - allocated) / 100;
+    allocated = next;
+    return {
+    asset_id: assetId,
+    from_owner_id: r.id,
+    to_owner_id: null,
+    event_type: 'sell_share',
+    percent: Number(r.ownership_percent),
+    amount,
+    currency,
+    event_date: eventDate,
+    linked_transaction_id: linkedTxId,
+    note: `[VENTE_TOTALE] ${note}`
     };
-
-    const ev = await c.from(table('asset_ownership_events','asset_ownership_events')).insert([payload]);
+  });
+  const eventsTable = table('asset_ownership_events','asset_ownership_events');
+  const existing = await c.from(eventsTable).select('*').eq('asset_id',assetId).eq('event_type','sell_share').is('to_owner_id',null);
+  if(existing.error) throw existing.error;
+  const exits = existing.data || [];
+  if(exits.length){
+    const isSame = exits.length === saleRows.length && saleRows.every(r=>exits.filter(e=>
+      String(e.from_owner_id) === String(r.from_owner_id) && Number(e.percent) === r.percent &&
+      Number(e.amount) === r.amount && e.currency === r.currency && e.event_date === r.event_date &&
+      (e.linked_transaction_id || null) === r.linked_transaction_id
+    ).length === 1);
+    if(!isSame) throw new Error(atxt('Une cession est déjà enregistrée. Vérifie son historique avant de réessayer avec les mêmes données.', 'A sale is already recorded. Verify its history before retrying with the same details.'));
+  } else {
+    const ev = await c.from(eventsTable).insert(saleRows);
     if(ev.error) throw ev.error;
   }
 
@@ -1111,7 +1220,7 @@ async function addDocumentToAsset(assetId){
 
   function styles(){ if(document.getElementById('tb-assets-style')) return; const st=document.createElement('style'); st.id='tb-assets-style'; st.textContent=`
 .tb-assets-shell{position:relative;overflow:hidden;border:1px solid rgba(15,23,42,.08);border-radius:28px;padding:22px;background:linear-gradient(135deg,#ffffff,#f4f7fb);color:#0f172a;box-shadow:0 18px 45px rgba(15,23,42,.08)}
-.tb-assets-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:18px}.tb-assets-head h2{margin:0;font-size:26px;color:#0f172a}.tb-assets-head p{margin:6px 0 0;color:#475569;font-size:13px;max-width:760px}.tb-assets-badge{border:1px solid rgba(8,145,178,.18);background:#e0f7fb;color:#0891b2;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:800;white-space:nowrap}.tb-assets-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tb-asset-add-btn{border:0;border-radius:999px;background:#0f172a;color:#fff;padding:9px 13px;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 14px 30px rgba(15,23,42,.16)}.tb-assets-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.tb-assets-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:18px}.tb-assets-head h3{margin:0;font-size:26px;color:#0f172a}.tb-assets-head p{margin:6px 0 0;color:#475569;font-size:13px;max-width:760px}.tb-assets-badge{border:1px solid rgba(8,145,178,.18);background:#e0f7fb;color:#0891b2;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:800;white-space:nowrap}.tb-assets-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tb-asset-add-btn{border:0;border-radius:999px;background:#0f172a;color:#fff;padding:9px 13px;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 14px 30px rgba(15,23,42,.16)}.tb-assets-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .tb-assets-empty{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px dashed rgba(15,23,42,.18);border-radius:22px;background:#fff;padding:18px}.tb-assets-empty strong{display:block;font-size:16px}.tb-assets-empty p{margin:4px 0 0;color:#64748b;font-size:13px}
 .tb-assets-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
 .tb-assets-summary-card{border:1px solid rgba(15,23,42,.08);border-radius:20px;background:linear-gradient(180deg,#ffffff,#f8fafc);padding:14px;box-shadow:0 12px 28px rgba(15,23,42,.06)}
@@ -1139,8 +1248,19 @@ async function addDocumentToAsset(assetId){
 @media(max-width:600px){.tb-asset-action-group{align-items:stretch}.tb-asset-action-group>span{flex-basis:100%;min-width:0}.tb-asset-action-group button{min-height:40px}.tb-asset-movement-row{flex-direction:column}.tb-asset-movement-actions{justify-content:flex-start;min-width:0}.tb-asset-doc-row{align-items:stretch;flex-direction:column}.tb-asset-doc-row>div:last-child{justify-content:flex-start}}
   `; document.head.appendChild(st); }
 
-  async function renderAssets(reason){ styles(); bindOnce(); const root = document.getElementById('assets-root') || document.getElementById('view-assets'); if(!root) return; root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h2>${esc(tr('assets.title'))}</h2><p>${esc(tr('common.loading'))}</p></div></div></div>`; const data = await loadAssets(); const summary = data.empty ? '' : portfolioSummaryHtml(data.assets, data.owners);
-const content = data.empty ? emptyState() : `${summary}<div class="tb-assets-grid">${data.assets.map(a=>card(a,data.owners)).join('')}</div>`; const buildLabel = window.TB_BUILD_LABEL || 'V9'; root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h2>${esc(tr('assets.title'))}</h2><p>${esc(tr('assets.subtitle'))} ${data.demo ? esc(tr('assets.demo_hint')) : ''}</p></div><div class="tb-assets-actions"><button class="tb-asset-add-btn" type="button" data-tb-asset-open>${esc(tr('assets.action.add'))}</button><div class="tb-assets-badge">${esc(buildLabel)} · Assets</div></div></div>${content}</div>`; if(!data.empty) setTimeout(()=>renderCharts(data.assets),0); }
+  async function renderAssets(reason){ styles(); bindOnce(); const root = document.getElementById('assets-root') || document.getElementById('view-assets'); if(!root) return; if(!root.firstElementChild) root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(tr('common.loading'))}</p></div></div></div>`; const data = await loadAssets(); const exited = a => window.UI?.assetView?.isPersonalAssetExit(a, data.owners, data.events, window.sbUser?.id);
+const active = data.assets.filter(a=>a.status === 'active' && !exited(a));
+const linked = active.filter(a=>window.tbPortfolioReclassifies?.(a));
+const linkedIds = new Set(linked.map(a=>a.id));
+const current = active.filter(a=>!linkedIds.has(a.id));
+const sold = data.assets.filter(a=>a.status === 'sold' || a.status === 'active' && exited(a));
+const summary = current.length ? `<p class="tb-assets-summary-scope">${esc(atxt('Totaux des biens et immobilisations, hors placements financiers','Property and fixed asset totals, excluding financial investments'))}</p>${portfolioSummaryHtml(current, data.owners)}` : '';
+const portfolio = document.getElementById('tb-financial-portfolio');
+for (const el of root.querySelectorAll('.tb-asset-chart[id^="asset-chart-"]')) disposeValueChart(el);
+const content = `${summary}<div class="tb-assets-grid" data-tb-unified-assets>${current.map(a=>card(a,data.owners)).join('')}</div>${current.length ? '' : emptyState()}${linked.length ? `<details data-tb-reclassified-assets><summary>${esc(atxt('Anciennes fiches reclassées','Previous reclassified records'))} (${linked.length})</summary><div class="tb-assets-grid">${linked.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}${sold.length ? `<details data-tb-asset-sales><summary>${esc(atxt('Historique des ventes','Sale history'))} (${sold.length})</summary><div class="tb-assets-grid">${sold.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}`; const buildLabel = window.TB_BUILD_LABEL || 'V9'; root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(atxt('Suis tes biens, immobilisations et placements financiers hors trésorerie.','Track property, fixed assets and non-cash investments.'))} ${data.demo ? esc(tr('assets.demo_hint')) : ''}</p></div><div class="tb-assets-actions"><button class="tb-asset-add-btn" type="button" data-tb-asset-open>${esc(atxt('+ Ajouter un bien','+ Add property'))}</button><button class="tb-asset-add-btn" type="button" data-portfolio-open="new" disabled>${esc(atxt('+ Ajouter un placement','+ Add investment'))}</button><div class="tb-assets-badge">${esc(buildLabel)} · Assets</div></div></div>${content}</div>`;
+if (portfolio) root.querySelector('[data-tb-unified-assets]')?.append(portfolio);
+window.dispatchEvent(new Event('tb:assets_grid_ready'));
+if(!data.empty) setTimeout(()=>renderCharts(current),0); }
   window.renderAssets = renderAssets;
   window.tbLoadAssets = loadAssets;
   window.addEventListener('tb:auth_scope_changed', () => {
