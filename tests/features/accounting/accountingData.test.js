@@ -44,13 +44,41 @@ it('requires a signed-in identity and travel before requesting data', async () =
   await expect(loadAccountingData({ client: {}, userId: '', travelId: 'x' })).rejects.toThrow();
 });
 
-it('reads authenticated Trip balances in stable compound order and distinguishes failure from no debt',async()=>{
- const calls=[]; let failTrip=false;
- const client={from(table){ const orders=[];const filters=[]; const q={select(){return q;},eq(k,v){filters.push([k,v]);return q;},in(){return q;},order(k){orders.push(k);return q;},async range(){calls.push({table,orders,filters});return table==='v_trip_user_net_balances' ? failTrip ? {error:new Error('unavailable')} : {data:[{trip_id:'group',currency:'EUR',net:40}]} : {data:[]};}};return q;}};
- const first=await loadAccountingData({client,userId:'u',travelId:'t'});
- expect(first.tripBalances).toEqual([{trip_id:'group',currency:'EUR',net:40}]);
- expect(calls.find(c=>c.table==='v_trip_user_net_balances').orders).toEqual(['trip_id','currency']);
- expect(calls.find(c=>c.table==='transactions').filters).toEqual([['user_id','u'],['travel_id','t']]);
- failTrip=true;
- expect((await loadAccountingData({client,userId:'u',travelId:'t'})).tripBalances).toBeNull();
+it('only reads open Trip balances, retaining signed currency rows and distinguishing missing status from no debt', async () => {
+  const calls = [];
+  const rows = [
+    { trip_id: 'open', currency: 'EUR', net: 40 },
+    { trip_id: 'open', currency: 'AUD', net: -80 },
+    { trip_id: 'closed', currency: 'EUR', net: 700 },
+    { trip_id: 'closed', currency: 'AUD', net: -900 },
+  ];
+  let balances = rows;
+  let groups = [{ id: 'open', closed_at: null }, { id: 'closed', closed_at: '2026-01-20T00:00:00Z' }];
+  let failure;
+  const client = { from(table) {
+    const orders = [], filters = [];
+    const q = {
+      select() { return q; }, eq(k, v) { filters.push([k, v]); return q; },
+      in(k, v) { filters.push([k, v]); return q; }, order(k) { orders.push(k); return q; },
+      async range() {
+        calls.push({ table, orders, filters });
+        if (table === failure) return { error: new Error('unavailable') };
+        return { data: table === 'trip_groups' ? groups : table === 'v_trip_user_net_balances' ? balances : [] };
+      },
+    };
+    return q;
+  }};
+  const load = () => loadAccountingData({ client, userId: 'u', travelId: 't' });
+  expect((await load()).tripBalances).toEqual(rows.slice(0, 2));
+  expect(calls.find(c => c.table === 'v_trip_user_net_balances').orders).toEqual(['trip_id', 'currency']);
+  expect(calls.find(c => c.table === 'trip_groups').filters).toEqual([['id', ['open', 'closed']]]);
+  expect(calls.find(c => c.table === 'transactions').filters).toEqual([['user_id', 'u'], ['travel_id', 't']]);
+  for (failure of ['v_trip_user_net_balances', 'trip_groups']) expect((await load()).tripBalances).toBeNull();
+  failure = null;
+  groups = groups.slice(0, 1);
+  expect((await load()).tripBalances).toBeNull();
+  balances = [];
+  calls.length = 0;
+  expect((await load()).tripBalances).toEqual([]);
+  expect(calls.some(c => c.table === 'trip_groups')).toBe(false);
 });
