@@ -22,7 +22,11 @@ for (const lang of ['fr', 'en']) for (const width of [390, 1440]) {
     await page.goto('/?freeze=1');
     await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
     const nav = page.locator('#tb-mobile-nav-toggle');
-    if (await nav.isVisible()) await nav.click();
+    if (width === 390) {
+      await expect(nav).toBeVisible();
+      await nav.click();
+      await expect(nav).toHaveAttribute('aria-expanded', 'true');
+    }
     await page.locator('#tab-analysis').click();
     const analyse = page.locator('#view-analysis');
     await expect(analyse.locator('#analysis-period option[value=all]')).toHaveText(en ? 'Whole trip' : 'Tout le voyage');

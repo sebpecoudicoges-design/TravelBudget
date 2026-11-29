@@ -35,7 +35,7 @@ async function setup(page, width = 1440, theme = 'light') {
       const query = {
         select() { return query; }, eq(key, value) { rows = rows.filter(r => r[key] === value); return query; },
         in(key, values) { rows = rows.filter(r => values.includes(r[key])); return query; }, order() { return query; },
-        async range(from, to) { if (window.failData) return { error: new Error('offline') }; if (window.delayData) await new Promise(resolve => { (window.pendingData ||= []).push(resolve); }); return { data: rows.slice(from, to + 1) }; },
+        async range(from, to) { if (window.failData) return { error: new Error('offline') }; if (window.delayData) await new Promise(resolve => { (window.pendingData ||= []).push({ table, resolve }); }); return { data: rows.slice(from, to + 1) }; },
       }; return query;
     } };
     window.openTxEditModal = id => { window.openedTx = id; };
@@ -183,12 +183,14 @@ test('ignores in-flight data after account change and preserves explicitly dated
     window.delayData = true;
     window.inFlight = window.renderAccounting();
   });
-  await expect.poll(() => page.evaluate(() => window.pendingData?.length)).toBe(5);
+  await expect.poll(() => page.evaluate(() => (window.pendingData || []).map(entry => entry.table).sort())).toEqual([
+    'asset_transaction_links', 'assets', 'financial_portfolios', 'transactions', 'v_trip_user_net_balances', 'wallets',
+  ]);
   await page.evaluate(async () => {
     window.sbUser = { id: 'user-b' };
     window.dispatchEvent(new Event('tb:auth_scope_changed'));
     window.delayData = false;
-    window.pendingData.forEach(resolve => resolve());
+    window.pendingData.forEach(({ resolve }) => resolve());
     await window.inFlight;
   });
   await expect(page.locator('#accounting-root')).toBeEmpty();
