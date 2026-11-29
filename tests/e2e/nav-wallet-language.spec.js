@@ -72,14 +72,15 @@ for (const width of [1440, 390]) {
   });
 }
 
-for (const { width, lang, action } of [
+for (const theme of ['light', 'dark']) for (const { width, lang, action } of [
   { width: 1440, lang: 'fr', action: 'click' },
   { width: 390, lang: 'en', action: 'keyboard' },
 ]) {
-  test(`wallet preview opens the exact transaction at ${width}px (${action})`, async ({ page, baseURL }) => {
+  test(`wallet preview opens the exact transaction at ${width}px (${action}, ${theme})`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 900 });
     const tables = structuredClone(fixtureTables);
     tables.profiles[0].role = 'test';
+    tables.settings[0].theme = theme;
     const [first, second] = tables.transactions;
     tables.transactions = [
       { ...first, label: 'Wallet preview fixture', amount: 12.5 },
@@ -94,10 +95,18 @@ for (const { width, lang, action } of [
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
     await expect(page.locator('#tb-boot-overlay')).toHaveCount(0);
+    await expect(page.locator('body')).toHaveClass(new RegExp('theme-' + theme + '\\b'));
     const rows = page.locator('#view-dashboard #wallets-list button[data-wallet-tx-id]');
     await expect(rows).toHaveCount(2);
     const target = page.locator(`#view-dashboard #wallets-list button[data-wallet-tx-id="${second.id}"]`);
     await expect(target).toHaveAttribute('data-wallet-tx-id', second.id);
+    expect(await target.evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const wallet = row.closest('.wallet-item').getBoundingClientRect();
+      return bounds.width > 0 && bounds.height >= 44 &&
+        bounds.left >= wallet.left && bounds.right <= wallet.right + 1 &&
+        row.scrollWidth <= row.clientWidth + 1;
+    })).toBe(true);
     await expect(target).toHaveAttribute('title', lang === 'fr' ? 'Ouvrir la transaction' : 'Open transaction');
     if (action === 'click') {
       await target.getByText('Wallet preview fixture', { exact: true }).click();

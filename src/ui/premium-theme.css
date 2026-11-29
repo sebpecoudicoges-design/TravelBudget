@@ -210,9 +210,37 @@ body:not(.theme-dark) .wallet-item {
   text-align: start;
 }
 
+.tb-wallet-tx-info { display: block; min-width: 0; }
+.tb-wallet-tx-label {
+  display: block;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-wallet-tx-date { display: block; font-size: 12px; }
+.tb-wallet-tx-status {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: var(--text);
+  font-weight: 700;
+}
+.tb-wallet-tx-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 button.tb-wallet-recent-row { cursor: pointer; }
-button.tb-wallet-recent-row:hover { background: rgba(100, 116, 139, .12); }
-button.tb-wallet-recent-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+button.tb-wallet-recent-row:hover { background: color-mix(in srgb, var(--tb-lagoon) 14%, transparent); }
+button.tb-wallet-recent-row:focus-visible { outline: 2px solid var(--tb-coral-strong); outline-offset: -2px; }
 
 .tb-wallet-action-col {
   display: grid;

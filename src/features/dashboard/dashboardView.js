@@ -241,11 +241,11 @@ export function renderWalletRecentTransactions({
       : '';
     return `
       <${tag} class="tb-wallet-recent-row"${action}>
-        <span style="display:block;min-width:0;">
-          <span style="display:block;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
-          <span class="muted" style="display:block;font-size:12px;">${esc(date)} - <span style="display:inline-flex;align-items:center;border:1px solid ${statusBorder};background:${statusColor};border-radius:999px;padding:1px 7px;color:var(--text);font-weight:700;">${esc(statusText)}</span></span>
+        <span class="tb-wallet-tx-info">
+          <span class="tb-wallet-tx-label">${esc(label)}</span>
+          <span class="muted tb-wallet-tx-date">${esc(date)} - <span class="tb-wallet-tx-status" style="border-color:${statusBorder};background:${statusColor};">${esc(statusText)}</span></span>
         </span>
-        <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800;white-space:nowrap;color:${amountColor};">${esc(amount)}${warningChip}</span>
+        <span class="tb-wallet-tx-amount" style="color:${amountColor};">${esc(amount)}${warningChip}</span>
       </${tag}>
     `;
   }).join('');
