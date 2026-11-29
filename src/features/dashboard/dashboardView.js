@@ -106,6 +106,7 @@ export function renderWalletQuickOnboarding({
 
 export function renderWalletActions({
   showArchivedWallets = false,
+  hasActiveWallet = false,
   missingTypeCount = 0,
   t = fallbackT,
   esc = defaultEsc,
@@ -114,6 +115,7 @@ export function renderWalletActions({
   const missing = Number(missingTypeCount) || 0;
   return `
   <button class="btn primary" type="button" data-dashboard-action="create-wallet">+ Wallet</button>
+  <button class="btn" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>+ Transaction</button>
   <button class="btn" type="button" data-dashboard-action="internal-transfer">↔ ${esc(tr('transactions.action.internal_transfer'))}</button>
   <button class="btn" type="button" data-dashboard-action="toggle-archived-wallets">${esc(showArchivedWallets ? tr('wallet.action.hide_archived') : tr('wallet.action.show_archived'))}</button>
   ${missing > 0 ? `<button class="btn" type="button" data-dashboard-action="fix-wallet-types">⚙ Corriger types (${esc(String(missing))})</button>` : ''}`;
@@ -228,20 +230,25 @@ export function renderWalletRecentTransactions({
     const warningText = isEn ? '! Overdraft risk' : '! Risque de decouvert';
     const warningTitle = isEn ? 'Overdraft risk' : 'Risque de decouvert';
     const warningChip = row?.isFutureSoon && row?.projectedNegative
-      ? `<span title="${esc(warningTitle)}" style="display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(244,63,94,.38);background:rgba(244,63,94,.10);border-radius:999px;padding:2px 7px;color:#be123c;font-size:11px;font-weight:850;">${esc(warningText)}</span>`
+      ? `<span title="${esc(warningTitle)}" class="tb-wallet-tx-warning">${esc(warningText)}</span>`
       : '';
     const label = String(tx?.label || tx?.category || 'Transaction');
     const date = String(row?.date || '');
     const amount = `${sign}${format(Math.abs(Number(tx?.amount) || 0), tx?.currency || '')}`;
     const amountColor = type === 'expense' ? '#b42335' : '#047857';
+    const id = String(tx.id ?? '');
+    const tag = id ? 'button' : 'div';
+    const action = id
+      ? ` type="button" data-wallet-tx-id="${esc(id)}" aria-haspopup="dialog" title="${isEn ? 'Open transaction' : 'Ouvrir la transaction'}"`
+      : '';
     return `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(15,23,42,.07);">
-        <div style="min-width:0;">
-          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
-          <div class="muted" style="font-size:12px;">${esc(date)} - <span style="display:inline-flex;align-items:center;border:1px solid ${statusBorder};background:${statusColor};border-radius:999px;padding:1px 7px;color:var(--text);font-weight:700;">${esc(statusText)}</span></div>
-        </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800;white-space:nowrap;color:${amountColor};">${esc(amount)}${warningChip}</div>
-      </div>
+      <${tag} class="tb-wallet-recent-row"${action}>
+        <span class="tb-wallet-tx-info">
+          <span class="tb-wallet-tx-label">${esc(label)}</span>
+          <span class="muted tb-wallet-tx-date">${esc(date)} - <span class="tb-wallet-tx-status" style="border-color:${statusBorder};background:${statusColor};">${esc(statusText)}</span></span>
+        </span>
+        <span class="tb-wallet-tx-amount" style="color:${amountColor};">${esc(amount)}${warningChip}</span>
+      </${tag}>
     `;
   }).join('');
 }

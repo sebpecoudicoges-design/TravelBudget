@@ -20,6 +20,22 @@ async function readFinancialPortfolio(client, userId) {
   return validatePortfolio(rows[0].entries);
 }
 
+// The shared balances view retains closed Trips for their history. Compta only
+// includes open balances and does not alter the Trip or its paid transactions.
+async function readOpenTripBalances(client) {
+  const rows = await readPages(() => client.from('v_trip_user_net_balances').select('trip_id,trip_name,currency,net'), ['trip_id', 'currency']);
+  const ids = [...new Set(rows.map(row => row.trip_id))];
+  const statuses = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    const groups = await readPages(() => client.from('trip_groups').select('id,closed_at').in('id', ids.slice(i, i + 100)));
+    for (const { id, closed_at } of groups) {
+      if (closed_at === null || closed_at) statuses.set(id, closed_at);
+    }
+  }
+  if (ids.some(id => !id || !statuses.has(id))) throw new Error('Statut Trip indisponible.');
+  return rows.filter(row => statuses.get(row.trip_id) === null);
+}
+
 // Read-only; RLS is retained and account/travel filters bound the requested data.
 export async function loadAccountingData({ client, userId, travelId }) {
   if (!client || !userId || !travelId) throw new Error('Compte ou voyage indisponible.');
@@ -28,7 +44,7 @@ export async function loadAccountingData({ client, userId, travelId }) {
     readPages(() => client.from('wallets').select('*').eq('user_id', userId).eq('travel_id', travelId)),
     readPages(() => client.from('assets').select('*').eq('user_id', userId)),
     readPages(() => client.from('asset_transaction_links').select('*').eq('user_id', userId)),
-    readPages(() => client.from('v_trip_user_net_balances').select('trip_id,trip_name,currency,net'), ['trip_id', 'currency']),
+    readOpenTripBalances(client),
     readFinancialPortfolio(client, userId),
   ]);
   const failure = results.slice(0,4).find(r => r.status === 'rejected');

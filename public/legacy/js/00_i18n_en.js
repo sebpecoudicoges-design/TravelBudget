@@ -1,7 +1,7 @@
 /* English dictionary loaded on demand by 00_i18n.js. */
 (function () {
   const dict = {
-      "wallet.action.journal": "Journal / reconcile",
+      "wallet.action.journal": "Bank reconciliation",
       "transactions.selection.total": "Net total",
       "transactions.selection.average": "Net average / transaction",
       "transactions.selection.income": "Income",

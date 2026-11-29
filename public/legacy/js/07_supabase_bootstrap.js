@@ -1209,12 +1209,19 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
   const recurringRulesPromise = perfPromise("supabase:q:recurringRules", async () => {
   if (!shouldLoadDeferredData) return { rows: [], skipped: true };
   try {
-    const { data: rows, error } = await sb
+    const loadRules = (closed) => sb
       .from(TB_CONST.TABLES.recurring_rules)
-      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,out_of_budget,generated_until,created_at,updated_at")
+      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,out_of_budget,generated_until,created_at,updated_at" + (closed ? ",closed_at" : ""))
       .eq("user_id", sbUser.id)
       .eq("travel_id", activeTravelId)
       .order("created_at", { ascending: true });
+    let { data: rows, error } = await loadRules(window.tbSubscriptionLifecycleAvailable !== false);
+    if (error?.code === "42703" && /closed_at/.test(error.message)) {
+      window.tbSubscriptionLifecycleAvailable = false;
+      ({ data: rows, error } = await loadRules(false));
+    } else if (!error && window.tbSubscriptionLifecycleAvailable !== false) {
+      window.tbSubscriptionLifecycleAvailable = true;
+    }
 
     if (error) throw error;
     return { rows: rows || [], skipped: false };
@@ -1649,6 +1656,7 @@ state.wallets = (w || []).map((x) => ({
   isActive: !!x.is_active,
   archived: !!x.archived,
   archivedAt: x.archived_at || null,
+  closedAt: x.closed_at || null,
 
   frequency: x.frequency || null,
   ruleType: x.rule_type || null,
