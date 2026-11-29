@@ -1,5 +1,5 @@
 // Temporary fail-closed pause. Supabase JWT verification remains enabled.
-Deno.serve((request: Request) => {
+Deno.serve((request) => {
   const headers = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
