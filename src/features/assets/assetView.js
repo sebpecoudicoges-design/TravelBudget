@@ -59,22 +59,66 @@ function totalPercent(rows = []) {
   return Math.round(rows.reduce((sum, row) => sum + num(row?.ownership_percent, 0), 0) * 100) / 100;
 }
 
-function isMeOwnerRow(row = {}, userId = '') {
-  return /toi|moi/i.test(String(row.display_name || '')) || (!!row.user_id && String(row.user_id) === String(userId || ''));
+function personalOwner(rows, userId) {
+  const matching = rows.filter(r => userId && String(r.user_id || '') === String(userId));
+  const named = matching.length ? matching : rows.filter(r => r.is_me || /^(moi|toi|me|you)$/i.test(String(r.display_name || '').trim()));
+  return named.length === 1 ? named[0] : null;
 }
 
-function realizedSalesForMe(assetId, owners = [], events = [], userId = '') {
-  return rowsForAsset(assetId, events).reduce((sum, event) => {
-    const from = owners.find((owner) => String(owner.id) === String(event?.from_owner_id));
-    return from && isMeOwnerRow(from, userId) ? sum + num(event?.amount, 0) : sum;
-  }, 0);
+export function isPersonalAssetExit(asset, owners, events, userId) {
+  const me = personalOwner(rowsForAsset(asset, owners), userId);
+  return !!me && me.ownership_percent != null && Number(me.ownership_percent) === 0 &&
+    rowsForAsset(asset, events).some(event => String(event.from_owner_id) === String(me.id) && Number(event.percent) > 0);
 }
 
-function realizedPnLForMe(asset, owners = [], events = [], userId = '') {
-  const rows = rowsForAsset(asset, owners);
-  const ownPct = minePercent(rows);
-  const initialCost = num(asset?.purchase_value, 0) * (ownPct / 100);
-  return realizedSalesForMe(asset?.id, owners, events, userId) - initialCost;
+// A full sale keeps the pre-sale owner percentages. Reverse earlier movements
+// to recover the opening share; proceeds and share purchases are separate flows.
+export function realizedAssetSale(asset, owners = [], events = [], userId = '') {
+  const me = personalOwner(rowsForAsset(asset, owners), userId);
+  if (!me || asset.purchase_value == null || !Number.isFinite(Number(asset.purchase_value)) || Number(asset.purchase_value) < 0) return null;
+  const mine = id => id != null && String(id) === String(me.id);
+  let initial = Number(me.ownership_percent);
+  if (!Number.isFinite(initial) || initial < 0 || initial > 100) return null;
+  const validPct = p => Number.isFinite(p) && p > 0 && p <= 100;
+  const saleRows = rowsForAsset(asset, events);
+  const exits = saleRows.filter(e => e.event_type === 'sell_share' && e.to_owner_id == null && mine(e.from_owner_id));
+  if (exits.length !== (initial > 0 ? 1 : 0) || (exits[0] && Math.abs(Number(exits[0].percent) - initial) > 0.01)) return null;
+  let received = 0, addedCost = 0;
+  const basisCurrency = String(asset.currency || '').toUpperCase();
+  if (!basisCurrency) return null;
+  for (const e of saleRows) {
+    const outgoing = mine(e.from_owner_id), incoming = mine(e.to_owner_id);
+    if (!outgoing && !incoming) continue;
+    const pct = Number(e.percent);
+    if (!validPct(pct) || outgoing && incoming || !['sell_share', 'buy_share', 'transfer_share'].includes(e.event_type)) return null;
+    if (e !== exits[0]) initial += outgoing ? pct : -pct;
+    if (e.event_type === 'transfer_share') {
+      if (Number(e.amount || 0) !== 0) return null; // monetary meaning of a generic transfer is unknown
+      continue;
+    }
+    const amount = Number(e.amount);
+    if (e.amount == null || !Number.isFinite(amount) || amount < 0 || String(e.currency || '').toUpperCase() !== basisCurrency) return null;
+    if (outgoing) received += amount;
+    else addedCost += amount;
+  }
+  if (initial < -0.005 || initial > 100.005) return null;
+  const cost = Math.round((Number(asset.purchase_value) * Math.max(0, initial) / 100 + addedCost) * 100) / 100;
+  return { cost, received, amount: Math.round((received - cost) * 100) / 100 };
+}
+
+export function realizedAssetBookSale(asset, owners, events, userId, sale, valueAt) {
+  if (!sale || typeof valueAt !== 'function') return null;
+  const me = personalOwner(rowsForAsset(asset, owners), userId);
+  if (!me) return null;
+  const ownEvents = rowsForAsset(asset,events).filter(e => String(e.from_owner_id) === String(me.id) || String(e.to_owner_id) === String(me.id));
+  if (ownEvents.length !== 1) return null; // cost and depreciation attribution across movements are unverified
+  const e = ownEvents[0];
+  const date = String(e.event_date || '').slice(0,10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < String(asset.purchase_date || '') || !['sell_share','buy_share'].includes(e.event_type)) return null;
+  const value = valueAt(asset,date) * Number(e.percent) / 100;
+  if (!Number.isFinite(value) || value < 0) return null;
+  const bookValue = Math.round(value * 100) / 100;
+  return { bookValue, amount: Math.round((sale.received-bookValue) * 100) / 100 };
 }
 
 function defaultMoney(value, currency) {
@@ -85,6 +129,7 @@ export function renderAssetCard({
   asset = {},
   owners = [],
   events = [],
+  eventsComplete = true,
   documentLinks = [],
   userId = '',
   computeCurrentValue,
@@ -117,11 +162,25 @@ export function renderAssetCard({
     : '';
   const recent = rowsForAsset(asset, events).slice(0, 2);
   const docsCount = rowsForAsset(asset, documentLinks).length;
+  const docsButton = `<button type="button" data-tb-asset-docs="${esc(asset.id)}">${esc(tr('assets.links.action'))} (${docsCount})</button>`;
   const budgetStatus = asset.include_in_budget !== false
     ? t('Budget: amortissement inclus', 'Budget: depreciation included')
     : t('Budget: amortissement exclu', 'Budget: depreciation excluded');
-  const sold = String(asset.status || '').toLowerCase() === 'sold';
-  const pnl = realizedPnLForMe(asset, owners, events, userId);
+  const sold = String(asset.status || '').toLowerCase() === 'sold' || isPersonalAssetExit(asset, owners, events, userId);
+  if (sold) {
+    const sale = eventsComplete ? realizedAssetSale(asset, owners, events, userId) : null;
+    const book = realizedAssetBookSale(asset, owners, events, userId, sale, computeCurrentValue);
+    const amount = sale?.amount;
+    return `<section class="tb-asset-card" data-asset-id="${esc(asset.id)}">
+      <div class="tb-asset-top"><div><div class="tb-asset-kicker">${esc(t('Cession terminée', 'Disposal completed'))}</div><h3>${icon(asset.asset_type)} ${esc(asset.name)}</h3><p>${esc(tr('assets.card.purchased_on'))} ${esc(asset.purchase_date)}</p></div><span>${esc(label(asset.asset_type))}</span></div>
+      <div class="tb-asset-pnl"><span>${esc(t('Gain ou perte par rapport à ta mise', 'Gain or loss versus your cost'))}</span><strong class="${sale ? amount >= 0 ? 'pos' : 'neg' : ''}">${sale ? (amount > 0 ? '+' : '') + esc(money(amount, asset.currency)) : esc(t('À vérifier', 'Needs review'))}</strong></div>
+      <div class="tb-asset-pnl"><span>${esc(t('Résultat de cession après amortissement', 'Disposal result after depreciation'))}</span><strong>${book ? (book.amount > 0 ? '+' : '') + esc(money(book.amount, asset.currency)) : esc(t('À vérifier', 'Needs review'))}</strong></div>
+      ${book ? `<p>${esc(t('Valeur comptable à la date de cession', 'Book value on disposal date'))} : ${esc(money(book.bookValue,asset.currency))}</p>` : ''}
+      ${sale ? `<div class="tb-asset-facts"><span>${esc(t('Ta mise totale', 'Your total cost'))} : ${esc(money(sale.cost,asset.currency))}</span><span>${esc(t('Tes ventes encaissées ou déclarées', 'Your recorded proceeds'))} : ${esc(money(sale.received,asset.currency))}</span></div>` : ''}
+      <div class="tb-asset-events">${rowsForAsset(asset,events).map(e => `<span>${esc(e.event_date || '')} · ${esc(eventLabel(e.event_type))} · ${esc(num(e.percent,0))}% · ${esc(money(e.amount,e.currency || asset.currency))}${e.note ? ' · ' + esc(e.note) : ''}</span>`).join('')}</div>
+      <div class="tb-asset-actions">${docsButton}</div>
+    </section>`;
+  }
 
   return `<section class="tb-asset-card" data-asset-id="${esc(asset.id)}">
     <div class="tb-asset-top"><div><div class="tb-asset-kicker">${esc(tr('assets.card.kicker'))}</div><h3>${icon(asset.asset_type)} ${esc(asset.name)}</h3><p>${esc(tr('assets.card.purchased_on'))} ${esc(asset.purchase_date)}</p></div><span>${esc(label(asset.asset_type))}</span></div>
@@ -141,11 +200,10 @@ export function renderAssetCard({
     <div class="tb-asset-chart" id="asset-chart-${esc(asset.id)}"></div>
     <div class="tb-asset-owners">${assetOwners.length ? assetOwners.map((row) => `<span>${esc(row.display_name)} · ${num(row.ownership_percent, 0)}%</span>`).join('') : `<span>${esc(tr('assets.card.ownership_missing'))}</span>`}${warning}</div>
     ${recent.length ? `<div class="tb-asset-events">${recent.map((event) => `<span>${esc(event.event_date || '')} · ${esc(eventLabel(event.event_type))} · ${esc(num(event.percent, 0))}%</span>`).join('')}</div>` : ''}
-    ${sold ? `<div class="tb-asset-pnl"><span>${esc(tr('assets.card.realized_pnl'))}</span><strong class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${esc(money(pnl, asset.currency))}</strong></div>` : ''}
     <div class="tb-asset-actions">
       <div class="tb-asset-action-group"><span>${esc(tr('assets.group.value'))}</span><button type="button" class="primary" data-tb-asset-edit="${esc(asset.id)}">${esc(tr('assets.action.depreciation_settings'))}</button></div>
       <div class="tb-asset-action-group"><span>${esc(tr('assets.group.ownership'))}</span><button type="button" data-tb-asset-owners="${esc(asset.id)}">${esc(tr('assets.action.owners'))}</button><button type="button" data-tb-asset-transfer="${esc(asset.id)}">${esc(tr('assets.action.buy_sell'))}</button><button type="button" data-tb-asset-sell="${esc(asset.id)}">${esc(tr('assets.action.sell_asset'))}</button></div>
-      <div class="tb-asset-action-group"><span>${esc(tr('assets.group.records'))}</span><button type="button" data-tb-asset-docs="${esc(asset.id)}">${esc(tr('assets.links.action'))} (${docsCount})</button></div>
+      <div class="tb-asset-action-group"><span>${esc(tr('assets.group.records'))}</span>${docsButton}</div>
       <div class="tb-asset-action-group tb-asset-action-group--danger"><span>${esc(tr('assets.group.lifecycle'))}</span><button type="button" class="danger" data-tb-asset-archive="${esc(asset.id)}">${esc(tr('assets.action.archive'))}</button></div>
     </div>
   </section>`;
@@ -256,6 +314,7 @@ export function renderAssetTransferModalSpec({
   transactions = [],
   today = () => new Date().toISOString().slice(0, 10),
   tr = (keyName) => keyName,
+  t = (fr) => fr,
   esc = defaultEsc,
   txLabel = (tx) => tx?.label || tx?.id || '',
 } = {}) {
@@ -298,6 +357,7 @@ export function renderAssetTransferModalSpec({
 
         <label>${esc(tr('assets.transfer.amount'))}
           <input name="amount" type="number" min="0" step="0.01" value="0">
+          <small>${esc(t('Pour une vente, saisis le montant payé pour la part cédée. Un transfert sans paiement vaut 0.', 'For a sale, enter the price paid for the share transferred. Use 0 for a transfer without payment.'))}</small>
         </label>
 
         <label>${esc(tr('assets.form.currency'))}
@@ -334,7 +394,7 @@ export function renderAssetSaleModalSpec({
   return assetModalSpec({
     key: 'sell',
     title: t("Vendre l’asset", 'Sell asset'),
-    subtitle: t("Marque l’asset comme vendu. Le prix de vente est réparti selon les parts actuelles. Aucun cashflow n’est créé.", 'Mark the asset as sold. The sale price is split according to current shares. No cashflow is created.'),
+    subtitle: t("Saisis le prix du bien entier, pas seulement ta part. Le bien passe dans l’historique des ventes. Aucun mouvement Wallet n’est créé.", 'Enter the price for the whole asset, not your share. The asset moves to Sold history and no cashflow is created.'),
     formAttrs: `data-tb-asset-sell-form data-asset-id="${esc(asset.id)}"`,
     submitLabel: t('Valider la vente', 'Confirm sale'),
     tr,

@@ -9,6 +9,7 @@
     "dev": "vite",
     "prebuild": "npm run version:sync && npm run vendors:prepare",
     "build": "vite build",
+    "postbuild": "node scripts/build-patrimoine-preview.mjs",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",

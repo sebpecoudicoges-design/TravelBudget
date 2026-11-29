@@ -32,11 +32,33 @@ export function computeLinearAssetValue(asset, atDate) {
   return Math.max(residual, purchase - ((purchase - residual) * ratio));
 }
 
-export function assetOwnerPercent(asset, owners = []) {
+export function assetOwnerPercent(asset, owners = [], userId = '') {
   const id = String(asset?.id || '');
   const rows = (owners || []).filter((row) => String(row?.asset_id || '') === id);
-  const own = rows.find((row) => /toi|moi/i.test(String(row?.display_name || '')) || row?.is_me);
+  const own = rows.find(row => userId && row?.user_id === userId) || rows.find((row) => /^(toi|moi|you|me)$/i.test(String(row?.display_name || '').trim()) || row?.is_me);
   return clamp(num(own?.ownership_percent ?? rows[0]?.ownership_percent ?? 100, 100), 0, 100);
+}
+
+// Trust only a single identifiable disposal from a continuous stake; if
+// ownership changed earlier, the original share schedule is not established.
+export function assetBudgetDisposals(assets = [],owners = [],events = [],userId = '') {
+  return assets.flatMap(asset => {
+    const rows = owners.filter(r => r.asset_id === asset.id);
+    const byIdentity = rows.filter(r => userId && r.user_id === userId);
+    const mine = byIdentity.length ? byIdentity : rows.filter(r => r.is_me || /^(toi|moi|you|me)$/i.test(String(r.display_name || '').trim()));
+    if (mine.length !== 1) return [];
+    const owner = mine[0];
+    const share = Number(owner.ownership_percent);
+    const full = asset.status === 'sold';
+    if (!full && (asset.status !== 'active' || owner.ownership_percent == null || share !== 0)) return [];
+    const related = events.filter(e => e.asset_id === asset.id && [e.from_owner_id,e.to_owner_id].includes(owner.id));
+    if (related.length !== 1) return [];
+    const e = related[0], percent = Number(e.percent), date = String(e.event_date || '').slice(0,10), parsed = dateValue(date);
+    if (e.from_owner_id !== owner.id || !['sell_share','buy_share','transfer_share'].includes(e.event_type) ||
+      !parsed || isoDate(parsed) !== date || date < asset.purchase_date || !(percent > 0 && percent <= 100)) return [];
+    if (full ? e.to_owner_id != null || e.event_type !== 'sell_share' || percent !== share : e.to_owner_id == null || e.to_owner_id === owner.id) return [];
+    return [{ assetId:asset.id, date, percent }];
+  });
 }
 
 function isoDate(value) {
@@ -53,14 +75,14 @@ function monthOccurrence(year, monthIndex, day) {
   return new Date(year, monthIndex, Math.min(Math.max(1, day), lastDay));
 }
 
-export function assetMonthlyBudgetAmount(asset, owners = []) {
+export function assetMonthlyBudgetAmount(asset, owners = [], ownerPercent = assetOwnerPercent(asset, owners)) {
   if (!asset || asset.include_in_budget === false) return 0;
   const method = String(asset.budget_method || 'linear').toLowerCase();
   const base = method === 'manual'
     ? Math.max(0, num(asset.monthly_budget_override, 0))
     : Math.max(0, num(asset.purchase_value, 0) - num(asset.residual_value, 0))
       / Math.max(1, Math.round(num(asset.depreciation_months, 1)));
-  return base * (assetOwnerPercent(asset, owners) / 100);
+  return base * (ownerPercent / 100);
 }
 
 export function normalizeAssetTransactionLink(link = {}) {
@@ -119,7 +141,7 @@ export function applyAssetTransactionLinksToBudget(transactions = [], links = []
   });
 }
 
-export function buildAssetBudgetTransactions({ assets = [], owners = [], rangeStart, rangeEnd } = {}) {
+export function buildAssetBudgetTransactions({ assets = [], owners = [], disposals = [], userId = '', rangeStart, rangeEnd } = {}) {
   const start = dateValue(rangeStart);
   const end = dateValue(rangeEnd || rangeStart);
   if (!start || !end || end < start) return [];
@@ -127,8 +149,12 @@ export function buildAssetBudgetTransactions({ assets = [], owners = [], rangeSt
 
   for (const asset of assets || []) {
     if (!asset || asset.include_in_budget === false) continue;
-    if (['sold', 'archived'].includes(String(asset.status || '').toLowerCase())) continue;
-    const amount = assetMonthlyBudgetAmount(asset, owners);
+    const status = String(asset.status || 'active').toLowerCase();
+    if (status === 'archived') continue;
+    const disposal = disposals.find(row => row.assetId === asset.id);
+    if (status === 'sold' && !disposal) continue;
+    const amount = assetMonthlyBudgetAmount(asset, owners, disposal?.percent ?? assetOwnerPercent(asset, owners, userId));
+    const disposalDate = dateValue(disposal?.date);
     if (!(amount > 0)) continue;
 
     const purchaseDate = dateValue(asset.purchase_date);
@@ -148,7 +174,7 @@ export function buildAssetBudgetTransactions({ assets = [], owners = [], rangeSt
     const lastMonth = new Date(end.getFullYear(), end.getMonth(), 1);
     while (cursor <= lastMonth) {
       const occurrence = monthOccurrence(cursor.getFullYear(), cursor.getMonth(), day);
-      if (occurrence >= start && occurrence <= end && occurrence >= budgetStart && (!activeEnd || occurrence <= activeEnd)) {
+      if (occurrence >= start && occurrence <= end && occurrence >= budgetStart && (!activeEnd || occurrence <= activeEnd) && (!disposalDate || occurrence <= disposalDate)) {
         const date = isoDate(occurrence);
         rows.push({
           id: `asset-budget:${asset.id}:${date}`,

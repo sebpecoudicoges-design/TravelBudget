@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `f80a76b2b3929de142a00f4e34f4ba155bbc538e`
-> Empreinte du snapshot : `ecd6b03cf9099cd85de0b827ed971b137360c3c0d75ecb0c02c7b464d0df40f1`
-> Généré le : `2026-11-28T23:11:56.949Z`
+> Commit analysé : `c1fcb34323580c0c9091503c4396f83adb6cc2b8`
+> Empreinte du snapshot : `7fb91e4ee9435d1f016efea816a9032591487e6d769b01be94aaf80e999d662d`
+> Généré le : `2026-11-29T03:55:38.913Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,9 +16,9 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 28 |
 | Modules data | 14 |
-| Modules features | 65 |
-| Fichiers de tests | 221 |
-| Migrations Supabase | 176 |
+| Modules features | 69 |
+| Fichiers de tests | 227 |
+| Migrations Supabase | 177 |
 | Fonctions Edge | 14 |
 | Projet Android présent | Oui |
 
@@ -31,6 +31,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | `dev` | `vite` |
 | `prebuild` | `npm run version:sync && npm run vendors:prepare` |
 | `build` | `vite build` |
+| `postbuild` | `node scripts/build-patrimoine-preview.mjs` |
 | `preview` | `vite preview --port 4173` |
 | `test` | `vitest run` |
 | `test:watch` | `vitest` |
@@ -235,6 +236,7 @@ Domaines :
 - `inbox`
 - `kpi`
 - `nutrition`
+- `portfolio`
 - `settings`
 - `sport`
 - `subscriptions`
@@ -280,6 +282,10 @@ Modules :
 - `src/features/kpi/kpiView.js`
 - `src/features/nutrition/nutritionStore.js`
 - `src/features/nutrition/nutritionView.js`
+- `src/features/portfolio/portfolioData.js`
+- `src/features/portfolio/portfolioHistory.js`
+- `src/features/portfolio/portfolioRules.js`
+- `src/features/portfolio/portfolioView.js`
 - `src/features/settings/settingsAccountController.js`
 - `src/features/settings/settingsCategoriesView.js`
 - `src/features/settings/settingsView.js`
@@ -378,11 +384,13 @@ Modules :
 - `tests/e2e/android-ads.spec.js`
 - `tests/e2e/android-release.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
+- `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
@@ -476,11 +484,13 @@ Modules :
 - `tests/e2e/android-ads.spec.js`
 - `tests/e2e/android-release.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
+- `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
@@ -536,6 +546,10 @@ Modules :
 - `tests/features/kpi/kpiView.test.js`
 - `tests/features/nutrition/nutritionStore.test.js`
 - `tests/features/nutrition/nutritionView.test.js`
+- `tests/features/portfolio/portfolioData.test.js`
+- `tests/features/portfolio/portfolioHistory.test.js`
+- `tests/features/portfolio/portfolioRules.test.js`
+- `tests/features/portfolio/portfolioWithdrawal.test.js`
 - `tests/features/settings/settingsAccountController.test.js`
 - `tests/features/settings/settingsView.test.js`
 - `tests/features/sport/sportBodyMeasurementController.test.js`
@@ -827,6 +841,7 @@ Modules :
 - `supabase/migrations/20261106212256_save_sport_workout_atomic.sql`
 - `supabase/migrations/20261106213201_delete_trip_atomic.sql`
 - `supabase/migrations/20261107035117_retain_detached_trip_payment_origin.sql`
+- `supabase/migrations/20261128233731_financial_portfolio.sql`
 
 ## Android et budgets de modules
 

@@ -1,14 +1,14 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
   "version": "10.5.403",
-  "commit": "f80a76b2b3929de142a00f4e34f4ba155bbc538e",
-  "generatedAt": "2026-11-28T23:11:56.949Z",
+  "commit": "c1fcb34323580c0c9091503c4396f83adb6cc2b8",
+  "generatedAt": "2026-11-29T03:55:38.913Z",
   "counts": {
     "screens": 18,
     "criticalFeatures": 11,
-    "tests": 221,
-    "migrations": 176,
-    "featureModules": 65,
+    "tests": 227,
+    "migrations": 177,
+    "featureModules": 69,
     "coreModules": 28,
     "dataModules": 14,
     "edgeFunctions": 14
@@ -23,6 +23,7 @@
     "inbox",
     "kpi",
     "nutrition",
+    "portfolio",
     "settings",
     "sport",
     "subscriptions",

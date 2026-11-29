@@ -110,6 +110,7 @@
       assets: slimRows(s.assets, 200),
       assetOwners: slimRows(s.assetOwners, 300),
       assetEvents: slimRows(s.assetEvents, 500),
+      assetBudgetDisposals: slimRows(s.assetBudgetDisposals, 200),
       sportSessions: slimRows(s.sportSessions, 80),
       sportSessionItems: slimRows(s.sportSessionItems, 400),
       sportSets: slimRows(s.sportSets, 800),
@@ -153,6 +154,7 @@
           payload.state.documents = [];
           payload.state.assets = [];
           payload.state.assetEvents = [];
+          payload.state.assetBudgetDisposals = [];
           payload.state.sportSets = [];
           writeSnapshot(k, JSON.stringify(payload));
         }

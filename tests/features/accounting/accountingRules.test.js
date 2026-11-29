@@ -161,3 +161,23 @@ it('keeps manual balance classification out of P&L without inventing an asset',(
  const t=tx('asset'); const r=buildAccountingReport({transactions:[t]}, {...options,settings:{mapping:{[categoryKey(t)]:'218310'}}});
  expect(r.expenses).toBe(0);expect(r.netAssets).toBe(0);expect(r.warnings.join(' ')).toContain('affectées au bilan');
 });
+
+it('adds the dated portfolio to assets, not cash or profit, and excludes a matching Wallet transfer', () => {
+  const source = tx('wallet-deposit', { amount: 50, wallet_id: 'cash', out_of_budget: true });
+  const envelope = { id:'rest', label:'Rest fictif', type:'retirement', currency:'EUR',
+    opening:{date:'2026-01-01',cents:200000}, movements:[
+      {kind:'wallet-in',date:'2026-01-05',cents:5000,txId:source.id},
+      {kind:'employer',date:'2026-01-06',cents:10000},
+      {kind:'snapshot',date:'2026-02-01',cents:999999},
+    ] };
+  const data = { transactions:[source], financialPortfolio:[envelope], wallets:[{id:'cash',currency:'EUR'}],
+    walletBalances:[{wallet_id:'cash',effective_balance:950}] };
+  const report = buildAccountingReport(data,options);
+  expect(report).toMatchObject({cash:950,investments:2150,netWorth:3100,result:0});
+  expect(report.investmentRows).toMatchObject([{id:'investment:rest',account:'271000',originalCurrency:'EUR',amount:2150}]);
+  expect(report.excluded[0].reason).toContain('Transfert Wallet / placement');
+  const stale = buildAccountingReport({...data,transactions:[{...source,amount:51}]}, options);
+  expect(stale.expenses).toBe(51);
+  expect(stale.warnings.join(' ')).toContain('ne correspondent plus');
+  expect(buildAccountingReport({...data,financialPortfolio:null},options)).toMatchObject({investments:null,netWorth:null});
+});

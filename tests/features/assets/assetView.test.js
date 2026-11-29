@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { computeLinearAssetValue } from '../../../src/core/assetRules.js';
 
 import {
+  realizedAssetSale,
+  realizedAssetBookSale,
+  isPersonalAssetExit,
   renderAssetCard,
   renderAssetDocumentsModalSpec,
   renderAssetEditorModalSpec,
@@ -91,7 +95,7 @@ describe('Asset view helpers', () => {
         status: 'sold',
       },
       owners: [{ id: 'owner-1', asset_id: 'asset-1', display_name: 'Moi', ownership_percent: 100 }],
-      events: [{ asset_id: 'asset-1', from_owner_id: 'owner-1', amount: 1200 }],
+      events: [{ asset_id: 'asset-1', from_owner_id: 'owner-1', event_type: 'sell_share', percent: 100, currency: 'EUR', amount: 1200 }],
       computeCurrentValue: () => 600,
       computeDepreciationProgress: () => ({ ratio: 0.5 }),
       computeOwnedValue: (_asset, pct) => 600 * pct / 100,
@@ -99,9 +103,46 @@ describe('Asset view helpers', () => {
       tr: (key) => key,
     });
 
-    expect(html).toContain('assets.card.realized_pnl');
+    expect(html).toContain('Gain ou perte par rapport à ta mise');
+    expect(html).not.toContain('data-tb-asset-sell=');
+    expect(html).toContain('data-tb-asset-docs=');
     expect(html).toContain('+200 EUR');
     expect(html).toContain('class="pos"');
+  });
+
+  it('calculates the sold 50% share from recorded sale proceeds, not the gross sale', () => {
+    const asset = { id: 'toyota', purchase_value: 3250, currency: 'AUD' };
+    const owners = [{ asset_id:'toyota', id:'me', display_name:'Custom owner', user_id:'me', ownership_percent:50 }, { asset_id:'toyota', id:'other', display_name:'Moisés', ownership_percent:50 }];
+    const sale = {asset_id:'toyota', from_owner_id:'me', event_type:'sell_share', percent:50, currency:'AUD', amount:1500};
+    expect(realizedAssetSale(asset,owners,[sale],'me')).toEqual({cost:1625,received:1500,amount:-125});
+    expect(realizedAssetSale(asset,owners,[{...sale,amount:750}],'me').amount).toBe(-875);
+    expect(realizedAssetSale(asset,owners,[sale,sale],'me')).toBeNull();
+    expect(realizedAssetSale(asset,owners,[{...sale,currency:'NZD'}],'me')).toBeNull();
+    expect(realizedAssetSale(asset,owners,[],'me')).toBeNull();
+  });
+
+  it('books a personal 50% exit at the date, without recognizing planned depreciation early', () => {
+    const asset = {id:'a', status:'active', purchase_value:3250, residual_value:3000, depreciation_months:6, purchase_date:'2026-05-14',currency:'AUD'};
+    const owners = [{asset_id:'a',id:'me',user_id:'u',ownership_percent:0},{asset_id:'a',id:'partner',user_id:'other',ownership_percent:100}];
+    const exit = {asset_id:'a', from_owner_id:'me', to_owner_id:'partner', event_type:'sell_share', percent:50, amount:1500, currency:'AUD',event_date:'2026-11-20'};
+    const testBook = event => realizedAssetBookSale(asset,owners,[event],'u',realizedAssetSale(asset,owners,[event],'u'),computeLinearAssetValue);
+    expect(isPersonalAssetExit(asset,owners,[exit],'u')).toBe(true);
+    expect(isPersonalAssetExit(asset,owners,[exit],'other')).toBe(false);
+    expect(realizedAssetSale(asset,owners,[exit],'u')).toEqual({cost:1625,received:1500,amount:-125});
+    expect(testBook(exit)).toEqual({bookValue:1500,amount:0});
+    expect(testBook({...exit,event_date:'2026-08-14'})).toEqual({bookValue:1562.5,amount:-62.5});
+  });
+
+  it('reconstructs the opening stake and separates sale proceeds from share purchases', () => {
+    const asset = {id:'a',purchase_value:3250,currency:'AUD'};
+    const owners = [{asset_id:'a',id:'me',display_name:'You',ownership_percent:50}];
+    const row = {asset_id:'a',currency:'AUD'};
+    const rows = [{...row,event_type:'sell_share',from_owner_id:'me',percent:50,amount:1500},
+      {...row,event_type:'buy_share',from_owner_id:'other',to_owner_id:'me',percent:20,amount:500},
+      {...row,event_type:'sell_share',from_owner_id:'me',to_owner_id:'other',percent:10,amount:350},
+      {...row,event_type:'transfer_share',from_owner_id:'other',to_owner_id:'me',percent:5,amount:0}];
+    expect(realizedAssetSale(asset,owners,rows)).toEqual({cost:1637.5,received:1850,amount:212.5});
+    expect(realizedAssetSale(asset,owners,[...rows,{...row,from_owner_id:'me',to_owner_id:'other',event_type:'transfer_share',percent:1,amount:50}])).toBeNull();
   });
 
   it('renders asset editor and owners modal specs with stable form hooks', () => {

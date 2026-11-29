@@ -1418,3 +1418,61 @@ body.theme-dark .tb-nutrition-recovery { --tb-surface: var(--panel); --tb-ink: v
 .tb-guided-account .btn { margin: 3px; }
 
 .kpi-health-detail-grid strong { color: var(--text); }
+
+#tb-financial-portfolio:not([hidden]){display:contents}
+#tb-financial-portfolio article{align-self:start;min-width:0;overflow-wrap:anywhere}
+[data-tb-unified-assets]:not(:has(.tb-asset-card,.tb-portfolio-status)){display:none}
+[data-tb-unified-assets]:has([data-portfolio-card]) + .tb-assets-empty{display:none}
+.tb-portfolio-status{grid-column:1/-1;color:var(--text);font-size:.875rem}
+.tb-assets-summary-scope{margin:0;color:var(--muted);font-size:.83rem}
+.tb-portfolio-dialog{width:min(540px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid var(--tb-line);border-radius:16px;background:var(--tb-surface);color:var(--tb-ink);box-shadow:0 16px 56px #0006}
+.tb-portfolio-dialog::backdrop{background:#0f172a70}
+.tb-portfolio-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tb-portfolio-dialog-head h3,.tb-portfolio-dialog-head p{margin:0;overflow-wrap:anywhere}
+.tb-portfolio-dialog-head p{color:var(--muted);font-size:.875rem;margin-top:4px}
+.tb-portfolio-dialog summary{cursor:pointer}
+.tb-financial-asset-card .tb-asset-action-group button{min-height:36px}
+@media(max-width:600px){
+  [data-tb-unified-assets].tb-assets-grid{grid-template-columns:minmax(0,1fr)}
+  .tb-portfolio-dialog{padding:12px}
+  .tb-financial-asset-card .tb-asset-action-group button{min-height:44px}
+}
+.tb-portfolio-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-block:12px}
+.tb-portfolio-form label{display:grid;align-content:start;gap:4px;min-width:0}
+.tb-portfolio-form label[hidden]{display:none}
+.tb-portfolio-form input,.tb-portfolio-form select{min-width:0;width:100%;box-sizing:border-box}
+.tb-portfolio-form p{grid-column:1/-1;margin:0}
+[data-tb-unified-assets].tb-assets-grid:has(.tb-financial-asset-card){
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));
+}
+.tb-financial-asset-card .tb-portfolio-chart{margin-bottom:10px;overflow:hidden;min-width:0}
+.tb-history-detail{background:var(--tb-surface-soft);border-radius:10px;margin:8px 0;padding:10px;min-width:0}
+.tb-history-detail p,.tb-history-detail ul{margin:4px 0}
+[data-portfolio-history] select{max-width:100%}
+
+.tb-financial-asset-card [data-history-output]{min-height:86px}
+.tb-portfolio-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.tb-portfolio-date select{max-width:100%}
+
+.tb-financial-asset-card .tb-asset-top>span{white-space:nowrap;flex-shrink:0}
+
+@media (max-width:600px){
+  [data-tb-unified-assets].tb-assets-grid:has(.tb-financial-asset-card){grid-template-columns:minmax(0,1fr)}
+}
+
+.tb-financial-asset-card .tb-asset-metrics strong{font-size:1.18rem}
+.tb-portfolio-metric-number,.tb-portfolio-metric-currency{display:inline-block}
+.tb-portfolio-metric-number{max-width:100%}
+.tb-portfolio-metric-currency{white-space:nowrap;font-size:.7em}
+
+.tb-portfolio-legend{display:flex;gap:4px 12px;flex-wrap:wrap;margin:0 0 8px;font-size:.75rem;color:var(--text)}
+.tb-portfolio-legend span{display:inline-flex;gap:6px;align-items:center}
+.tb-portfolio-legend span::before{content:"";width:17px;border-top:3px solid #22d3ee}
+.tb-portfolio-legend [data-series="net"]::before{border-top:3px dashed #7c3aed}
+
+.tb-financial-asset-card .tb-portfolio-chart{
+  height:130px;background:linear-gradient(180deg,#f8fbfe,#eef4f9);
+  border-color:#94a3b844;border-radius:13px
+}
+
+.tb-portfolio-legend [data-series="gross"]::before{border-color:#0891b2}
