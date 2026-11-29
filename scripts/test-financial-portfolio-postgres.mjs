@@ -7,6 +7,7 @@ try {
   await db.exec(`
     create role authenticated;
     create role anon;
+    create role service_role bypassrls;
     create schema auth;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable
@@ -24,6 +25,8 @@ try {
   assert.equal((await db.query('update financial_portfolios set revision=2 where user_id=$1 and revision=1',[a])).affectedRows,0);
   assert.equal((await db.query('update financial_portfolios set revision=2 where user_id=$1 and revision=1',[b])).affectedRows,1);
   assert.equal((await db.query('update financial_portfolios set revision=2 where user_id=$1 and revision=1',[b])).affectedRows,0);
+  await db.exec('reset role; set role service_role;');
+  assert.equal((await db.query('select count(*)::integer as n from financial_portfolios where user_id=$1',[b])).rows[0].n,1);
   await db.exec('reset role; set role anon;');
   await assert.rejects(db.query('select * from financial_portfolios'), /permission denied/);
   await db.exec('reset role;');

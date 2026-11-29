@@ -181,3 +181,18 @@ it('adds the dated portfolio to assets, not cash or profit, and excludes a match
   expect(stale.warnings.join(' ')).toContain('ne correspondent plus');
   expect(buildAccountingReport({...data,financialPortfolio:null},options)).toMatchObject({investments:null,netWorth:null});
 });
+
+it('counts a linked financial placement once, preserves unrelated identical names and leaves liquidity unchanged', () => {
+  const userId='owner';
+  const fixture=(id,value) => ({id,user_id:userId,travel_id:'trip',name:'Rest',currency:'AUD',asset_type:'equipment',
+    status:'active',include_in_budget:false,purchase_date:'2026-01-01',purchase_value:value,residual_value:value,depreciation_months:12});
+  const data={userId,assets:[fixture('legacy',2400),fixture('homonym',110)],owners:[{asset_id:'legacy',is_me:true,ownership_percent:35}],
+    financialPortfolio:[{id:'new',type:'retirement',label:'Rest',currency:'AUD',opening:{date:'2026-06-01',cents:240000},movements:[],legacyAssetId:'legacy'}],
+    wallets:[{id:'wallet',travel_id:'trip',currency:'AUD',balance:900}],transactions:[],fx:{}};
+  const options={start:'2026-06-01',end:'2026-06-30',today:'2026-06-30',currency:'AUD',travelId:'trip'};
+  const report=buildAccountingReport(data,options);
+  expect(report.assetRows.map(x=>x.sourceId)).toEqual(['homonym']);
+  expect(report.netAssets).toBe(2510);
+  expect(report.cash).toBe(buildAccountingReport({...data,financialPortfolio:[]},options).cash);
+  expect(data.assets).toHaveLength(2);
+});

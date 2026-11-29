@@ -7,6 +7,8 @@ create table public.financial_portfolios (
 alter table public.financial_portfolios enable row level security;
 revoke all on public.financial_portfolios from anon, authenticated, public;
 grant select, insert on public.financial_portfolios to authenticated;
+-- Account export reads the same user-scoped records with the server role.
+grant select on public.financial_portfolios to service_role;
 grant update (revision, entries) on public.financial_portfolios to authenticated;
 create policy financial_portfolios_read on public.financial_portfolios
   for select to authenticated using ((select auth.uid()) = user_id);

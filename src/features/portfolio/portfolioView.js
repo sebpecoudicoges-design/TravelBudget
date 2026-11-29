@@ -1,4 +1,4 @@
-import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, updateWithdrawal, estimateWithdrawal } from './portfolioRules.js';
+import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal } from './portfolioRules.js';
 import { installPortfolioHistory } from './portfolioHistory.js';
 import { readPortfolio, savePortfolio } from './portfolioData.js';
 
@@ -28,6 +28,15 @@ export function installPortfolio(win) {
   const named = (category, code) => captions[category][(category === 'type' ? TYPES : KINDS).indexOf(code)]?.[isEn() ? 1 : 0] || code;
   const display = (cents, currency) => formatMoney(cents, currency, isEn() ? 'en' : 'fr');
   const txs = () => win.state?.transactions || [];
+  const legacyAssets = () => win.state?.assets || [];
+  win.tbPortfolioReclassifies = asset => uid() === owner && !!current && isReclassifiedAsset(asset,current.entries,owner,localDay());
+  const repaintAssets = () => { if (!view.classList.contains('hidden')) void win.renderAssets?.('portfolio-reclassification'); };
+  function addEnvelope(input) {
+    const draft = newEnvelope(input);
+    if (!input.legacyAssetId) return draft;
+    if (input.legacyConfirm !== 'on') throw new Error('legacy');
+    return linkLegacySource(draft, legacyAssets().find(a=>a.id===input.legacyAssetId), current.entries, owner);
+  }
   const options = (cat, values) => values.map(v => `<option value="${v}">${named(cat,v)}</option>`).join('');
   const optionsForWallet = (e, kind, day) => txs().filter(tx => safeWalletLink(tx, kind, e.currency, day)
     && !current.entries.some(item => item.movements.some(m => m.txId === String(tx.id))))
@@ -101,7 +110,12 @@ export function installPortfolio(win) {
     dialog.showModal();
   }
   function newForm() {
-    return `<form data-portfolio-new class="tb-portfolio-form"><label>${label('Nom','Name')}<input name="label" maxlength="100" required placeholder="Rest Super"></label><label>${label('Type','Type')}<select name="type">${options('type', TYPES)}</select></label><label>${label('Devise','Currency')}<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" required placeholder="AUD"></label><label>${label('Date du solde','Balance date')}${dateInput()}</label><label>${label('Solde de départ','Opening value')}<input name="amount" type="number" step="0.01" min="0" required></label><button class="btn primary" type="submit">${label('Créer le placement','Create investment')}</button><p role="status" data-portfolio-status></p></form>`;
+    const candidates = legacyAssets().filter(a=>duplicateLegacyAsset(a,owner,a.currency) && !current.entries.some(e=>e.legacyAssetId===a.id));
+    const link = candidates.length ? `<label>${label('Ancienne fiche (facultatif)','Previous asset record (optional)')}<select name="legacyAssetId">
+      <option value="">${label('Aucune ancienne fiche','No previous record')}</option>
+      ${candidates.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.currency)} · ${esc(a.purchase_date)}</option>`).join('')}</select></label>
+      <label><input type="checkbox" name="legacyConfirm">${label('Je confirme que c’est le même placement. L’ancienne fiche cesse de compter mais reste consultable.','I confirm this is the same investment. The previous record stops counting but remains accessible.')}</label>` : '';
+    return `<form data-portfolio-new class="tb-portfolio-form"><label>${label('Nom','Name')}<input name="label" maxlength="100" required placeholder="Rest Super"></label><label>${label('Type','Type')}<select name="type">${options('type', TYPES)}</select></label><label>${label('Devise','Currency')}<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" required placeholder="AUD"></label><label>${label('Date du solde','Balance date')}${dateInput()}</label><label>${label('Solde de départ','Opening value')}<input name="amount" type="number" step="0.01" min="0" required></label>${link}<button class="btn primary" type="submit">${label('Créer le placement','Create investment')}</button><p role="status" data-portfolio-status></p></form>`;
   }
   async function refresh() {
     const requested = uid(), token = ++operation;
@@ -109,7 +123,7 @@ export function installPortfolio(win) {
     try {
       if (!requested || !win.sb?.from || win.tbIsOfflineMode?.() === true) throw Error();
       const read = await readPortfolio(win.sb, requested);
-      if (token === operation && requested === uid()) { current = read; draw(); }
+      if (token === operation && requested === uid()) { current = read; draw(); if (read.entries.some(e=>e.legacyAssetId)) repaintAssets(); }
     } catch {
       if (token === operation && requested === uid()) { error = 'read'; draw(); }
     }
@@ -162,13 +176,13 @@ export function installPortfolio(win) {
     busy = true; button.disabled = true;
     try {
       const input = Object.fromEntries(new FormData(form));
-      const entries = form.hasAttribute('data-portfolio-new') ? [...current.entries, newEnvelope(input)]
+      const entries = form.hasAttribute('data-portfolio-new') ? [...current.entries, addEnvelope(input)]
         : form.hasAttribute('data-portfolio-withdrawal') ? updateWithdrawal(current.entries, form.dataset.portfolioWithdrawal, input)
           : addMovement(current.entries, form.dataset.portfolioEntry, input, txs().find(t => String(t.id) === input.txId));
       status.textContent = label('Enregistrement…', 'Saving…');
       const saved = await savePortfolio(win.sb, userId, current, entries);
       if (token === operation && uid() === userId) {
-        current = saved; draw();
+        current = saved; draw(); if (input.legacyAssetId) repaintAssets();
         if (!form.hasAttribute('data-portfolio-entry')) dialog.close();
         else {
           const id = form.dataset.portfolioEntry;
@@ -182,7 +196,8 @@ export function installPortfolio(win) {
       refreshRequired = e.message === 'conflict' || e.message === 'write';
       status.textContent = e.message === 'conflict' ? label('Modifié ailleurs. Ferme pour actualiser.', 'Changed elsewhere. Close to refresh.')
         : e.message === 'write' ? label('Enregistrement incertain. Ferme pour actualiser.', 'Save unconfirmed. Close to refresh.')
-          : e.message === 'withdrawal' ? label('Vérifie les pourcentages (0 à 100) et la date.', 'Check the percentages (0 to 100) and date.')
+          : e.message === 'legacy' ? label('Confirme l’ancienne fiche et vérifie que les deux devises correspondent.','Confirm the previous record and check that both currencies match.')
+        : e.message === 'withdrawal' ? label('Vérifie les pourcentages (0 à 100) et la date.', 'Check the percentages (0 to 100) and date.')
           : label('Vérifie le montant, la date et la référence Wallet.', 'Check the amount, date and Wallet reference.');
     } finally { if (token === operation && uid() === userId) { busy = false; button.disabled = refreshRequired; syncAdd(); } }
   });

@@ -29,6 +29,7 @@ export const OWNED_TABLES: OwnedTable[] = [
   { table: "caution_deposits", column: "user_id" },
   { table: "document_folders", column: "user_id" },
   { table: "documents", column: "user_id" },
+  { table: "financial_portfolios", column: "user_id" },
   { table: "fx_manual_rates", column: "user_id" },
   { table: "health_body_measurements", column: "user_id" },
   { table: "inbox_items", column: "user_id" },

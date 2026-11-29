@@ -102,7 +102,7 @@ export function installPortfolioHistory(win, root, {label, named, display, find}
       if (hasEstimate) add('p', `${netLabel} : ${p.netNative === null ? '—' : money(p.net,currency)}${original !== currency && p.netNative !== null ? ` (${display(p.netNative,original)})` : ''}`);
       if (original !== currency) add('p', `${label('Valeur d’origine','Original value')} : ${display(p.native,original)}`);
       if (!p.opening) add('p', p.delta === null ? label('Évolution non calculable sur cette date.','Change unavailable on this date.')
-        : `${label('Évolution depuis le point précédent','Change since the previous point')} : ${money(p.delta,currency,true)}`);
+        : `${label('Variation depuis la clôture précédente','Change since the previous closing balance')} : ${money(p.delta,currency,true)}`);
       if (p.parts.length) {
         const list=add('ul','');
         for(const part of p.parts) add('li', `${names(part.kind)} : ${money(part.value,currency,true)}${part.value === null && part.original != null ? ` (${money(part.original,original,true)})` : ''}`,list);

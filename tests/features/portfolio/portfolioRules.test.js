@@ -29,3 +29,18 @@ it('allows a market loss, and refuses incomplete data or negative position', () 
  expect(() => add([e()],'fees',3000)).toThrow('negative');
  expect(() => add([e()],'snapshot',10,'2026-02-30')).toThrow('movement');
 });
+
+it('reclassifies only the chosen, owned non-budget asset in matching currency', async () => {
+  const { linkLegacySource, isReclassifiedAsset } = await import('../../../src/features/portfolio/portfolioRules.js');
+  const source = {id:'old-rest',user_id:'owner',status:'active',asset_type:'equipment',currency:'AUD',include_in_budget:false,name:'Rest'};
+  const placement = {id:'envelope',currency:'AUD',opening:{date:'2026-06-01',cents:240000},movements:[]};
+  const linked = linkLegacySource(placement,source,[],'owner');
+  expect(source).not.toHaveProperty('legacyAssetId');
+  expect(isReclassifiedAsset(source,[linked],'owner','2026-06-02')).toBe(true);
+  expect(isReclassifiedAsset(source,[linked],'owner','2026-05-31')).toBe(false);
+  expect(isReclassifiedAsset({...source,id:'homonym'},[linked],'owner','2026-06-02')).toBe(false);
+  expect(isReclassifiedAsset(source,[linked],'other','2026-06-02')).toBe(false);
+  expect(()=>linkLegacySource(placement,source,[linked],'owner')).toThrow('legacy');
+  expect(()=>linkLegacySource(placement,{...source,include_in_budget:true},[],'owner')).toThrow('legacy');
+  expect(()=>linkLegacySource(placement,{...source,currency:'NZD'},[],'owner')).toThrow('legacy');
+});

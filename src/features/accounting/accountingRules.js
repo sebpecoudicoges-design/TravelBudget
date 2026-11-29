@@ -1,4 +1,4 @@
-import { safeWalletLink, summarizeEnvelope } from '../portfolio/portfolioRules.js';
+import { isReclassifiedAsset, safeWalletLink, summarizeEnvelope } from '../portfolio/portfolioRules.js';
 import { hasTripPaymentOrigin } from '../../core/tripPaymentOrigin.js';
 import { positionLedger, assetRattachements } from './accountingPositions.js';
 import { debtLedger } from './accountingDebts.js';
@@ -139,7 +139,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     const accumulated = schedule.filter(r => r.date <= today).at(-1)?.cumulative || 0;
     const assetFx = convert(gross, currencyOf(asset), asset.purchase_date);
     const accumulatedFx = convert(accumulated, currencyOf(asset), asset.purchase_date).amount;
-    assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
+    if (!isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
     for (const row of schedule.filter(r => r.date >= start && r.date <= end && r.date <= today && r.amount > 0)) {
       const conversion = convert(row.amount, currencyOf(asset), asset.purchase_date);
       const cumulative = convert(row.cumulative, currencyOf(asset), asset.purchase_date).amount;

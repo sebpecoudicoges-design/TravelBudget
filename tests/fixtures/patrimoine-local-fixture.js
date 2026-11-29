@@ -28,6 +28,12 @@
         {id:'value-demo',date:'2026-06-04',kind:'snapshot',cents:245000},
       ]}]}],
   };
+  if (url.searchParams.get('reprise') === '1') {
+    const asset = {user_id:owner,travel_id:trip,name:'Ancien placement fictif',asset_type:'equipment',status:'active',
+      currency:'AUD',purchase_value:2400,residual_value:2400,depreciation_months:12,purchase_date:'2026-05-14',include_in_budget:false};
+    samples.assets.push({...asset,id:'legacy-investment-demo'}, {...asset,id:'homonym-demo',purchase_value:110,residual_value:110});
+    samples.asset_owners.push({id:'legacy-owner-demo',asset_id:'legacy-investment-demo',user_id:owner,display_name:'Moi',ownership_percent:35,is_me:true});
+  }
   // All reads and writes stay inside this preview. Only its demo portfolio persists.
   try { const saved = localStorage.getItem('tb-local-demo-financial-withdrawal'); if (saved) samples.financial_portfolios = JSON.parse(saved); } catch {}
   function from(table) {

@@ -36,7 +36,7 @@ export async function loadAccountingData({ client, userId, travelId }) {
   const [transactions, wallets, assets, links] = results.map(r => r.value);
   const owners = [];
   for (let i = 0; i < assets.length; i += 100) owners.push(...await readPages(() => client.from('asset_owners').select('*').in('asset_id', assets.slice(i, i + 100).map(a => a.id))));
-  return { financialPortfolio: results[5].status === 'fulfilled' ? results[5].value : null, tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
+  return { userId, financialPortfolio: results[5].status === 'fulfilled' ? results[5].value : null, tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
 }
 
 export const settingsKey = (userId, travelId) => `tb-accounting-v1:${encodeURIComponent(userId)}:${encodeURIComponent(travelId)}`;

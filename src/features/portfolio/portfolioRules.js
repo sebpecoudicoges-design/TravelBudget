@@ -60,6 +60,24 @@ export function newEnvelope(input, id = crypto.randomUUID()) {
   return { id, label, currency, type: input.type, opening: { date: input.date, cents }, movements: [] };
 }
 
+// Reclassification is explicit and keyed by ID, never by label or a tax rate.
+export function duplicateLegacyAsset(asset, userId, currency) {
+  return !!userId && asset?.user_id === userId && asset.status === 'active'
+    && ['equipment','other'].includes(asset.asset_type) && asset.currency === currency
+    && asset.include_in_budget === false;
+}
+
+export function linkLegacySource(envelope, source, entries, userId) {
+  if (!duplicateLegacyAsset(source,userId,envelope.currency) ||
+      !source.id || entries.some(e => e.legacyAssetId === source.id)) throw new Error('legacy');
+  return {...envelope,legacyAssetId:source.id};
+}
+
+export function isReclassifiedAsset(asset, entries, userId, today) {
+  return entries.some(e => e.legacyAssetId === asset.id && e.opening.date <= today
+    && duplicateLegacyAsset(asset,userId,e.currency));
+}
+
 export function addMovement(portfolio, id, input, tx, movementId = crypto.randomUUID()) {
   const envelope = portfolio.find(entry => entry.id === id);
   if (!envelope || !KINDS.includes(input.kind) || !goodDay(input.date) || input.date < envelope.opening.date) throw new Error('movement');
