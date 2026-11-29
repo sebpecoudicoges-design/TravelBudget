@@ -256,8 +256,10 @@ if (!wallets.length) {
   }
 
   listEl.onclick = (event) => {
-    const btn = event.target?.closest?.("[data-wallet-action],[data-wallet-archive-action]");
+    const btn = event.target?.closest?.("[data-wallet-action],[data-wallet-archive-action],[data-wallet-tx-id]");
     if (!btn) return;
+    const txId = btn.getAttribute("data-wallet-tx-id");
+    if (txId) return window.openTxEditModal?.(txId);
     const walletId = btn.getAttribute("data-wallet-id");
     const action = btn.getAttribute("data-wallet-action");
     const archiveAction = btn.getAttribute("data-wallet-archive-action");

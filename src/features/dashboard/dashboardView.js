@@ -234,14 +234,19 @@ export function renderWalletRecentTransactions({
     const date = String(row?.date || '');
     const amount = `${sign}${format(Math.abs(Number(tx?.amount) || 0), tx?.currency || '')}`;
     const amountColor = type === 'expense' ? '#b42335' : '#047857';
+    const id = String(tx.id ?? '');
+    const tag = id ? 'button' : 'div';
+    const action = id
+      ? ` type="button" data-wallet-tx-id="${esc(id)}" aria-haspopup="dialog" title="${isEn ? 'Open transaction' : 'Ouvrir la transaction'}"`
+      : '';
     return `
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(15,23,42,.07);">
-        <div style="min-width:0;">
-          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
-          <div class="muted" style="font-size:12px;">${esc(date)} - <span style="display:inline-flex;align-items:center;border:1px solid ${statusBorder};background:${statusColor};border-radius:999px;padding:1px 7px;color:var(--text);font-weight:700;">${esc(statusText)}</span></div>
-        </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800;white-space:nowrap;color:${amountColor};">${esc(amount)}${warningChip}</div>
-      </div>
+      <${tag} class="tb-wallet-recent-row"${action}>
+        <span style="display:block;min-width:0;">
+          <span style="display:block;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span>
+          <span class="muted" style="display:block;font-size:12px;">${esc(date)} - <span style="display:inline-flex;align-items:center;border:1px solid ${statusBorder};background:${statusColor};border-radius:999px;padding:1px 7px;color:var(--text);font-weight:700;">${esc(statusText)}</span></span>
+        </span>
+        <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800;white-space:nowrap;color:${amountColor};">${esc(amount)}${warningChip}</span>
+      </${tag}>
     `;
   }).join('');
 }

@@ -71,3 +71,48 @@ for (const width of [1440, 390]) {
     await dialog.getByRole('button', { name: 'Annuler' }).click();
   });
 }
+
+for (const { width, lang, action } of [
+  { width: 1440, lang: 'fr', action: 'click' },
+  { width: 390, lang: 'en', action: 'keyboard' },
+]) {
+  test(`wallet preview opens the exact transaction at ${width}px (${action})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const tables = structuredClone(fixtureTables);
+    tables.profiles[0].role = 'test';
+    const [first, second] = tables.transactions;
+    tables.transactions = [
+      { ...first, label: 'Wallet preview fixture', amount: 12.5 },
+      { ...second, label: 'Wallet preview fixture', amount: 27.75 },
+    ];
+    await installConnectedFixture(page, baseURL, { tables });
+    await page.routeWebSocket(url => url.origin === baseURL.replace('http', 'ws'), ws => ws.connectToServer());
+    await page.addInitScript(({ lang, user }) => {
+      localStorage.setItem('tb_lang_v1', lang);
+      localStorage.setItem('travelbudget_guided_tour_done_v2_' + user, '1');
+    }, { lang, user: fixtureUser });
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+    await expect(page.locator('#tb-boot-overlay')).toHaveCount(0);
+    const rows = page.locator('#view-dashboard #wallets-list button[data-wallet-tx-id]');
+    await expect(rows).toHaveCount(2);
+    const target = page.locator(`#view-dashboard #wallets-list button[data-wallet-tx-id="${second.id}"]`);
+    await expect(target).toHaveAttribute('data-wallet-tx-id', second.id);
+    await expect(target).toHaveAttribute('title', lang === 'fr' ? 'Ouvrir la transaction' : 'Open transaction');
+    if (action === 'click') {
+      await target.getByText('Wallet preview fixture', { exact: true }).click();
+    } else {
+      await target.focus();
+      await page.keyboard.press('Enter');
+    }
+    const dialog = page.locator('#tb-transaction-modal');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('#m-label')).toHaveValue('Wallet preview fixture');
+    await expect(dialog.locator('#m-amount')).toHaveValue('27.75');
+    await expect(dialog.locator('#m-wallet')).toHaveValue(second.wallet_id);
+    await expect(dialog.locator('[data-tx-save]')).toBeEnabled();
+    await dialog.locator('[data-tx-cancel]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(target).toBeVisible();
+  });
+}
