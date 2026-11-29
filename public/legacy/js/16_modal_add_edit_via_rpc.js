@@ -1148,6 +1148,8 @@ async function saveModal() {
   const btn = _txSaveButton();
   if (btn) btn.disabled = true;
 
+  const networkWarning = document.getElementById("m-save-network-warning");
+  if (networkWarning) networkWarning.hidden = true;
   const wasEditing = !!editingTxId;
   let documentWarning = "";
   try {
@@ -1381,11 +1383,21 @@ async function saveModal() {
           });
           _txAddOptimisticOfflineRow(coreArgs, rpcArgs, queueItem?.id);
         } else {
-          const { data, error } = await tbRpcWithRetry(
-            TB_CONST.RPCS.apply_transaction_v2 || "apply_transaction_v2",
-            rpcArgs
-          );
-          if (error) throw error;
+          let data;
+          try {
+            const result = await sb.rpc(TB_CONST.RPCS.apply_transaction_v2 || "apply_transaction_v2", rpcArgs);
+            if (result.error) throw result.error;
+            data = result.data;
+          } catch (error) {
+            if (error?.code || !_txIsOfflineSkipError(error) || !networkWarning) throw error;
+            // A missing response does not rule out a committed write. Do not replay it.
+            networkWarning.textContent = _txModalText(
+              "Enregistrement non confirmé. Tes saisies sont conservées ici. Vérifie le wallet avant de réessayer pour éviter un doublon.",
+              "Save not confirmed. Your entries are still here. Check the wallet before trying again to avoid a duplicate."
+            );
+            networkWarning.hidden = false;
+            return;
+          }
           const createdId = _txCreatedId(data);
           if (recurringRuleId) await _txLinkToRecurringRule(createdId || data, recurringRuleId);
           if (txPendingDocuments.length) {

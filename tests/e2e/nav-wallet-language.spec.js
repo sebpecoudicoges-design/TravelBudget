@@ -138,3 +138,32 @@ for (const theme of ['light', 'dark']) for (const { width, lang, action } of [
     await expect(target).toBeVisible();
   });
 }
+
+test('keeps the transaction form open without replaying an unconfirmed save', async ({ page, baseURL }) => {
+  const tables = structuredClone(fixtureTables);
+  tables.profiles[0].role = 'test';
+  tables.transactions = tables.transactions.slice(0, 2);
+  await installConnectedFixture(page, baseURL, { tables });
+  await page.routeWebSocket(url => url.origin === baseURL.replace('http', 'ws'), ws => ws.connectToServer());
+  await page.addInitScript(user => {
+    localStorage.setItem('tb_lang_v1', 'en');
+    localStorage.setItem('travelbudget_guided_tour_done_v2_' + user, '1');
+  }, fixtureUser);
+  let saves = 0;
+  await page.route('**/rest/v1/rpc/apply_transaction_v2', route => {
+    saves += 1;
+    return route.abort('failed');
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+  await page.locator('.tb-wallet-actions [data-dashboard-action="add-transaction"]').click();
+  const dialog = page.locator('#tb-transaction-modal');
+  await dialog.locator('#m-label').fill('Unconfirmed fixture');
+  await dialog.locator('#m-amount').fill('42');
+  await dialog.locator('[data-tx-save]').click();
+  await expect(dialog.getByRole('alert')).toContainText('Save not confirmed.');
+  await expect(dialog.locator('#m-label')).toHaveValue('Unconfirmed fixture');
+  await expect(dialog.locator('#m-amount')).toHaveValue('42');
+  await expect(page.locator('#tb-errorbox-sauvegarde')).toHaveCount(0);
+  expect(saves).toBe(1);
+});
