@@ -23,6 +23,7 @@ async function setup(page, width = 1440, theme = 'light') {
     const common = { user_id: 'user-a', travel_id: 'trip-a', currency: 'EUR' };
     const tx = { ...common, type: 'expense', category: 'Repas', date_start: '2026-01-05', pay_now: true, wallet_id: 'w', created_at: '2026-01-05T00:00:00Z' };
     window.fixture = {
+      trip_groups: [{ id: 'g1', closed_at: null }, { id: 'g2', closed_at: null }],
       transactions: [{ ...tx, id: 'purchase', label: 'Ordinateur', amount: 1200 }, { ...tx, id: 'food', label: '<Repas>', amount: 500 }, { ...tx, id: 'salary', type: 'income', category: 'Salaire', label: 'Salaire', amount: 2000 }, { ...tx, id: 'gross', label: 'Repas Trip brut', amount: 99.7, trip_expense_id: 'te', out_of_budget: true }, { ...tx, id: 'share', label: '[Trip] Repas', amount: 49.85, pay_now: false, is_internal: true, affects_budget: true }],
       wallets: [{ ...common, id: 'w', name: 'Compte principal', balance: 2000 }],
       assets: [{ ...common, id: 'a', name: 'Ordinateur', purchase_value: 1200, residual_value: 0, depreciation_months: 12, purchase_date: '2026-01-01', status: 'active' }],
@@ -430,6 +431,16 @@ test('Trip sources feed net worth once, bank codes classify internals, modal esc
  await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
  await expect(page.locator('[data-ac-balance-status]')).toContainText('3\u202f420,30 EUR');
  await expect(page.locator('.tb-accounting-content')).toContainText('3\u202f370,30 EUR');
+ await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(1);
+ await expect(page.locator('[data-ac-source="trip:g2:EUR"]')).toHaveCount(1);
+ await page.evaluate(() => { window.fixture.trip_groups[0].closed_at = '2026-01-05T12:00:00Z'; });
+ await page.locator('[data-ac-refresh]').click();
+ await expect(page.locator('[data-ac-balance-status]')).toContainText('3\u202f300,30 EUR');
+ await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(0);
+ await expect(page.locator('[data-ac-source="trip:g2:EUR"]')).toHaveCount(1);
+ await page.evaluate(() => { window.fixture.trip_groups[0].closed_at = null; });
+ await page.locator('[data-ac-refresh]').click();
+ await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(1);
  await page.getByRole('button',{name:'Ajouter une dette',exact:true}).click();
  await expect(page.locator('#ac-debt-create')).toBeVisible();
  await page.keyboard.press('Escape');

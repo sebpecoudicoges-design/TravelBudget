@@ -10,7 +10,7 @@
 
   const DICTS = {
     fr: {
-      "wallet.action.journal": "Journal / pointage",
+      "wallet.action.journal": "Rapprochement bancaire",
       "transactions.selection.total": "Total net",
       "transactions.selection.average": "Moyenne nette / opération",
       "transactions.selection.income": "Entrées",

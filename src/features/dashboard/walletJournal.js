@@ -2,7 +2,7 @@ import { computeWalletBalanceRows } from '../../core/walletBalanceRules.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const text = (fr, en) => globalThis.document.documentElement.lang?.startsWith('en') ? en : fr;
-const money = (value, currency) => new Intl.NumberFormat(globalThis.document.documentElement.lang || 'fr', { style: 'currency', currency }).format(value);
+const moneyFormat = currency => new Intl.NumberFormat(globalThis.document.documentElement.lang || 'fr', { style: 'currency', currency });
 
 export async function journalPages(query) {
   const rows = [];
@@ -50,11 +50,16 @@ export async function openWalletJournal(walletId, { client, userId, onClose } = 
     const visible = all.filter(row => (!filters.from || row.date_start >= filters.from) && (!filters.to || row.date_start <= filters.to)
       && (filters.status === 'all' || (filters.status === 'unmarked' ? !row.reconciled : row.reconciled))
       && `${row.label || ''} ${row.category || ''} ${row.amount}`.toLowerCase().includes(filters.q.toLowerCase()));
-    const current = computeWalletBalanceRows([wallet], transactions)[0].effective_balance;
+    const balanceOf = rows => computeWalletBalanceRows([wallet], rows)[0].effective_balance;
+    const current = balanceOf(transactions);
+    const cleared = balanceOf(all.filter(row => row.reconciled));
+    const format = moneyFormat(wallet.currency);
+    const money = value => format.format(value);
     const unmarked = all.filter(row => !row.reconciled);
-    dialog.innerHTML = `<header><h2 id="tb-journal-title">${esc(text('Journal bancaire', 'Bank journal'))} — ${esc(wallet.name)} (${esc(wallet.currency)})</h2><button class="btn" data-journal-close>${esc(text('Fermer', 'Close'))}</button></header>
-      <p class="muted">${esc(text('Opérations payées de ce wallet, tous voyages. Le pointage ne modifie pas les soldes. Une opération modifiée doit être repointée.', 'Paid movements for this wallet, all trips. Reconciliation does not change balances. Edited movements must be reconciled again.'))}</p>
-      <div class="tb-journal-summary"><strong>${esc(text('Solde calculé actuel', 'Current calculated balance'))} : ${esc(money(current, wallet.currency))}</strong>
+    dialog.innerHTML = `<header><h2 id="tb-journal-title">${esc(text('Rapprochement bancaire', 'Bank reconciliation'))} — ${esc(wallet.name)} (${esc(wallet.currency)})</h2><button class="btn" data-journal-close>${esc(text('Fermer', 'Close'))}</button></header>
+      <p class="muted">${esc(text('Pointe les opérations qui figurent sur ton relevé. Le solde pointé part du solde de référence du Wallet. Le pointage ne modifie aucune opération.', 'Tick the movements shown on your statement. The reconciled balance starts from the Wallet’s reference balance. Ticking does not edit any movement.'))}</p>
+      <div class="tb-journal-summary"><strong>${esc(text('Solde calculé actuel', 'Current calculated balance'))} : ${esc(money(current))}</strong>
+      <strong>${esc(text('Solde pointé', 'Reconciled balance'))} : ${esc(money(cleared))}</strong>
       <span>${unmarked.length} ${esc(text('opération(s) non pointée(s)', 'unreconciled movement(s)'))}</span>
       <label>${esc(text('Solde actuel du relevé', 'Current statement balance'))}<input data-journal-statement type="number" step="any" value="${esc(statement)}"></label><output data-journal-difference></output></div>
       <div class="tb-journal-filters">
@@ -69,7 +74,7 @@ export async function openWalletJournal(walletId, { client, userId, onClose } = 
       <button class="btn" data-journal-bulk="unmark" ${visible.some(row => row.reconciled || row.changed) ? '' : 'disabled'}>${esc(text('Tout dépointer', 'Unreconcile all'))} (${visible.filter(row => row.reconciled || row.changed).length})</button></div>
       <p data-journal-message role="status"></p>
       <div class="tb-journal-table"><table><thead><tr><th>${esc(text('Pointée', 'Reconciled'))}</th><th>Date</th><th>${esc(text('Libellé', 'Description'))}</th><th>${esc(text('Débit', 'Debit'))}</th><th>${esc(text('Crédit', 'Credit'))}</th></tr></thead><tbody>
-      ${visible.map(row => `<tr><td><input type="checkbox" data-journal-mark="${esc(row.id)}" aria-label="${esc(text('Pointer', 'Reconcile'))} ${esc(row.label || row.category)}" ${row.reconciled ? 'checked' : ''}></td><td>${esc(row.date_start)}</td><td>${esc(row.label || row.category)}${row.changed ? `<small>${esc(text('Modifiée : à vérifier', 'Edited: review required'))}</small>` : ''}</td><td>${row.type === 'expense' ? esc(money(Number(row.amount), row.currency)) : ''}</td><td>${row.type === 'income' ? esc(money(Number(row.amount), row.currency)) : ''}</td></tr>`).join('') || `<tr><td colspan="5">${esc(text('Aucune opération pour ces filtres.', 'No movements match these filters.'))}</td></tr>`}</tbody></table></div>`;
+      ${visible.map(row => `<tr><td><input type="checkbox" data-journal-mark="${esc(row.id)}" aria-label="${esc(text('Pointer', 'Reconcile'))} ${esc(row.label || row.category)}" ${row.reconciled ? 'checked' : ''}></td><td>${esc(row.date_start)}</td><td>${esc(row.label || row.category)}${row.changed ? `<small>${esc(text('Modifiée : à vérifier', 'Edited: review required'))}</small>` : ''}</td><td>${row.type === 'expense' ? esc(moneyFormat(row.currency).format(Number(row.amount))) : ''}</td><td>${row.type === 'income' ? esc(moneyFormat(row.currency).format(Number(row.amount))) : ''}</td></tr>`).join('') || `<tr><td colspan="5">${esc(text('Aucune opération pour ces filtres.', 'No movements match these filters.'))}</td></tr>`}</tbody></table></div>`;
     dialog.querySelector('[data-journal-close]').onclick = () => dialog.close();
     dialog.querySelector('[data-journal-reload]').onclick = load;
     for (const input of dialog.querySelectorAll('[data-journal-filter]')) input.onchange = () => { filters[input.dataset.journalFilter] = input.value; render(); };
@@ -77,7 +82,7 @@ export async function openWalletJournal(walletId, { client, userId, onClose } = 
     const updateDifference = () => {
       statement = balance.value;
       dialog.querySelector('[data-journal-difference]').textContent = statement !== '' && Number.isFinite(Number(statement))
-        ? `${text('Écart relevé − solde calculé', 'Statement − calculated balance')}: ${money(Number(statement) - current, wallet.currency)}` : '';
+        ? `${text('Écart relevé − solde pointé', 'Statement − reconciled balance')}: ${money((Number(statement) - cleared).toFixed(format.resolvedOptions().maximumFractionDigits) * 1)}` : '';
     };
     balance.oninput = updateDifference;
     updateDifference();

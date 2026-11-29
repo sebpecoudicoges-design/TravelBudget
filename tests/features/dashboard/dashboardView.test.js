@@ -77,6 +77,7 @@ describe('Dashboard view helpers', () => {
   it('renders wallet dashboard actions with archive and type-fix actions', () => {
     const html = renderWalletActions({
       showArchivedWallets: true,
+      hasActiveWallet: true,
       missingTypeCount: 2,
       t,
     });
@@ -91,6 +92,8 @@ describe('Dashboard view helpers', () => {
     expect(html).toContain('Corriger types (2)');
     expect(compact).toContain('wallet.action.show_archived');
     expect(compact).not.toContain('data-dashboard-action="fix-wallet-types"');
+    expect(html).toContain('data-dashboard-action="add-transaction">+ Transaction');
+    expect(compact).toContain('data-dashboard-action="add-transaction" disabled');
   });
 
   it('exposes wallet dialog styles outside the legacy file', () => {
@@ -179,6 +182,19 @@ describe('Dashboard view helpers', () => {
     expect(html).toContain('+12.00 AUD');
     expect(html).toContain('wallet.recent.paid');
     expect(empty).toContain('wallet.recent.empty');
+  });
+
+  it('renders a native action for a real transaction ID and keeps unidentified rows passive', () => {
+    const html = renderWalletRecentTransactions({
+      lang: 'en',
+      rows: [{ tx: { id: 'a"b<1', label: 'Lunch & tea' } }, { tx: { label: 'No ID' } }],
+    });
+
+    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expect(html).toContain('type="button" data-wallet-tx-id="a&quot;b&lt;1" aria-haspopup="dialog"');
+    expect(html).toContain('title="Open transaction"');
+    expect(html).toContain('Lunch &amp; tea');
+    expect(html).toContain('<div class="tb-wallet-recent-row">');
   });
 
   it('prepares wallet recent transactions outside the legacy dashboard file', () => {
