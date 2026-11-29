@@ -16,6 +16,7 @@ function _runDashboardAction(action, source) {
     if (typeof createWallet === "function") return createWallet();
     if (typeof showView === "function") return showView("dashboard");
   }
+  if (action === "add-transaction" && state.wallets.some(w => w.archived !== true)) return openTxModal();
   if (action === "internal-transfer" && typeof openInternalTransferModal === "function") return openInternalTransferModal();
   if (action === "toggle-archived-wallets") return toggleArchivedWallets();
   if (action === "fix-wallet-types") return openWalletTypesFix();
@@ -183,6 +184,7 @@ actions.style.flexWrap = "wrap";
 actions.style.marginBottom = "12px";
 actions.innerHTML = window.TBDashboardView?.renderWalletActions?.({
   showArchivedWallets,
+  hasActiveWallet: allWallets.some(w => w.archived !== true),
   missingTypeCount: missingType.length,
   t: T,
   esc: escapeHTML,

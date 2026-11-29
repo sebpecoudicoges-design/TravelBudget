@@ -77,6 +77,7 @@ describe('Dashboard view helpers', () => {
   it('renders wallet dashboard actions with archive and type-fix actions', () => {
     const html = renderWalletActions({
       showArchivedWallets: true,
+      hasActiveWallet: true,
       missingTypeCount: 2,
       t,
     });
@@ -91,6 +92,8 @@ describe('Dashboard view helpers', () => {
     expect(html).toContain('Corriger types (2)');
     expect(compact).toContain('wallet.action.show_archived');
     expect(compact).not.toContain('data-dashboard-action="fix-wallet-types"');
+    expect(html).toContain('data-dashboard-action="add-transaction">+ Transaction');
+    expect(compact).toContain('data-dashboard-action="add-transaction" disabled');
   });
 
   it('exposes wallet dialog styles outside the legacy file', () => {

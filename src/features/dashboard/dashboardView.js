@@ -106,6 +106,7 @@ export function renderWalletQuickOnboarding({
 
 export function renderWalletActions({
   showArchivedWallets = false,
+  hasActiveWallet = false,
   missingTypeCount = 0,
   t = fallbackT,
   esc = defaultEsc,
@@ -114,6 +115,7 @@ export function renderWalletActions({
   const missing = Number(missingTypeCount) || 0;
   return `
   <button class="btn primary" type="button" data-dashboard-action="create-wallet">+ Wallet</button>
+  <button class="btn" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>+ Transaction</button>
   <button class="btn" type="button" data-dashboard-action="internal-transfer">↔ ${esc(tr('transactions.action.internal_transfer'))}</button>
   <button class="btn" type="button" data-dashboard-action="toggle-archived-wallets">${esc(showArchivedWallets ? tr('wallet.action.hide_archived') : tr('wallet.action.show_archived'))}</button>
   ${missing > 0 ? `<button class="btn" type="button" data-dashboard-action="fix-wallet-types">⚙ Corriger types (${esc(String(missing))})</button>` : ''}`;
@@ -228,7 +230,7 @@ export function renderWalletRecentTransactions({
     const warningText = isEn ? '! Overdraft risk' : '! Risque de decouvert';
     const warningTitle = isEn ? 'Overdraft risk' : 'Risque de decouvert';
     const warningChip = row?.isFutureSoon && row?.projectedNegative
-      ? `<span title="${esc(warningTitle)}" style="display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(244,63,94,.38);background:rgba(244,63,94,.10);border-radius:999px;padding:2px 7px;color:#be123c;font-size:11px;font-weight:850;">${esc(warningText)}</span>`
+      ? `<span title="${esc(warningTitle)}" class="tb-wallet-tx-warning">${esc(warningText)}</span>`
       : '';
     const label = String(tx?.label || tx?.category || 'Transaction');
     const date = String(row?.date || '');

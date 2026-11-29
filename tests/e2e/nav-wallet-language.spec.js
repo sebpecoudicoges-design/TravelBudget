@@ -37,6 +37,16 @@ for (const width of [1440, 390]) {
     await expect(health).not.toContainText('Sommeil');
     await expect(page.locator('#cf-reset-zoom')).toHaveText('Reset zoom');
 
+    const addTransaction = page.locator('.tb-wallet-actions').getByRole('button', { name: '+ Transaction', exact: true });
+    await addTransaction.click();
+    const transactionDialog = page.locator('#tb-transaction-modal');
+    await expect(transactionDialog).toBeVisible();
+    await expect(transactionDialog.locator('#m-type')).toHaveValue('expense');
+    await expect(transactionDialog.locator('#m-wallet')).toHaveValue(tables.wallets[0].id);
+    await expect(transactionDialog.locator('#m-amount')).toHaveValue('');
+    await transactionDialog.locator('[data-tx-cancel]').click();
+    await expect(transactionDialog).toHaveCount(0);
+
     const create = page.locator('[data-dashboard-action="create-wallet"]');
     await create.click();
     let dialog = page.getByRole('dialog', { name: 'Create a wallet' });
@@ -58,6 +68,9 @@ for (const width of [1440, 390]) {
 
     await page.locator('#tbLangFr').click();
     await checkNav(['Vue d’ensemble', 'Finances', 'Quotidien', 'Ressources'], 'Abonnements', 'À traiter');
+    await addTransaction.click();
+    await expect(transactionDialog.locator('#m-label')).toHaveValue('');
+    await transactionDialog.locator('[data-tx-cancel]').click();
     await expect(page.locator('#kpi .kpi-mini-title', { hasText: 'Sport fait' })).toBeVisible();
     await expect(health).toContainText('Suivi du jour');
     await expect(page.locator('#cf-reset-zoom')).toHaveText('Réinitialiser le zoom');
