@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `c321e7f0469b10fd2e18ab55aba74a3948e53284`
-> Empreinte du snapshot : `365bba8628543c2b263a9a6b2b0dc119fecdd9369c81ef2d31fcc10ad2ba2e28`
-> Généré le : `2026-11-29T23:02:54.264Z`
+> Commit analysé : `73c27dd8bd470bcc765b718305b1da0e0bac885d`
+> Empreinte du snapshot : `eb382cdc5c3ab3d3dc50f549b124d7d1b2c7eedd6ef3976c2410f4452d32f330`
+> Généré le : `2026-11-29T23:07:29.812Z`
 
 # Inventaire du projet TravelBudget
 
@@ -844,7 +844,7 @@ Modules :
 - `supabase/migrations/20261106213201_delete_trip_atomic.sql`
 - `supabase/migrations/20261107035117_retain_detached_trip_payment_origin.sql`
 - `supabase/migrations/20261129042535_financial_portfolio.sql`
-- `supabase/migrations/20261129230000_subscription_rule_lifecycle.sql`
+- `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 
 ## Android et budgets de modules
 
