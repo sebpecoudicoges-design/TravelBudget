@@ -170,3 +170,27 @@ describe('subscription rules', () => {
     expect(queue).toEqual([]);
   });
 });
+
+
+it('keeps archived payment history and separates cash dates from planned dates in base currency', () => {
+  const rules = [
+    { id: 'r', type: 'expense', currency: 'AUD', amount: 20, archived: true },
+    { id: 'income', type: 'income', currency: 'EUR', amount: 20 },
+  ];
+  const transactions = [
+    { recurringRuleId: 'r', type: 'expense', currency: 'AUD', amount: 22, generatedByRule: true,
+      occurrenceDate: '2026-02-28', paidAt: '2026-03-02T10:00:00Z', payNow: true },
+    { recurringRuleId: 'income', type: 'income', currency: 'EUR', amount: 30,
+      occurrenceDate: '2026-03-03', payNow: true },
+    { recurringRuleId: 'r', type: 'expense', currency: 'AUD', amount: 100, generatedByRule: true,
+      occurrenceDate: '2026-02-23', recurringInstanceStatus: 'skipped', payNow: false },
+  ];
+  const result = buildSubscriptionAnalysis({
+    rules, transactions, baseCurrency: 'EUR', startDate: '2026-02-01', endDate: '2026-03-31',
+    convert: (value, _from, _to, actual) => value * (actual ? 0.5 : 0.6),
+  });
+  expect(result.months.map(row => row.month)).toEqual(['2026-03', '2026-02']);
+  expect(result.months[0].actualTotals).toEqual([{ currency: 'EUR', expenses: 11, income: 30, delta: 19 }]);
+  expect(result.months[1].flowComparison[0]).toEqual({ type: 'expense', currency: 'EUR', planned: 12, actual: 0, delta: -12 });
+  expect(result.activeRules.map(rule => rule.id)).toEqual(['income']);
+});

@@ -175,6 +175,7 @@ function buildRuleInsights(rules, occurrences, today) {
       nextDueAt = addMonths(latestPaid.occurrenceDate, 1);
       nextDueEstimated = !!nextDueAt;
     }
+    if (rule.closedAt || rule.closed_at) { nextDueAt = ""; nextDueEstimated = false; }
     return { rule, trackingOnly, linked, paid, monthly, totalSpent, nextDueAt, nextDueEstimated };
   });
 }
@@ -182,7 +183,7 @@ function buildRuleInsights(rules, occurrences, today) {
 export function buildSubscriptionAssociationQueue({ rules = [], transactions = [], travelId = '', type = 'all' } = {}) {
   const wantedTravel = text(travelId);
   const scopedRules = rules
-    .filter((rule) => !rule?.archived)
+    .filter((rule) => !rule?.archived && !rule?.closedAt && !rule?.closed_at)
     .filter((rule) => !wantedTravel || text(rule?.travelId || rule?.travel_id) === wantedTravel)
     .filter((rule) => type === 'all' || text(rule?.type).toLowerCase() === text(type).toLowerCase());
   const linkedByRule = new Map(scopedRules.map((rule) => [text(rule.id), []]));
@@ -277,13 +278,40 @@ export function computeFirstSubscriptionDueDate({ ruleType = '', startDate = '',
   return iso;
 }
 
-export function buildSubscriptionAnalysis({ rules = [], transactions = [], travelId = '', startDate = '', endDate = '', today = '', type = 'all' } = {}) {
+export function subscriptionMonthlyFlows(rows, { startDate, endDate, baseCurrency, convert }) {
+  const months = new Map();
+  function add(row, date, actual) {
+    if (!inRange(date, startDate, endDate)) return;
+    const key = date.slice(0, 7);
+    const month = months.get(key) || { month: key, expense: [0, 0], income: [0, 0], missing: new Set() };
+    months.set(key, month);
+    const flow = (actual ? row.type || row.rule.type : row.rule.type || row.type) === 'income' ? 'income' : 'expense';
+    const currency = text(actual ? row.currency || row.rule.currency : row.rule.currency || row.currency).toUpperCase();
+    const amount = Number(actual ? row.amount : row.rule.amount ?? row.amount);
+    const value = currency && currency === baseCurrency ? amount : convert?.(amount, currency, baseCurrency, actual ? row : null);
+    if (!Number.isFinite(value)) month.missing.add(currency || '—');
+    else month[flow][actual ? 1 : 0] += value;
+  }
+  for (const row of rows) {
+    if (row.status === 'skipped') continue;
+    if (row.generated) add(row, row.occurrenceDate, false);
+    if (row.paid) add(row, dateOnly(row.paidAt || row.paid_at) || row.occurrenceDate, true);
+  }
+  return [...months.values()].sort((a, b) => b.month.localeCompare(a.month)).map(({ month, expense, income, missing }) => ({
+    month,
+    missing: [...missing].sort(),
+    flowComparison: [['expense', expense], ['income', income]].map(([type, [planned, actual]]) => ({ type, currency: baseCurrency, planned, actual, delta: actual - planned })),
+    actualTotals: [{ currency: baseCurrency, expenses: expense[1], income: income[1], delta: income[1] - expense[1] }],
+  }));
+}
+
+export function buildSubscriptionAnalysis({ rules = [], transactions = [], travelId = '', startDate = '', endDate = '', today = '', type = 'all', baseCurrency = '', convert } = {}) {
   const wantedTravel = text(travelId);
   const day = dateOnly(today) || new Date().toISOString().slice(0, 10);
   const scopedRules = rules
     .filter((rule) => !wantedTravel || text(rule?.travelId || rule?.travel_id) === wantedTravel)
-    .filter((rule) => type === 'all' || text(rule?.type).toLowerCase() === text(type).toLowerCase())
-    .filter((rule) => !rule?.archived);
+    .filter((rule) => type === 'all' || text(rule?.type).toLowerCase() === text(type).toLowerCase());
+  const currentRules = scopedRules.filter(rule => !rule.archived);
   const ruleById = new Map(scopedRules.map((rule) => [text(rule.id), rule]));
   const allOccurrences = transactions
     .filter((tx) => ruleById.has(recurringRuleId(tx)))
@@ -346,8 +374,10 @@ export function buildSubscriptionAnalysis({ rules = [], transactions = [], trave
 
   return {
     rules: scopedRules,
-    activeRules: scopedRules.filter((rule) => rule?.isActive !== false && rule?.is_active !== false),
-    pausedRules: scopedRules.filter((rule) => rule?.isActive === false || rule?.is_active === false),
+    months: baseCurrency ? subscriptionMonthlyFlows(allOccurrences, { startDate, endDate, baseCurrency, convert }) : [],
+    baseCurrency,
+    activeRules: currentRules.filter((rule) => !rule.closedAt && !rule.closed_at && rule?.isActive !== false && rule?.is_active !== false),
+    pausedRules: currentRules.filter((rule) => rule?.isActive === false || rule?.is_active === false),
     occurrences,
     comparison,
     flowComparison,
@@ -357,15 +387,14 @@ export function buildSubscriptionAnalysis({ rules = [], transactions = [], trave
     overdue: occurrences.filter((row) => row.status === 'overdue'),
     modified: occurrences.filter((row) => row.status === 'modified'),
     manuallyLinked: occurrences.filter((row) => !row.generated),
-    ruleInsights: buildRuleInsights(scopedRules, allOccurrences, day),
-    associationQueue: buildSubscriptionAssociationQueue({ rules: scopedRules, transactions, travelId: wantedTravel, type }),
+    ruleInsights: buildRuleInsights(currentRules, allOccurrences, day),
   };
 }
 
 export function subscriptionRulesForTransaction(rules = [], transaction = {}, travelId = '') {
   const wantedTravel = text(travelId || transaction?.travelId || transaction?.travel_id);
   return rules.filter((rule) => {
-    if (rule?.archived) return false;
+    if (rule?.archived || rule?.closedAt || rule?.closed_at) return false;
     if (wantedTravel && text(rule?.travelId || rule?.travel_id) !== wantedTravel) return false;
     return true;
   });

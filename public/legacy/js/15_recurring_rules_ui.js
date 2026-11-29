@@ -15,16 +15,6 @@
     return window.supabase || window.sb || null;
   }
 
-  async function _rrLinkTransaction(transactionId, ruleId) {
-    const client = _rrGetSB();
-    if (!client) throw new Error("Supabase non prêt.");
-    const { error } = await client.rpc(TB_CONST.RPCS.link_transaction_to_recurring_rule || "link_transaction_to_recurring_rule", {
-      p_transaction_id: transactionId,
-      p_recurring_rule_id: ruleId,
-    });
-    if (error) throw error;
-  }
-
   function _rrParseISODate(iso) {
     const s = String(iso || "");
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -455,19 +445,12 @@
     return rid;
   }
 
-  async function _rrArchive(ruleId) {
-    const s = _rrGetSB();
-    if (!s) throw new Error("Supabase non prêt.");
-    const rid = String(ruleId || "").trim();
-    if (!_rrIsUuid(rid)) throw new Error("UUID de règle invalide.");
-    const rpcName = TB_CONST?.RPCS?.recurring_delete_rule || "recurring_delete_rule";
-    const { error } = await s.rpc(rpcName, {
-      p_rule_id: rid,
-      p_mode: "rule_and_future_and_unconfirmed_past"
-    });
+  async function _rrChangeLifecycle(id, action) {
+    const client = _rrGetSB();
+    if (!client || !_rrIsUuid(id)) throw new Error("Règle indisponible.");
+    const { error } = await client.rpc("manage_subscription_lifecycle", { p_rule_id: id, p_action: action });
     if (error) throw error;
-    if (typeof window.refreshFromServer === "function") await window.refreshFromServer();
-    else if (typeof refreshFromServer === "function") await refreshFromServer();
+    await window.refreshFromServer?.();
     window.renderRecurringRules();
   }
 
@@ -825,23 +808,31 @@
     const endFallback = String(travel?.end || travel?.end_date || travel?.dateEnd || "").slice(0, 10);
     window.__tbSubscriptionsFilters = window.__tbSubscriptionsFilters || {};
     const filters = window.__tbSubscriptionsFilters;
-    filters.tab = ["overview", "occurrences", "associations", "rules"].includes(filters.tab) ? filters.tab : "overview";
+    filters.tab = ["overview", "occurrences", "rules"].includes(filters.tab) ? filters.tab : "overview";
     filters.rangePreset = ["period", "last-month", "last-week", "custom"].includes(filters.rangePreset) ? filters.rangePreset : "period";
     filters.startDate = filters.startDate || startFallback;
     filters.endDate = filters.endDate || endFallback;
     filters.type = ["all", "expense", "income"].includes(filters.type) ? filters.type : "all";
+    const today = _tbISO(new Date());
+    const fx = window.Core?.fxRules;
+    const baseCurrency = fx?.normalizeCurrency(state?.user?.baseCurrency || state?.user?.base_currency || state?.settings?.base_currency);
+    const rates = window.fxGetEurRates?.() || {};
     const analysis = rulesCore.buildSubscriptionAnalysis({
       rules: state?.recurringRules || [],
       transactions: state?.transactions || [],
       travelId: tid,
       startDate: filters.startDate,
       endDate: filters.endDate,
-      today: _tbISO(new Date()),
+      today,
       type: filters.type,
+      baseCurrency,
+      convert: (amount, from, to, row) => fx?.tryConvertWithSnapshot(amount, row, to) ?? fx?.fxConvert(amount, from, to, rates),
     });
     host.innerHTML = view.renderSubscriptionsModule({
       analysis,
       tab: filters.tab,
+      payment: filters.payment || "unpaid",
+      month: filters.month || today.slice(0, 7),
       detailRuleId: filters.detailRuleId || "",
       startDate: filters.startDate,
       endDate: filters.endDate,
@@ -849,12 +840,14 @@
       rangePreset: filters.rangePreset,
       helpers: {
         frequencyLabel: _rrFreqLabel,
+        lifecycle: window.tbSubscriptionLifecycleAvailable === true,
         walletName: (rule) => String((state?.wallets || []).find((wallet) => String(wallet.id || "") === String(rule.walletId || rule.wallet_id || ""))?.name || "—"),
       },
     });
     _rrBindAddButton(host);
     host.querySelector("#tb-recurring-add-btn-hero")?.addEventListener("click", () => safeCall(rrT("recurring.modal.new"), window.openRecurringRuleModal));
     host.querySelectorAll("[data-subscription-tab]").forEach((button) => button.addEventListener("click", () => {
+      if (filters.tab !== "occurrences") filters.payment = "unpaid";
       filters.tab = String(button.dataset.subscriptionTab || "overview");
       filters.detailRuleId = "";
       window.renderRecurringRules();
@@ -868,20 +861,13 @@
       filters.detailRuleId = "";
       window.renderRecurringRules();
     });
-    host.querySelectorAll("[data-subscription-link-transaction]").forEach((button) => button.addEventListener("click", (event) => safeCall("Rattacher la transaction", async () => {
-      const el = event.currentTarget;
-      const transactionId = String(el?.dataset?.subscriptionLinkTransaction || "");
-      const ruleId = String(el?.dataset?.subscriptionLinkRule || "");
-      const tx = (state?.transactions || []).find((row) => String(row?.id || "") === transactionId);
-      const rule = (state?.recurringRules || []).find((row) => String(row?.id || "") === ruleId);
-      if (!transactionId || !ruleId || !tx || !rule) throw new Error("Transaction ou abonnement introuvable.");
-      if (!confirm(`Rattacher « ${String(tx.label || tx.category || "Transaction")} » à « ${String(rule.label || rule.name || "Abonnement")} » ?\n\nCette validation sera mémorisée pour améliorer les prochaines suggestions.`)) return;
-      await _rrLinkTransaction(transactionId, ruleId);
-      if (typeof window.refreshFromServer === "function") await window.refreshFromServer();
-      else if (typeof refreshFromServer === "function") await refreshFromServer();
-      window.renderRecurringRules();
-      _tbToastOk("Transaction rattachée. La suggestion a été confirmée.");
-    })));
+    for (const [id, key] of [["subscriptions-payment", "payment"], ["subscriptions-month", "month"]]) {
+      host.querySelector("#" + id)?.addEventListener("change", (event) => {
+        filters[key] = event.currentTarget.value;
+        window.renderRecurringRules();
+        host.querySelector("#" + id)?.focus();
+      });
+    }
     host.querySelector("#subscriptions-start")?.addEventListener("change", (event) => {
       filters.rangePreset = "custom";
       filters.startDate = event.currentTarget.value;
@@ -938,10 +924,16 @@
           _tbToastOk(rrT("recurring.toast.resumed"));
           return;
         }
-        if (act === "delete") {
-          if (!confirm(rrT("recurring.confirm.delete"))) return;
-          await _rrArchive(id);
-          _tbToastOk(rrT("recurring.toast.deleted"));
+        const consequences = {
+          close: "Clôturer la règle ? Les échéances futures générées et non payées seront retirées. Les opérations payées, modifiées ou rattachées ailleurs restent, ainsi que l’historique.",
+          archive: "Archiver la règle ? Elle n’engendrera plus d’échéances. Toutes les opérations existantes restent.",
+          delete: "Supprimer définitivement la règle ? Possible uniquement si aucune transaction ne lui est liée. Aucune transaction ne sera supprimée.",
+        };
+        if (Object.hasOwn(consequences, act)) {
+          if (!confirm(consequences[act])) return;
+          el.disabled = true;
+          try { await _rrChangeLifecycle(id, act); }
+          finally { el.disabled = false; }
           return;
         }
         throw new Error("Action non reconnue.");

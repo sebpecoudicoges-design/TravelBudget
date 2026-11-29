@@ -6,6 +6,8 @@ describe('subscription view', () => {
     comparison: [{ currency: 'AUD', planned: 200, actual: 190, delta: -10 }],
     flowComparison: [{ type: 'expense', currency: 'AUD', planned: 200, actual: 190, delta: -10 }],
     actualTotals: [{ currency: 'AUD', expenses: 190, income: 1094, delta: 904 }],
+    baseCurrency: 'AUD',
+    months: [{ month: '2026-08', missing: [], flowComparison: [{ type: 'expense', currency: 'AUD', planned: 200, actual: 190, delta: -10 }], actualTotals: [{ currency: 'AUD', expenses: 190, income: 1094, delta: 904 }] }],
     occurrences: [{ id: 'tx1', occurrenceDate: '2026-08-10', amount: 190, currency: 'AUD', status: 'paid', paid: true, generated: true, rule: { id: 'r1', label: 'Loyer', type: 'expense' } }],
     rules: [{ id: 'r1', label: 'Loyer', amount: 200, currency: 'AUD', type: 'expense', isActive: true }],
     activeRules: [{ id: 'r1' }], paid: [{ id: 'tx1' }], overdue: [], modified: [], manuallyLinked: [],
@@ -13,7 +15,7 @@ describe('subscription view', () => {
     associationQueue: [{ transaction: { id: 'tx2', label: 'NETFLIX.COM', amount: 19.99, currency: 'AUD', dateStart: '2026-08-16' }, suggestion: { rule: { id: 'r1', label: 'Netflix' }, confidence: 'high', reasons: ['Même devise', 'Libellé très proche'], duplicateCandidate: null } }],
   };
 
-  it('renders the overview with per-currency planned and actual totals', () => {
+  it('renders the selected month with base-currency totals', () => {
     const html = renderSubscriptionsModule({ analysis, tab: 'overview' });
     expect(html).toContain('Abonnements');
     expect(html).toContain('Prévu');
@@ -31,16 +33,13 @@ describe('subscription view', () => {
     expect(html).toContain('Prochaine échéance estimée');
     expect(html).toContain('tb-subscription-spotlight--expense');
     expect(html).toContain('data-subscription-detail="r1"');
-    expect(html).toContain('data-subscription-tab="associations"');
+    expect(html).not.toContain('data-subscription-tab="associations"');
   });
 
-  it('renders the assisted association queue with explicit confirmation hooks', () => {
-    const html = renderSubscriptionsModule({ analysis, tab: 'associations' });
-    expect(html).toContain('Transactions sans abonnement');
-    expect(html).toContain('Confiance forte');
-    expect(html).toContain('Même devise · Libellé très proche');
-    expect(html).toContain('data-subscription-link-transaction="tx2"');
-    expect(html).toContain('data-subscription-link-rule="r1"');
+  it('does not present a partial total as the full month when FX is missing', () => {
+    const html = renderSubscriptionsModule({ analysis: { ...analysis, months: [{ ...analysis.months[0], missing: ['NZD'] }] } });
+    expect(html).toContain('Taux de change manquant : NZD');
+    expect(html).not.toContain('tb-subscription-flow--balance');
   });
 
   it('renders a detailed subscription sheet with history and contextual actions', () => {
@@ -55,7 +54,7 @@ describe('subscription view', () => {
   it('visually distinguishes income and labels its actual amount as received', () => {
     const html = renderSubscriptionsModule({ analysis: {
       ...analysis,
-      flowComparison: [{ type: 'income', currency: 'AUD', planned: 1050, actual: 1094, delta: 44 }],
+      months: [{ ...analysis.months[0], flowComparison: [{ type: 'income', currency: 'AUD', planned: 1050, actual: 1094, delta: 44 }] }],
       ruleInsights: [{ ...analysis.ruleInsights[0], rule: { id: 'salary', label: 'Salaire', type: 'income' } }],
     }, tab: 'overview' });
     expect(html).toContain('tb-subscription-flow--income');
@@ -66,12 +65,16 @@ describe('subscription view', () => {
   });
 
   it('renders traceable occurrences and rule actions without losing stable hooks', () => {
-    const occurrences = renderSubscriptionsModule({ analysis, tab: 'occurrences' });
+    const defaultDue = renderSubscriptionsModule({ analysis, tab: 'occurrences' });
+    expect(defaultDue).toContain('value="unpaid" selected');
+    expect(defaultDue).not.toContain('data-subscription-open-transaction="tx1"');
+    const occurrences = renderSubscriptionsModule({ analysis, tab: 'occurrences', payment: 'paid' });
     const rules = renderSubscriptionsModule({ analysis, tab: 'rules' });
     expect(occurrences).toContain('data-subscription-open-transaction="tx1"');
     expect(occurrences).toContain('Créée par la règle');
     expect(rules).toContain('data-rr-act="edit"');
     expect(rules).toContain('id="tb-recurring-add-btn"');
+    for (const action of ['close', 'archive', 'delete']) expect(rules).toContain(`data-rr-act="${action}"`);
   });
 
   it('renders tracking-only rules without automatic pause or resume actions', () => {

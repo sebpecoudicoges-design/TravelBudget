@@ -16,11 +16,11 @@ Le module **Abonnements** reprend les anciennes règles récurrentes de Settings
 
 - **Vue d'ensemble** : un résumé unique prévu/réel/différence séparant entrées et sorties, complété par le bilan réel total dépenses/total revenus/solde net, puis un hero compact et nuancé par abonnement.
 - **Plages rapides** : période du voyage, mois civil précédent, semaine civile précédente ou dates personnalisées filtrent ensemble résumé, échéances et derniers mouvements.
-- **Échéances** : chronologie des lignes créées par une règle, modifiées, payées ou rattachées manuellement.
-- **À associer** : file des transactions non liées, suggestion explicable par libellé, montant, devise et date, puis confirmation humaine obligatoire. Un doublon probable avec une échéance générée bloque le rattachement direct.
-- **Règles** : suivi manuel par nom ou automatisme complet, avec modification, pause, reprise et archivage.
+- **Règles** : pause et reprise temporaires (les échéances déjà créées restent), clôture des futures échéances automatiques non payées et non modifiées, archivage sans retirer les opérations existantes, suppression définitive uniquement si aucune transaction n’est liée.
+- **Échéances** : filtre « À payer » par défaut, puis « Payé » ou « Les deux ». Les rattachements manuels restent accessibles depuis Transactions.
+- **Lecture nette** : un mois à la fois en devise de base du compte. Prévu par date d’échéance ; réel par date de paiement lorsqu’elle est renseignée. Le taux mémorisé est préféré pour le réel ; sinon on utilise les taux de l’app. Un taux absent masque le total incomplet.
 
-Sur mobile, ces quatre espaces restent tous visibles dans une grille d onglets 2 x 2, sans carrousel horizontal.
+Sur mobile, les trois onglets restent visibles sans défilement horizontal.
 
 ## Source de vérité
 
