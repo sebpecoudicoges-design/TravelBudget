@@ -58,8 +58,8 @@ export function installPortfolio(win) {
     const day = d => `<time datetime="${esc(d)}">${esc(d.split('-').reverse().join('/'))}</time>`;
     return `<article class="tb-asset-card tb-financial-asset-card" data-portfolio-card="${esc(e.id)}">
       <div class="tb-asset-top"><div><div class="tb-asset-kicker">${label('Placement financier','Financial investment')}</div><h3>${esc(e.label)}</h3><p>${esc(named('type',e.type))}</p></div><span>${esc(e.currency)}</span></div>
-      <div class="tb-asset-metrics"><div class="tb-asset-primary"><small>${label('Solde brut actuel','Current gross balance')}</small><strong>${metric(r.current)}</strong></div>
-      <div><small>${estimate ? label('Net estimé au retrait','Estimated net withdrawal') : label('Dernier relevé','Last statement')}</small><strong>${metric(estimate?.net ?? r.latest.cents)}</strong>${estimate ? '' : `<small>${day(r.latest.date)}</small>`}</div></div>
+      <div class="tb-asset-metrics"><div class="tb-asset-primary"><small>${estimate ? label('Net estimé au retrait','Estimated net withdrawal') : label('Solde brut actuel','Current gross balance')}</small><strong>${metric(estimate?.net ?? r.current)}</strong></div>
+      <div><small>${estimate ? label('Solde brut actuel','Current gross balance') : label('Dernier relevé','Last statement')}</small><strong>${metric(estimate ? r.current : r.latest.cents)}</strong>${estimate ? '' : `<small>${day(r.latest.date)}</small>`}</div></div>
       ${estimate || eligible ? `<div class="tb-asset-facts">
       ${estimate ? `<span>${label('Retenue estimée','Estimated withholding')} : <strong>${esc(display(estimate.tax,e.currency))}</strong> · ${esc(percent(terms.taxBps))} ${label('sur','on')} ${esc(percent(terms.taxableShareBps))}</span>` : ''}
       ${eligible ? `<span>${eligible > localDay() ? label('Demande possible à partir du','Claim possible from') : label('Date indicative de demande','Indicative claim date')} ${day(eligible)}</span>` : ''}

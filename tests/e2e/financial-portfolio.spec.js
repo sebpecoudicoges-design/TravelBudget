@@ -101,6 +101,9 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   await expect(dialog).not.toBeVisible();
   await expect(card.getByRole('button',{name:'Retrait et fiscalité'})).toBeFocused();
   await expect(card).toContainText('857,50');
+  await expect(card.locator('.tb-asset-primary')).toContainText('Net estimé au retrait');
+  await expect(card.locator('.tb-asset-primary')).toContainText('857,50');
+  await expect(card.locator('.tb-asset-metrics').getByText('Solde brut actuel')).toBeVisible();
   await expect(card).toContainText('09/05/2027');
   await expect(card.locator('.tb-portfolio-legend')).toContainText('Net estimé au retrait');
   const lines = await card.locator('.tb-asset-chart').evaluate(el => window.echarts.getInstanceByDom(el)

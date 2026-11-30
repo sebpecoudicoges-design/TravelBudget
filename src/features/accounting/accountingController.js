@@ -1,4 +1,4 @@
-import { positionLedger, assetRattachements } from './accountingPositions.js';
+import { advanceSettings, depositMatcher, positionLedger, assetRattachements } from './accountingPositions.js';
 import { debtLedger, repaymentEligible, debtOriginEligible, matchesOperationSearch } from './accountingDebts.js';
 import { buildAccountingReport, validDate } from './accountingRules.js';
 import { loadAccountingData, readSettings, saveSettings } from './accountingData.js';
@@ -25,8 +25,11 @@ export function installAccountingRuntime(win = window) {
     const today = data.asOf || localToday();
     const inScope = r => !(r.travel_id || r.travelId) || String(r.travel_id || r.travelId) === String(win.state.activeTravelId);
     const assets = data.assets.filter(inScope);
+    const depositRows = data.transactions.filter(depositMatcher(settings));
     const transactions = data.transactions.filter(t => needsAccountingTransaction(t, ui.start, ui.end, today) || needsAccountingTransaction(t, priorYear(ui.start), priorYear(ui.end), today));
-    const rows = [...transactions, ...data.wallets, ...assets, ...(data.tripBalances || []), ...(data.financialPortfolio || [])];
+    const tripFxRows = data.tripRate && /^[A-Z]{3}$/.test(data.tripCurrency || '') && data.tripBalances?.length
+      ? [{ currency: data.tripCurrency }] : data.tripBalances || [];
+    const rows = [...transactions, ...depositRows, ...data.wallets, ...assets, ...tripFxRows, ...(data.financialPortfolio || [])];
     const dates = [today, ...assets.map(a => a.purchase_date), ...transactions.map(t => accountingFxDate(t, today))];
     root().innerHTML = '<p role="status">Consolidation avec les taux FX journaliers…</p>';
     const fx = await loadAccountingFx({ currencies: ui.mode === 'native' ? [] : [...rows.map(r => r.currency), ...Object.keys(settings.balances || {}), ...(settings.debts || []).map(d => d.currency), ...(settings.positions || []).map(p => p.currency)], target: ui.currency, dates, today, offline: win.tbIsOfflineMode?.() === true, manualRates: snapshot.manualRates || {}, signal: request.signal });
@@ -62,7 +65,10 @@ export function installAccountingRuntime(win = window) {
       } else {
         const result = await loadAccountingData({ client: win.sb, userId: win.sbUser.id, travelId: win.state.activeTravelId });
         if (!current()) return;
-        data = { ...result, manualRates: win.tbFxGetManualRates?.() || win.state.fx?.manualRates || {}, asOf: localToday() }; status = 'Données actualisées. Paramétrage enregistré sur cet appareil uniquement.';
+        data = { ...result,
+          tripCurrency: String(win.state.user?.baseCurrency || win.state.period?.baseCurrency || 'EUR').toUpperCase(),
+          tripRate: typeof win.fxRate === 'function' ? (from, to) => win.fxRate(from, to) : undefined,
+          manualRates: win.tbFxGetManualRates?.() || win.state.fx?.manualRates || {}, asOf: localToday() }; status = 'Données actualisées. Paramétrage enregistré sur cet appareil uniquement.';
       }
       if (!current()) return;
       try { [settings, settingsRaw] = readSettings(win.localStorage, win.sbUser.id, win.state.activeTravelId); }
@@ -138,7 +144,7 @@ export function installAccountingRuntime(win = window) {
     if (button.dataset.acDetach) {
       const positions = (settings.positions || []).map(p => p.id === button.dataset.acPosition ? { ...p, transactionIds: p.transactionIds.filter(id => String(id) !== button.dataset.acDetach) } : p).filter(p => p.transactionIds.length);
       const candidate = { ...settings, positions, positionAudit: [...(settings.positionAudit || []), { action: 'Opération détachée', positionId: button.dataset.acPosition, transactionId: button.dataset.acDetach, at: new Date().toISOString() }] };
-      if (positionLedger(candidate, data.transactions, [...data.links, ...(settings.assetLinks || [])], data.asOf || localToday()).errors.length) { setStatus('Détache d’abord les remboursements : le solde deviendrait négatif.'); return; }
+      if (positionLedger(advanceSettings(candidate), data.transactions, [...data.links, ...(settings.assetLinks || [])], data.asOf || localToday()).errors.length) { setStatus('Détache d’abord les remboursements : le solde deviendrait négatif.'); return; }
       persistPositions(candidate); return;
     }
     if (button.dataset.acRemoveDebt) {
@@ -166,6 +172,7 @@ export function installAccountingRuntime(win = window) {
     if (event.target.id === 'tb-accounting-position') {
       const id = String(form.get('positionId') || ''), transactionId = String(form.get('transactionId') || '');
       const tx = data.transactions.find(t => String(t.id) === transactionId);
+      if (tx && depositMatcher(settings)(tx)) { setStatus('Les cautions alimentent automatiquement le compte 275000.'); return; }
       if (id.startsWith('asset:')) {
         const candidate = { ...settings, positionAudit: [...(settings.positionAudit || []), {action:'Achat rattaché',transactionId,at:new Date().toISOString()}], assetLinks: [...(settings.assetLinks || []), { asset_id: id.slice(6), transaction_id: transactionId, recordedAt: new Date().toISOString() }] };
         const assets = data.assets.filter(a => !(a.travel_id || a.travelId) || String(a.travel_id || a.travelId) === String(win.state.activeTravelId));
@@ -173,14 +180,14 @@ export function installAccountingRuntime(win = window) {
         if (check.errors.length) { setStatus(check.errors.join(' ')); return; }
         persistPositions(candidate); return;
       }
-      const existing = (settings.positions || []).find(p => p.id === id);
+      const existing = (settings.positions || []).find(p => p.id === id && p.account !== '275000');
       const name = String(form.get('positionName') || '').trim();
       if (!tx || (id && !existing) || (!id && (!name || name.length > 120))) { setStatus('Choisis une opération et un élément existant, ou nomme le nouvel élément.'); return; }
-      const position = existing || { id: win.crypto.randomUUID(), name, currency: String(tx.currency).toUpperCase(), account: String(form.get('positionAccount')), transactionIds: [] };
+      const position = existing || { id: win.crypto.randomUUID(), name, currency: String(tx.currency).toUpperCase(), account: '467100', transactionIds: [] };
       const updated = { ...position, transactionIds: [...position.transactionIds, transactionId] };
       const positions = existing ? settings.positions.map(p => p.id === id ? updated : p) : [...(settings.positions || []), updated];
       const candidate = { ...settings, positions, positionAudit: [...(settings.positionAudit || []), { action: 'Opération rattachée', positionId: position.id, transactionId, at: new Date().toISOString() }] };
-      const check = positionLedger(candidate, data.transactions, [...data.links, ...(settings.assetLinks || [])], data.asOf || localToday());
+      const check = positionLedger(advanceSettings(candidate), data.transactions, [...data.links, ...(settings.assetLinks || [])], data.asOf || localToday());
       if (check.errors.length) { setStatus(check.errors.join(' ')); return; }
       if (persistPositions(candidate)) prepareFx(); return;
     }

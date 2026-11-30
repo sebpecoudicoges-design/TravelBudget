@@ -193,4 +193,7 @@ it('keeps archived payment history and separates cash dates from planned dates i
   expect(result.months[0].actualTotals).toEqual([{ currency: 'EUR', expenses: 11, income: 30, delta: 19 }]);
   expect(result.months[1].flowComparison[0]).toEqual({ type: 'expense', currency: 'EUR', planned: 12, actual: 0, delta: -12 });
   expect(result.activeRules.map(rule => rule.id)).toEqual(['income']);
+  expect(result.overviewMonths).toHaveLength(1);
+  expect(result.overviewMonths[0].actualTotals).toEqual([{ currency: 'EUR', expenses: 0, income: 30, delta: 30 }]);
+  expect(result.ruleInsights.find(row => row.rule.id === 'r').paid).toHaveLength(1);
 });

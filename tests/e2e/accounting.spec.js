@@ -431,16 +431,16 @@ test('Trip sources feed net worth once, bank codes classify internals, modal esc
  await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
  await expect(page.locator('[data-ac-balance-status]')).toContainText('3\u202f420,30 EUR');
  await expect(page.locator('.tb-accounting-content')).toContainText('3\u202f370,30 EUR');
- await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(1);
- await expect(page.locator('[data-ac-source="trip:g2:EUR"]')).toHaveCount(1);
+ await expect(page.locator('[data-ac-source="trip:g1"]')).toHaveCount(1);
+ await expect(page.locator('[data-ac-source="trip:g2"]')).toHaveCount(1);
  await page.evaluate(() => { window.fixture.trip_groups[0].closed_at = '2026-01-05T12:00:00Z'; });
  await page.locator('[data-ac-refresh]').click();
  await expect(page.locator('[data-ac-balance-status]')).toContainText('3\u202f300,30 EUR');
- await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(0);
- await expect(page.locator('[data-ac-source="trip:g2:EUR"]')).toHaveCount(1);
+ await expect(page.locator('[data-ac-source="trip:g1"]')).toHaveCount(0);
+ await expect(page.locator('[data-ac-source="trip:g2"]')).toHaveCount(1);
  await page.evaluate(() => { window.fixture.trip_groups[0].closed_at = null; });
  await page.locator('[data-ac-refresh]').click();
- await expect(page.locator('[data-ac-source="trip:g1:EUR"]')).toHaveCount(1);
+ await expect(page.locator('[data-ac-source="trip:g1"]')).toHaveCount(1);
  await page.getByRole('button',{name:'Ajouter une dette',exact:true}).click();
  await expect(page.locator('#ac-debt-create')).toBeVisible();
  await page.keyboard.press('Escape');
@@ -458,24 +458,24 @@ test('Trip sources feed net worth once, bank codes classify internals, modal esc
 for (const width of [1440,390]) for (const theme of ['light','dark']) test(`balance attachments and detailed accounts ${width} ${theme}`,async({page})=>{
  await setup(page,width,theme);
  await page.evaluate(()=>{
-  const base={...window.fixture.transactions[1],category:'Caution',subcategory:'Logement'};
-  window.fixture.transactions.push({...base,id:'deposit',label:'Caution logement',amount:800},{...base,id:'return',type:'income',label:'Retour caution',amount:300,date_start:'2026-01-20'});
+  const base={...window.fixture.transactions[1],category:'Avance',subcategory:'Logement'};
+  window.fixture.transactions.push({...base,id:'deposit',label:'Avance logement',amount:800},{...base,id:'return',type:'income',label:'Retour avance',amount:300,date_start:'2026-01-20'});
  });
  await page.locator('[data-ac-refresh]').click();
  await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
  await expect(page.getByText('Amortissements cumulés · déduction de l’actif',{exact:true})).toBeVisible();
  await page.locator('[data-ac-dialog="ac-position-link"]').click();
- await page.locator('[name="positionName"]').fill('Caution logement');
+ await page.locator('[name="positionName"]').fill('Avance logement');
  await page.locator('#tb-accounting-position [name="transactionId"]').selectOption('deposit');
  await page.getByRole('button',{name:'Rattacher et recalculer'}).click();
  await expect(page.locator('#ac-position-link')).not.toBeVisible();
  await page.locator('[data-ac-dialog="ac-position-link"]').click();
- await page.locator('[name="positionId"]').selectOption({label:'Caution logement · EUR'});
+ await page.locator('[name="positionId"]').selectOption({label:'Avance logement · EUR'});
  await page.locator('#tb-accounting-position [name="transactionId"]').selectOption('return');
  await page.getByRole('button',{name:'Rattacher et recalculer'}).click();
- await expect(page.locator('summary').filter({hasText:'Caution logement · 500,00 EUR'})).toBeVisible();
+ await expect(page.locator('summary').filter({hasText:'Avance logement · 500,00 EUR'})).toBeVisible();
  await page.locator('[data-ac-refresh]').click();
- await expect(page.locator('summary').filter({hasText:'Caution logement · 500,00 EUR'})).toBeVisible();
+ await expect(page.locator('summary').filter({hasText:'Avance logement · 500,00 EUR'})).toBeVisible();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('tb-accounting-v1:user-a:trip-a')));
  expect(saved.positions[0].transactionIds).toEqual(['deposit','return']);
  await page.locator('[data-ac-dialog="ac-position-link"]').click();
@@ -556,4 +556,66 @@ test('Bilan includes a dated investment separately from cash and result', async 
  await expect(page.locator('[data-ac-source="investment:demo-rest"]')).toContainText('2\u202f450,00 EUR');
  await page.locator('[data-ac-source="investment:demo-rest"]').click();
  await expect(page.locator('#tb-accounting-detail')).toContainText('Dernier relevé : 2026-01-01');
+});
+
+for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+  test(`investment balance counts estimated net withdrawal and keeps gross traceability ${width} ${theme}`, async ({ page }) => {
+    await setup(page, width, theme);
+    await page.evaluate(() => {
+      window.fixture.financial_portfolios = [{ user_id:'user-a', entries:[{
+        id:'retirement', label:'Super fictif', type:'retirement', currency:'EUR',
+        opening:{ date:'2026-01-01', cents:245000 }, movements: [],
+        withdrawal:{ eligibleFrom:'2027-05-09', taxBps:6500, taxableShareBps:10000 },
+      }] }];
+    });
+    await page.locator('[data-ac-refresh]').click();
+    await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
+    const main = page.locator('.tb-accounting-content');
+    const assetSubtotal = main.locator('.tb-accounting-line').filter({ hasText: 'Immobilisations nettes' });
+    await expect(assetSubtotal).toContainText('1\u202f100,00 EUR');
+    const holding = main.locator('summary').filter({ hasText: /^271000/ });
+    await expect(holding).toContainText('857,50 EUR');
+    await holding.click();
+    await page.locator('[data-ac-source="investment:retirement"]').click();
+    const detail = page.locator('#tb-accounting-detail');
+    await expect(detail).toContainText('857,50 EUR');
+    await expect(detail).toContainText('solde brut 2\u202f450,00 EUR');
+    await expect(detail).toContainText('retenue estimée 1\u202f592,50 EUR');
+    await expect(detail.getByRole('button', { name: 'Ouvrir Patrimoine' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const width of [1440,390]) for (const theme of ['light','dark']) test(`Trip consolidates one signed position and cautions show only a balance ${width} ${theme}`,async({page})=>{
+ await setup(page,width,theme);
+ await page.route('**/api.frankfurter.dev/**', route=>route.fulfill({json:[]}));
+ await page.evaluate(()=>{
+   window.fxRate = (from,to) => ({'NZD:EUR':1/2.0015,'AUD:EUR':0.55}[`${from}:${to}`] ?? null);
+   window.fixture.v_trip_user_net_balances = [
+    {trip_id:'g1',trip_name:'New Zealand test',currency:'NZD',net:-40.09},
+    {trip_id:'g1',trip_name:'New Zealand test',currency:'EUR',net:20.03},
+    {trip_id:'g2',trip_name:'Australie test',currency:'AUD',net:1200},
+    {trip_id:'g2',trip_name:'Australie test',currency:'EUR',net:-60},
+   ];
+   const base={...window.fixture.transactions[1],category:'Caution',subcategory:'Logement'};
+   window.fixture.transactions.push({...base,id:'deposit',label:'Dépôt test',amount:800},{...base,id:'return',type:'income',label:'Retour test',amount:300,date_start:'2026-01-20'});
+ });
+ await page.locator('[data-ac-refresh]').click();
+ await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
+ await expect(page.getByText('New Zealand test',{exact:true})).toHaveCount(0);
+ const deposit = page.locator('.tb-accounting-line').filter({hasText:'275000 · Dépôts et cautions versés'});
+ await expect(deposit).toHaveCount(1);
+ await expect(deposit).toContainText('500,00 EUR');
+ await page.getByText('Opérations à rapprocher (0)',{exact:true}).click();
+ await expect(page.getByText('Dépôt test',{exact:true})).toHaveCount(0);
+ await page.locator('[data-ac-dialog="ac-position-link"]').click();
+ await expect(page.locator('#tb-accounting-position option[value="deposit"], #tb-accounting-position option[value="return"]')).toHaveCount(0);
+ await page.locator('#ac-position-link [data-ac-dialog-close]').click();
+ const trip=page.locator('[data-ac-source="trip:g2"]');
+ await trip.locator('xpath=ancestor::details[1]').locator(':scope > summary').click();
+ await expect(trip).toContainText('600,00 EUR');
+ await trip.click();
+ await expect(page.getByRole('heading',{name:'Détail par devise'})).toBeVisible();
+ await expect(page.getByText('−60,00 EUR'.replace('−','-'),{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

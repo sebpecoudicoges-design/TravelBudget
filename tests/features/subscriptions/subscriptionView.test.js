@@ -55,6 +55,7 @@ describe('subscription view', () => {
     const html = renderSubscriptionsModule({ analysis: {
       ...analysis,
       months: [{ ...analysis.months[0], flowComparison: [{ type: 'income', currency: 'AUD', planned: 1050, actual: 1094, delta: 44 }] }],
+      activeRules: [{ id: 'salary' }],
       ruleInsights: [{ ...analysis.ruleInsights[0], rule: { id: 'salary', label: 'Salaire', type: 'income' } }],
     }, tab: 'overview' });
     expect(html).toContain('tb-subscription-flow--income');
@@ -83,4 +84,29 @@ describe('subscription view', () => {
     expect(html).toContain('Aucune transaction générée');
     expect(html).not.toContain('data-rr-act="resume"');
   });
+});
+
+it('keeps closed and archived groups out of active overview without hiding paid history', () => {
+  const active = { id: 'a', label: 'Actif', type: 'expense' };
+  const closed = { id: 'c', label: 'Fermé', type: 'expense', closedAt: '2026-08-16', isActive: false };
+  const archived = { id: 'r', label: 'Ancienne archive', type: 'expense', archived: true, isActive: false };
+  const paused = { id: 'p', label: 'Suspendu', type: 'expense', isActive: false };
+  const rules = [active, closed, archived, paused];
+  const analysis = {
+    baseCurrency: 'EUR', rules, activeRules: [active], ruleInsights: rules.map(rule => ({ rule })),
+    months: [{ month: '2026-08', missing: [] }, { month: '2026-09', missing: [] }], overviewMonths: [],
+    occurrences: rules.map((rule) => ({ id: 'tx-' + rule.id, rule, status: 'paid', paid: true, occurrenceDate: '2026-08-10' })),
+  };
+  const overview = renderSubscriptionsModule({ analysis, month: '2026-08' });
+  expect(overview).toContain('data-subscription-insight="a"');
+  expect(overview).toContain('data-subscription-occurrence="tx-a"');
+  for (const rule of [closed, archived, paused]) {
+    expect(overview).not.toContain('data-subscription-insight="' + rule.id + '"');
+    expect(overview).not.toContain('data-subscription-occurrence="tx-' + rule.id + '"');
+  }
+  expect(renderSubscriptionsModule({ analysis, month: '2026-09' })).not.toContain('data-subscription-occurrence="tx-a"');
+  const grouped = renderSubscriptionsModule({ analysis, tab: 'rules', openGroups: ['closed'] });
+  expect(grouped).toMatch(/data-subscription-group="closed" open>[\s\S]*data-rr-card="c"/);
+  expect(grouped).toMatch(/data-subscription-group="archived">[\s\S]*data-rr-card="r"/);
+  expect(renderSubscriptionsModule({ analysis, tab: 'occurrences', payment: 'paid' })).toContain('data-subscription-occurrence="tx-c"');
 });

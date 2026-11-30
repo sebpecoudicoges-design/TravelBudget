@@ -23,7 +23,7 @@ export function inferAccount(tx) {
   const result = (account, origin = 'automatic', reason = accountInfo(account).label) => ({ account, origin, reason });
   if (category === 'mouvement interne') return result('512100');
   if (category === 'ajustement wallet') return result('471000', 'review', 'Ajustement de solde : contrepartie à identifier, hors résultat');
-  if (category === 'caution') return result('275000', tx.type === 'expense' ? 'automatic' : 'review', 'Dépôt de garantie ; une entrée doit être rapprochée du dépôt remboursé ou de la caution reçue');
+  if (category === 'caution' || sub === 'caution') return result('275000');
   if (['immo', 'immobilisation'].includes(category)) return result(sub === 'voiture' ? '218200' : '218800', tx.type === 'expense' ? 'automatic' : 'review', 'Immobilisation : rapprocher du bien du Patrimoine');
   if (tx.type === 'expense' && contextual[category]?.[sub]) return result(contextual[category][sub]);
   if (category === 'frais bancaire' && sub === 'retrait atm') return result('627130', 'review', 'Frais ATM uniquement ; le montant retiré relève de la trésorerie');

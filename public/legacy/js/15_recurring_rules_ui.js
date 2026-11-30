@@ -379,8 +379,7 @@
     const rpcName = TB_CONST?.RPCS?.recurring_pause_rule || "recurring_pause_rule";
     const { error } = await s.rpc(rpcName, { p_rule_id: rid });
     if (error) throw error;
-    if (typeof window.refreshFromServer === "function") await window.refreshFromServer();
-    else if (typeof refreshFromServer === "function") await refreshFromServer();
+    await _rrRefreshRules();
     window.renderRecurringRules();
   }
 
@@ -396,8 +395,7 @@
     const genName = TB_CONST?.RPCS?.recurring_generate_for_rule || "recurring_generate_for_rule";
     const { error: genErr } = await s.rpc(genName, { p_rule_id: rid });
     if (genErr) throw genErr;
-    if (typeof window.refreshFromServer === "function") await window.refreshFromServer();
-    else if (typeof refreshFromServer === "function") await refreshFromServer();
+    await _rrRefreshRules();
     window.renderRecurringRules();
   }
 
@@ -445,13 +443,33 @@
     return rid;
   }
 
+  async function _rrRefreshRules() {
+    // The default refresh omits recurring rules from the Abonnements view.
+    const opts = { includeDeferredData: true, reason: "subscription-rules" };
+    if (typeof window.refreshFromServer === "function") await window.refreshFromServer(opts);
+    else if (typeof refreshFromServer === "function") await refreshFromServer(opts);
+  }
+
   async function _rrChangeLifecycle(id, action) {
     const client = _rrGetSB();
     if (!client || !_rrIsUuid(id)) throw new Error("Règle indisponible.");
     const { error } = await client.rpc("manage_subscription_lifecycle", { p_rule_id: id, p_action: action });
     if (error) throw error;
-    await window.refreshFromServer?.();
-    window.renderRecurringRules();
+    const matches = () => {
+      const rule = (state?.recurringRules || []).find(row => String(row?.id || "") === id);
+      if (action === "delete") return !rule;
+      if (action === "close") return !!(rule?.closedAt || rule?.closed_at);
+      return rule?.archived === true;
+    };
+    try {
+      await _rrRefreshRules();
+      // A deferred request can be coalesced behind an already-running refresh
+      // with narrower options. Retry once if this list still has the old state.
+      if (!matches()) await _rrRefreshRules();
+      return matches();
+    } catch (_) {
+      return false;
+    }
   }
 
   function _rrBindFrequencyUi() {
@@ -766,8 +784,7 @@
               await _rrCreateRule(payload);
             }
             modal.close();
-            if (typeof window.refreshFromServer === "function") await window.refreshFromServer();
-            else if (typeof refreshFromServer === "function") await refreshFromServer();
+            await _rrRefreshRules();
             window.renderRecurringRules();
             _tbToastOk(isEditing ? rrT("recurring.toast.updated") : rrT("recurring.toast.created"));
           } finally {
@@ -838,6 +855,8 @@
       endDate: filters.endDate,
       type: filters.type,
       rangePreset: filters.rangePreset,
+      openGroups: filters.openGroups || [],
+      feedback: filters.feedback,
       helpers: {
         frequencyLabel: _rrFreqLabel,
         lifecycle: window.tbSubscriptionLifecycleAvailable === true,
@@ -850,7 +869,15 @@
       if (filters.tab !== "occurrences") filters.payment = "unpaid";
       filters.tab = String(button.dataset.subscriptionTab || "overview");
       filters.detailRuleId = "";
+      filters.feedback = null;
       window.renderRecurringRules();
+    }));
+    host.querySelectorAll("[data-subscription-group]").forEach((group) => group.querySelector("summary")?.addEventListener("click", () => {
+      const open = new Set(filters.openGroups || []);
+      const key = group.dataset.subscriptionGroup;
+      if (group.open) open.delete(key);
+      else open.add(key);
+      filters.openGroups = [...open];
     }));
     host.querySelectorAll("[data-subscription-detail]").forEach((button) => button.addEventListener("click", () => {
       filters.detailRuleId = String(button.dataset.subscriptionDetail || "");
@@ -862,11 +889,16 @@
       window.renderRecurringRules();
     });
     for (const [id, key] of [["subscriptions-payment", "payment"], ["subscriptions-month", "month"]]) {
-      host.querySelector("#" + id)?.addEventListener("change", (event) => {
-        filters[key] = event.currentTarget.value;
+      const control = host.querySelector("#" + id);
+      const apply = (event) => {
+        const value = event.currentTarget.value;
+        if (value === filters[key]) return;
+        filters[key] = value;
         window.renderRecurringRules();
-        host.querySelector("#" + id)?.focus();
-      });
+        host.querySelector("#" + id)?.focus({ preventScroll: true });
+      };
+      control?.addEventListener("input", apply);
+      control?.addEventListener("change", apply);
     }
     host.querySelector("#subscriptions-start")?.addEventListener("change", (event) => {
       filters.rangePreset = "custom";
@@ -908,6 +940,12 @@
         if (!act) throw new Error("Action introuvable.");
 
         if (!id) throw new Error("Règle introuvable.");
+        if (act === "detail") {
+          filters.detailRuleId = id;
+          window.renderRecurringRules();
+          host.querySelector("[data-subscription-detail-panel]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
         if (act === "edit") {
           const rule = (state?.recurringRules || []).find((r) => String(r?.id || '') === id);
           if (!rule) throw new Error('Règle introuvable.');
@@ -932,8 +970,23 @@
         if (Object.hasOwn(consequences, act)) {
           if (!confirm(consequences[act])) return;
           el.disabled = true;
-          try { await _rrChangeLifecycle(id, act); }
-          finally { el.disabled = false; }
+          filters.feedback = null;
+          try {
+            const refreshed = await _rrChangeLifecycle(id, act);
+            const destination = { close: "closed", archive: "archived" }[act];
+            if (destination) filters.openGroups = [...new Set([...(filters.openGroups || []), destination])];
+            if (act === "delete" && filters.detailRuleId === id) filters.detailRuleId = "";
+            filters.feedback = { message: refreshed
+              ? { close: "Règle clôturée.", archive: "Règle archivée.", delete: "Règle supprimée." }[act]
+              : "Action enregistrée, mais la liste n’a pas pu être actualisée. Recharge la page pour voir le nouvel état." };
+          } catch (error) {
+            if (act !== "delete" || String(error?.code) !== "23503") throw error;
+            filters.feedback = { error: true, message: "Suppression impossible : cette règle a des opérations liées, y compris les échéances créées automatiquement. Clôture-la pour arrêter les futures échéances automatiques, ou archive-la pour conserver toutes les opérations. Rien n’a été supprimé." };
+          } finally {
+            el.disabled = false;
+          }
+          window.renderRecurringRules();
+          host.querySelector("[data-subscription-feedback]")?.focus();
           return;
         }
         throw new Error("Action non reconnue.");
