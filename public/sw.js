@@ -1,13 +1,14 @@
 const TB_SW_VERSION = "travelbudget-pwa-10.5.403";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-patrimoine-events-r1-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-patrimoine-events-r1-runtime`;
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-spanish-localization-r1-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-spanish-localization-r1-runtime`;
 
 const APP_SHELL = [
   "/",
   "/index.html",
   "/offline.html",
   "/manifest.webmanifest",
-  "/pwa-icon.svg"
+  "/pwa-icon.svg",
+  "/legacy/js/00_i18n_es.js"
 ];
 
 self.addEventListener("install", (event) => {

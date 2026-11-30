@@ -65,8 +65,9 @@ async function saveGuidedAccount(sb, tables, accountId, initial, draft) {
 export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, onSave, canOpenTravels, openTravels, language }) {
   if (!uid || getUid() !== uid || document.querySelector('.tb-guided-account')) return;
   const english = language === 'en';
-  const t = (fr, en) => english ? en : fr;
-  const message = error => (Object.hasOwn(errors, error?.message) ? errors[error.message] : errors.unknown)[english ? 1 : 0];
+  const es = language === "es" ? (await import("./account.es.js")).default : null;
+  const t = (fr, en) => es?.[en] ?? (english ? en : fr);
+  const message = error => t(...(Object.hasOwn(errors, error?.message) ? errors[error.message] : errors.unknown));
   const dialog = document.createElement('dialog');
   dialog.className = 'card tb-guided-account';
   dialog.setAttribute('aria-labelledby', 'tb-guided-account-title');
@@ -104,7 +105,7 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       currency.append(option);
     }
     currency.value = initial.baseCurrency;
-    addCurrencySearch(currency, english ? 'en' : 'fr');
+    addCurrencySearch(currency, language);
     form.hidden = false;
     status.textContent = '';
     let saving = false;

@@ -23,10 +23,10 @@ export function installPortfolio(win) {
   let trigger = null, triggerId = '', triggerMode = '', refreshRequired = false;
   let operation = 0, current = null, busy = false, owner = '', error = '';
   const uid = () => win.sbUser?.id || '';
-  const isEn = () => win.tbGetLang?.() === 'en';
-  const label = (fr, en) => isEn() ? en : fr;
-  const named = (category, code) => captions[category][(category === 'type' ? TYPES : KINDS).indexOf(code)]?.[isEn() ? 1 : 0] || code;
-  const display = (cents, currency) => formatMoney(cents, currency, isEn() ? 'en' : 'fr');
+  const lang = () => win.tbGetLang?.() || 'fr';
+  const label = (fr, en) => win.tbAssetText?.(fr,en) ?? (lang() === 'en' ? en : fr);
+  const named = (category, code) => label(...(captions[category][(category === 'type' ? TYPES : KINDS).indexOf(code)] || [code, code]));
+  const display = (cents, currency) => formatMoney(cents, currency, lang());
   const txs = () => win.state?.transactions || [];
   const legacyAssets = () => win.state?.assets || [];
   win.tbPortfolioReclassifies = asset => uid() === owner && !!current && isReclassifiedAsset(asset,current.entries,owner,localDay());
@@ -48,13 +48,13 @@ export function installPortfolio(win) {
   function card(e) {
     const r = summarizeEnvelope(e);
     const metric = cents => {
-      const amount = new Intl.NumberFormat(isEn() ? 'en' : 'fr', {minimumFractionDigits:2, maximumFractionDigits:2}).format(cents/100);
+      const amount = new Intl.NumberFormat(lang(), {minimumFractionDigits:2, maximumFractionDigits:2}).format(cents/100);
       return `<span class="tb-portfolio-metric-number">${esc(amount)}</span> <span class="tb-portfolio-metric-currency">${esc(e.currency)}</span>`;
     };
     const terms = e.withdrawal;
     const estimate = estimateWithdrawal(r.current, terms);
     const eligible = terms?.eligibleFrom;
-    const percent = n => new Intl.NumberFormat(isEn() ? 'en' : 'fr',{maximumFractionDigits:2}).format(n/100) + ' %';
+    const percent = n => new Intl.NumberFormat(lang(),{maximumFractionDigits:2}).format(n/100) + ' %';
     const day = d => `<time datetime="${esc(d)}">${esc(d.split('-').reverse().join('/'))}</time>`;
     return `<article class="tb-asset-card tb-financial-asset-card" data-portfolio-card="${esc(e.id)}">
       <div class="tb-asset-top"><div><div class="tb-asset-kicker">${label('Placement financier','Financial investment')}</div><h3>${esc(e.label)}</h3><p>${esc(named('type',e.type))}</p></div><span>${esc(e.currency)}</span></div>

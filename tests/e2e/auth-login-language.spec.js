@@ -79,7 +79,17 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     await expect(confirm).toBeHidden();
     await expect(email).toHaveValue('voyageur@example.test');
 
+    const es = overlay.getByRole('button', { name: 'Español' });
+    await es.click();
+    await expect(es).toHaveAttribute('aria-pressed', 'true');
+    await expect(overlay.getByRole('group', { name: 'Idioma' })).toBeVisible();
+    await expect(overlay.locator('#auth-submit')).toHaveText('Enviar enlace de restablecimiento');
+    await expect(email).toHaveValue('voyageur@example.test');
     await page.reload();
+    await expect(es).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(overlay.locator('#auth-submit')).toHaveText('Iniciar sesión');
+    await en.click();
     await expect(en).toHaveAttribute('aria-pressed', 'true');
     await expect(overlay.locator('#auth-submit')).toHaveText('Sign in');
     await fr.click();

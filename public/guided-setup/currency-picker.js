@@ -1,13 +1,13 @@
 export function addCurrencySearch(select, language = 'fr') {
   if (!select) return;
-  const english = language === 'en';
+  const txt = (fr, en, es) => language === 'es' ? es : language === 'en' ? en : fr;
   const label = document.createElement('label');
   label.className = 'field tb-currency-search';
-  label.textContent = english ? 'Search for a currency' : 'Rechercher une devise';
+  label.textContent = txt('Rechercher une devise', 'Search for a currency', 'Buscar una moneda');
   const search = document.createElement('input');
   search.type = 'search';
   search.autocomplete = 'off';
-  search.placeholder = english ? 'Code or name, e.g. AUD' : 'Code ou nom, ex. AUD';
+  search.placeholder = txt('Code ou nom, ex. AUD', 'Code or name, e.g. AUD', 'Código o nombre, p. ej., AUD');
   const status = document.createElement('small');
   status.className = 'muted';
   status.setAttribute('aria-live', 'polite');
@@ -30,7 +30,7 @@ export function addCurrencySearch(select, language = 'fr') {
     const selected = options.find(option => option.value === value);
     select.replaceChildren(...matches, ...(selected && !matches.includes(selected) ? [selected] : []));
     select.value = value;
-    status.textContent = term && !matches.length ? (english ? 'No matching currency' : 'Aucune devise trouvée') : '';
+    status.textContent = term && !matches.length ? (txt('Aucune devise trouvée', 'No matching currency', 'No se encontró ninguna moneda')) : '';
   };
   search.addEventListener('input', filter);
   search.addEventListener('keydown', event => {

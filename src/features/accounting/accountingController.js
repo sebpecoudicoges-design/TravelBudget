@@ -2,7 +2,7 @@ import { advanceSettings, depositMatcher, positionLedger, assetRattachements } f
 import { debtLedger, repaymentEligible, debtOriginEligible, matchesOperationSearch } from './accountingDebts.js';
 import { buildAccountingReport, validDate } from './accountingRules.js';
 import { loadAccountingData, readSettings, saveSettings } from './accountingData.js';
-import { renderAccounting } from './accountingView.js';
+import { ac, renderAccounting } from './accountingView.js';
 import { loadAccountingFx } from './accountingFx.js';
 import { needsAccountingTransaction, accountingFxDate } from './accountingRecognition.js';
 import { completeInitialMapping, assignWalletAccounts } from './accountingMapping.js';
@@ -43,14 +43,14 @@ export function installAccountingRuntime(win = window) {
     const options = { ...ui, settings, today, travelId: win.state.activeTravelId };
     const report = buildAccountingReport(data, options);
     const previous = buildAccountingReport(data, { ...options, start: priorYear(ui.start), end: priorYear(ui.end) });
-    root().innerHTML = renderAccounting({ report, previous, data, settings, ui, currencies, status, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || 'Voyage actif' });
+    root().innerHTML = renderAccounting({ report, previous, data, settings, ui, currencies, status, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || ac('Voyage actif') });
     if (ui.dialog) win.document.getElementById(ui.dialog)?.showModal();
   }
   async function refresh() {
     if (!root()) return;
     const nextScope = identity();
     if (scope !== nextScope) { reset(); scope = nextScope; }
-    if (!win.sbUser?.id || !win.state?.activeTravelId) { root().innerHTML = '<p role="status">Connecte-toi et sélectionne un voyage pour ouvrir la comptabilité.</p>'; return; }
+    if (!win.sbUser?.id || !win.state?.activeTravelId) { root().innerHTML = '<p role="status">'+ac("Connecte-toi et sélectionne un voyage pour ouvrir la comptabilité.")+'</p>'; return; }
     if (pending) return;
     const token = ++generation;
     pending = true;
@@ -74,7 +74,7 @@ export function installAccountingRuntime(win = window) {
       try { [settings, settingsRaw] = readSettings(win.localStorage, win.sbUser.id, win.state.activeTravelId); }
       catch {
         reset();
-        root().innerHTML = '<div class="tb-accounting-panel"><p role="alert">Paramétrage local illisible. Les données n’ont pas été remplacées.</p><button class="btn" data-ac-refresh type="button">Réessayer</button></div>';
+        root().innerHTML = '<div class="tb-accounting-panel"><p role="alert">'+ac("Paramétrage local illisible. Les données n’ont pas été remplacées.")+'</p><button class="btn" data-ac-refresh type="button">'+ac("Réessayer")+'</button></div>';
         return;
       }
       const mapped = !data.partial && data.transactions.length ? completeInitialMapping(data.transactions, settings) : settings;
@@ -89,7 +89,7 @@ export function installAccountingRuntime(win = window) {
     } catch {
       if (!current()) return;
       if (data && ui) { data = { ...data, partial: true }; status = 'Actualisation indisponible : dernière lecture conservée, chiffres à vérifier.'; draw(); }
-      else root().innerHTML = '<div class="tb-accounting-panel"><p role="alert">Lecture comptable indisponible. Vérifie la connexion et réessaie ; aucune donnée n’a été modifiée.</p><button class="btn" data-ac-refresh type="button">Réessayer</button></div>';
+      else root().innerHTML = '<div class="tb-accounting-panel"><p role="alert">'+ac("Lecture comptable indisponible. Vérifie la connexion et réessaie ; aucune donnée n’a été modifiée.")+'</p><button class="btn" data-ac-refresh type="button">'+ac("Réessayer")+'</button></div>';
     } finally { if (current()) pending = false; }
   }
   function storeSettings(next) {
@@ -111,7 +111,7 @@ export function installAccountingRuntime(win = window) {
   function persistPositions(next) {
     return persist(next, 'Rattachements enregistrés sur cet appareil.');
   }
-  function setStatus(message) { status = message; const el = root()?.querySelector('[role="status"]'); if (el) el.textContent = message; const alert = root()?.querySelector('dialog[open] [data-ac-dialog-status]'); if (alert) alert.textContent = message; }
+  function setStatus(message) { status = message; const el = root()?.querySelector('[role="status"]'); if (el) el.textContent = ac(message); const alert = root()?.querySelector('dialog[open] [data-ac-dialog-status]'); if (alert) alert.textContent = ac(message); }
   win.document.addEventListener('close', event => { if (!event.target.matches?.('#accounting-root dialog')) return; const id = event.target.id; if (ui) ui.dialog = null; [...(root()?.querySelectorAll('[data-ac-dialog]') || [])].find(b => b.dataset.acDialog === id)?.focus(); }, true);
   win.document.addEventListener('change', event => {
     if (!event.target.matches?.('#accounting-root [data-ac-debt-account]')) return;
@@ -251,5 +251,6 @@ export function installAccountingRuntime(win = window) {
     if (scope && scope !== identity()) reset();
     if (win.activeView === 'accounting') refresh();
   });
+  (win.tbOnLangChange ||= []).push(() => { if (!pending && win.activeView === 'accounting') draw(); });
   win.renderAccounting = refresh;
 }

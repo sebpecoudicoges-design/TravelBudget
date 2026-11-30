@@ -598,6 +598,7 @@
 .tb-help:hover{ opacity:1; }
 
     .lang-switch{display:inline-flex;gap:6px;align-items:center;margin-left:8px;}
+    .tb-settings-language{max-width:16rem;margin-block-end:12px;}
     .btn-lang{padding:6px 10px;opacity:.75}
     .btn-lang.is-active{opacity:1;outline:2px solid rgba(255,255,255,.25)}
 
@@ -3828,6 +3829,7 @@
           <div class="lang-switch" title="Language">
             <button class="btn btn-lang" id="tbLangFr" type="button" data-lang="fr">FR</button>
             <button class="btn btn-lang" id="tbLangEn" type="button" data-lang="en">EN</button>
+            <button class="btn btn-lang" id="tbLangEs" type="button" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
           </div>
 
           <button class="btn" onclick="toggleTheme()" data-t="top.theme">Theme</button>
@@ -4251,6 +4253,14 @@
 
       <!-- SETTINGS -->
       <div id="view-settings" class="hidden">
+        <label class="field tb-settings-language" for="tbSettingsLanguage">
+          <span data-t="app.lang">Langue</span>
+          <select id="tbSettingsLanguage">
+            <option value="fr" lang="fr">Français</option>
+            <option value="en" lang="en">English</option>
+            <option value="es" lang="es">Español</option>
+          </select>
+        </label>
         <p id="tb-ad-status" class="muted" role="status" hidden></p>
         <button id="tb-ad-privacy" class="btn" type="button" hidden>Confidentialité des annonces</button>
         <div class="card tb-settings-card tb-settings-card--account" style="margin-bottom:18px;

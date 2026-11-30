@@ -112,10 +112,11 @@ export function renderWalletActions({
   esc = defaultEsc,
 } = {}) {
   const tr = typeof t === 'function' ? t : fallbackT;
+  const label = (key, fallback) => { const value = tr(key); return value && value !== key ? value : fallback; };
   const missing = Number(missingTypeCount) || 0;
   return `
-  <button class="btn primary" type="button" data-dashboard-action="create-wallet">+ Wallet</button>
-  <button class="btn" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>+ Transaction</button>
+  <button class="btn primary" type="button" data-dashboard-action="create-wallet">${esc(label('wallet.action.add_short', '+ Wallet'))}</button>
+  <button class="btn" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>${esc(label('transactions.action.add_short', '+ Transaction'))}</button>
   <button class="btn" type="button" data-dashboard-action="internal-transfer">↔ ${esc(tr('transactions.action.internal_transfer'))}</button>
   <button class="btn" type="button" data-dashboard-action="toggle-archived-wallets">${esc(showArchivedWallets ? tr('wallet.action.hide_archived') : tr('wallet.action.show_archived'))}</button>
   ${missing > 0 ? `<button class="btn" type="button" data-dashboard-action="fix-wallet-types">⚙ Corriger types (${esc(String(missing))})</button>` : ''}`;

@@ -2653,7 +2653,7 @@ async function tbOpenGuidedAccountSetup() {
       sb: _tbGetSB(),
       tables: TB_CONST.TABLES,
       currencies: window.tbGetAvailableCurrencies?.(),
-      language: _tbSettingsLang(),
+      language: window.tbGetLang?.() || "fr",
       onSave(saved) {
         state.profile = { ...state.profile, whatsapp_phone_e164: saved.phone };
         state.user = { ...state.user, baseCurrency: saved.baseCurrency, whatsappPhone: saved.phone, birthDate: saved.birthDate };

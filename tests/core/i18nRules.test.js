@@ -24,6 +24,7 @@ function loadDictionaries() {
   sandbox.window.localStorage = sandbox.localStorage;
   vm.runInNewContext(code, sandbox);
   vm.runInNewContext(enCode, sandbox);
+  vm.runInNewContext(fs.readFileSync('public/legacy/js/00_i18n_es.js', 'utf8'), sandbox);
   return sandbox.window.TB_I18N;
 }
 
@@ -34,6 +35,57 @@ describe('i18n dictionaries', () => {
     const en = Object.keys(dicts.en).sort();
 
     expect(en).toEqual(fr);
+  });
+
+  it('preserves placeholders and HTML tags in the Spanish UI catalogue', () => {
+    const { en, es } = loadDictionaries();
+    const markers = (value) => [...(value?.match(/\{[\w-]+\}|<\/?[a-z]+>/g) ?? [])].sort();
+    expect(Object.keys(en).filter(key => !Object.hasOwn(es, key))).toEqual([]);
+    expect(es['app.lang_es']).toBe('Español');
+    expect(es['nav.transactions']).toBe('Transacciones');
+    expect(es['transactions.action.add']).toBe('Añadir transacción');
+    for (const [key, value] of Object.entries(es)) {
+      expect(value, key).not.toMatch(/[\uFFFD\u001A]/);
+      if (en[key]) expect(markers(value), key).toEqual(markers(en[key]));
+    }
+  });
+
+
+  it('does not let a stale dictionary request override the last selection', async () => {
+    const source = fs.readFileSync('public/legacy/js/00_i18n.js', 'utf8');
+    const storage = new Map();
+    const scripts = new Map();
+    const sandbox = {
+      window: {}, console: { warn() {} },
+      document: {
+        documentElement: {},
+        querySelectorAll: () => [],
+        getElementById: () => null,
+        createElement: () => ({}),
+        head: { appendChild: script => scripts.set(script.src, script) },
+      },
+      localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    };
+    vm.runInNewContext(source, sandbox);
+    const { window } = sandbox;
+    const es = window.tbSetLang('es');
+    const en = window.tbSetLang('en');
+    const register = code => {
+      const file = 'legacy/js/00_i18n_' + code + '.js';
+      vm.runInNewContext(fs.readFileSync('public/' + file, 'utf8'), sandbox);
+      scripts.get(file).onload();
+    };
+    register('en');
+    expect(await en).toBe(true);
+    register('es');
+    expect(await es).toBe(false);
+    expect(window.tbGetLang()).toBe('en');
+    expect(storage.get('tb_lang_v1')).toBe('en');
+    expect(await window.tbSetLang('es')).toBe(true);
+    expect(window.tbT('nav.transactions')).toBe('Transacciones');
+    expect(window.tbAssetText('Placements indisponibles.', 'Investments unavailable.')).toBe('No se pudieron cargar las inversiones.');
+    expect(sandbox.document.documentElement.lang).toBe('es');
+    expect(await window.tbSetLang('constructor')).toBe(false);
   });
 
   it('documents the account deletion cancellation period in both languages', () => {

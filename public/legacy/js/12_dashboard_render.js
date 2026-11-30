@@ -432,28 +432,13 @@ function renderDailyBudget() {
    - Lightweight modal (no external deps)
    ========================= */
 function _walletDialogLabels(mode) {
-  if (window.tbGetLang?.() !== "en") return {};
-  return {
-    title: { create: "Create a wallet", edit: "Edit wallet", fix: "Correct wallet types" }[mode],
-    name: "Name", namePlaceholder: "e.g. Cash (THB), EUR bank account",
-    currency: "Currency", currencyLocked: "You cannot change the currency here.",
-    type: "Type", typeHint: "The wallet type is used for the Cash KPI and cash runway.",
-    balance: "Opening balance", cancel: "Cancel", create: "Create", save: "Save",
-    suggestion: "suggestion", intro: "Some wallets have no type. Select the correct type and apply.",
-    apply: "Apply",
-    typeOptions: { cash: "Cash", bank: "Bank", card: "Card", savings: "Savings", other: "Other" },
-  };
+  const locale = window.tbGetLang?.();
+  return window.TB_I18N?.[locale]?.walletDialogLabels?.(mode) || {};
 }
 
 function _walletDialogError(message) {
-  if (window.tbGetLang?.() !== "en") return message || "Wallet invalide.";
-  return {
-    "Nom requis.": "Name is required.",
-    "Devise requise.": "Currency is required.",
-    "Devise invalide (ex: EUR, THB).": "Invalid currency (e.g. EUR, THB).",
-    "Type invalide.": "Invalid wallet type.",
-    "Solde invalide.": "Invalid balance.",
-  }[message] || "Invalid wallet.";
+  const locale = window.tbGetLang?.();
+  return window.TB_I18N?.[locale]?.walletDialogError?.(message) || message || "Wallet invalide.";
 }
 
 function tbOpenWalletDialog() {
