@@ -196,3 +196,27 @@ it('counts a linked financial placement once, preserves unrelated identical name
   expect(report.cash).toBe(buildAccountingReport({...data,financialPortfolio:[]},options).cash);
   expect(data.assets).toHaveLength(2);
 });
+
+it('nets Trip currencies like the Trip screen; shows one line, hides settled Trips, preserves native detail', () => {
+ const data = {
+   tripCurrency:'EUR',
+   tripRate:(from,to)=>({'AUD:EUR':0.55,'NZD:EUR':1/2.0015}[`${from}:${to}`] ?? null),
+   tripBalances:[
+     {trip_id:'nz',trip_name:'Régularisé',currency:'EUR',net:20.03},
+     {trip_id:'nz',trip_name:'Régularisé',currency:'NZD',net:-40.09},
+     {trip_id:'au',trip_name:'Partagé',currency:'AUD',net:1200},
+     {trip_id:'au',trip_name:'Partagé',currency:'EUR',net:-60},
+     {trip_id:'zero',currency:'EUR',net:0},
+   ],
+   fx:{series:{'EUR:AUD':[{date:options.today,rate:1.8}]}},
+ };
+ const r = buildAccountingReport(data,options);
+ expect(r.tripRows).toHaveLength(1);
+ expect(r.tripRows[0]).toMatchObject({sourceId:'au',amount:600,side:'asset',tripParts:[{currency:'AUD',net:1200},{currency:'EUR',net:-60}]});
+ expect(r).toMatchObject({tripReceivable:600,tripDebt:0});
+ expect(buildAccountingReport(data,{...options,currency:'AUD'}).tripRows.map(row=>row.amount)).toEqual([1080]);
+ expect(buildAccountingReport(data,{...options,mode:'native'}).tripRows.map(row=>row.amount)).toEqual([20.03,60]);
+ const unknown = buildAccountingReport({...data,tripRate:()=>null},options);
+ expect(unknown).toMatchObject({tripDebt:null,tripReceivable:null,netWorth:null});
+ expect(unknown.tripRows.every(row=>row.amount===null)).toBe(true);
+});

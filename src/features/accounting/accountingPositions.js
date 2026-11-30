@@ -1,5 +1,32 @@
 import { hasTripPaymentOrigin } from '../../core/tripPaymentOrigin.js';
+import { inferAccount, resolveAccount } from './accountingMapping.js';
 import { internalAccounting, settledAt } from './accountingRecognition.js';
+
+export const advanceSettings = settings => ({ ...settings, positions: (settings.positions || []).filter(p => p.account !== '275000') });
+
+export function depositMatcher(settings) {
+  const legacy = new Set((settings.positions || []).filter(p => p.account === '275000').flatMap(p => p.transactionIds || []).map(String));
+  return tx => {
+    if (legacy.has(String(tx.id))) return true;
+    const resolved = resolveAccount(tx, settings);
+    return resolved.account === '275000' || (resolved.origin !== 'manual' && inferAccount(tx).account === '275000');
+  };
+}
+
+export function depositBalance(transactions, today, convert) {
+  const balances = new Map();
+  for (const tx of transactions) {
+    const settled = tx.paidAt ?? tx.paid_at;
+    const cash = settled ? String(settled).slice(0,10) : tx.cashDate;
+    if (!settledAt({ ...tx, cashDate: cash }, today)) continue;
+    const cur = String(tx.currency || '').toUpperCase();
+    const amount = Number(tx.amount), previous = balances.has(cur) ? balances.get(cur) : 0;
+    balances.set(cur, previous === null || tx.amount == null || String(tx.amount).trim() === '' || !Number.isFinite(amount) || amount < 0
+      ? null : previous + (tx.type === 'expense' ? 1 : -1) * Math.round(amount * 100));
+  }
+  const parts = [...balances].map(([cur,n]) => convert(n === null ? null : n / 100, cur, today).amount);
+  return parts.every(Number.isFinite) ? parts.reduce((total,value) => total + Math.round(value * 100),0) / 100 : null;
+}
 
 // Linked cash flows are counted once. Positions are scoped by the existing local settings key.
 export function positionLedger(settings, transactions, links, today) {

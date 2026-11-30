@@ -175,7 +175,7 @@ function buildRuleInsights(rules, occurrences, today) {
       nextDueAt = addMonths(latestPaid.occurrenceDate, 1);
       nextDueEstimated = !!nextDueAt;
     }
-    if (rule.closedAt || rule.closed_at) { nextDueAt = ""; nextDueEstimated = false; }
+    if (rule.archived || rule.closedAt || rule.closed_at) { nextDueAt = ""; nextDueEstimated = false; }
     return { rule, trackingOnly, linked, paid, monthly, totalSpent, nextDueAt, nextDueEstimated };
   });
 }
@@ -312,6 +312,9 @@ export function buildSubscriptionAnalysis({ rules = [], transactions = [], trave
     .filter((rule) => !wantedTravel || text(rule?.travelId || rule?.travel_id) === wantedTravel)
     .filter((rule) => type === 'all' || text(rule?.type).toLowerCase() === text(type).toLowerCase());
   const currentRules = scopedRules.filter(rule => !rule.archived);
+  const openRules = currentRules.filter(rule => !rule.closedAt && !rule.closed_at);
+  const activeRules = openRules.filter(rule => rule.isActive !== false && rule.is_active !== false);
+  const activeRuleIds = new Set(activeRules.map(rule => text(rule.id)));
   const ruleById = new Map(scopedRules.map((rule) => [text(rule.id), rule]));
   const allOccurrences = transactions
     .filter((tx) => ruleById.has(recurringRuleId(tx)))
@@ -375,9 +378,10 @@ export function buildSubscriptionAnalysis({ rules = [], transactions = [], trave
   return {
     rules: scopedRules,
     months: baseCurrency ? subscriptionMonthlyFlows(allOccurrences, { startDate, endDate, baseCurrency, convert }) : [],
+    overviewMonths: baseCurrency ? subscriptionMonthlyFlows(allOccurrences.filter(row => activeRuleIds.has(row.ruleId)), { startDate, endDate, baseCurrency, convert }) : [],
     baseCurrency,
-    activeRules: currentRules.filter((rule) => !rule.closedAt && !rule.closed_at && rule?.isActive !== false && rule?.is_active !== false),
-    pausedRules: currentRules.filter((rule) => rule?.isActive === false || rule?.is_active === false),
+    activeRules,
+    pausedRules: openRules.filter(rule => !activeRuleIds.has(text(rule.id))),
     occurrences,
     comparison,
     flowComparison,
@@ -387,7 +391,7 @@ export function buildSubscriptionAnalysis({ rules = [], transactions = [], trave
     overdue: occurrences.filter((row) => row.status === 'overdue'),
     modified: occurrences.filter((row) => row.status === 'modified'),
     manuallyLinked: occurrences.filter((row) => !row.generated),
-    ruleInsights: buildRuleInsights(currentRules, allOccurrences, day),
+    ruleInsights: buildRuleInsights(scopedRules, allOccurrences, day),
   };
 }
 

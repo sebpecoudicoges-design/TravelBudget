@@ -40,7 +40,7 @@ describe('F14 restoration invariants on fictional accounting data', () => {
     const [restored] = readSettings(second, userId, travelId);
     expect(restored).toEqual(original);
     expect(report(restored)).toEqual(report(original));
-    expect(report(restored)).toMatchObject({ trackedDebt: 310, income: 0, expenses: 10, positionRows: [{ amount: 150 }] });
+    expect(report(restored)).toMatchObject({ trackedDebt: 310, income: 0, expenses: 10, depositsNet: 150, positionRows: [] });
     expect(readSettings(second, 'other-user', travelId)).toEqual([{}, null]);
     expect(readSettings(second, userId, 'other-trip')).toEqual([{}, null]);
   });

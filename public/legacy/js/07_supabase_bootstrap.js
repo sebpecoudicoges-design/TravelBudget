@@ -1211,7 +1211,7 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
   try {
     const loadRules = (closed) => sb
       .from(TB_CONST.TABLES.recurring_rules)
-      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,out_of_budget,generated_until,created_at,updated_at" + (closed ? ",closed_at" : ""))
+      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,archived_at,out_of_budget,generated_until,created_at,updated_at" + (closed ? ",closed_at" : ""))
       .eq("user_id", sbUser.id)
       .eq("travel_id", activeTravelId)
       .order("created_at", { ascending: true });
@@ -1227,7 +1227,7 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
     return { rows: rows || [], skipped: false };
   } catch (e) {
     console.warn("[recurring_rules] load failed (ignored)", e?.message || e);
-    return { rows: [], skipped: false };
+    return { rows: [], skipped: true };
   }
 });
 

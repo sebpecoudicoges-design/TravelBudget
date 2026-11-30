@@ -84,9 +84,10 @@ it('refreshes version 2 inference once without overwriting manual edits, bank co
  expect(completeInitialMapping([a,b,c,d],next)).toBe(next);
  expect(resolveAccount(c,{walletAccounts:settings.walletAccounts}).account).toBe('512001');
 });
-it('keeps ambiguous bank adjustments, ATM fees, proceeds and deposit receipts reviewable',()=>{
+it('assigns explicit deposits automatically and keeps ambiguous operations reviewable',()=>{
+ expect(inferAccount({type:'income',category:'Caution'})).toMatchObject({account:'275000',origin:'automatic'});
  for(const tx of [
-  {type:'income',category:'Caution'}, {type:'income',category:'Immo'},
+  {type:'income',category:'Immo'},
   {type:'expense',category:'Ajustement wallet'},
   {type:'expense',category:'Frais bancaire',subcategory:'Retrait ATM'},
   {type:'income',category:'Revenu',subcategory:'Vente'},

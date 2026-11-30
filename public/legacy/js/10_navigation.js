@@ -58,16 +58,21 @@ function showView(view) {
     try { if (typeof window.tbEnsureDeferredData === "function") window.tbEnsureDeferredData("transactions"); } catch (_) {}
   }
   if (view === "subscriptions") {
-    if (typeof window.renderRecurringRules === "function") window.renderRecurringRules("navigation");
+    const showSubscriptions = async () => {
+      if ((window.activeView || activeView) !== "subscriptions") return;
+      window.renderRecurringRules?.("navigation");
+      await window.tbEnsureDeferredData?.("subscriptions");
+      if ((window.activeView || activeView) === "subscriptions") window.renderRecurringRules?.("navigation:loaded");
+    };
+    const onSubscriptionsError = (error) => {
+      console.error("[TB] Subscriptions load failed", error);
+      if ((window.activeView || activeView) === "subscriptions") alert(`Abonnements indisponibles : ${error?.message || error}`);
+    };
+    if (typeof window.renderRecurringRules === "function") void showSubscriptions().catch(onSubscriptionsError);
     else if (typeof window.tbLoadLegacyDomain === "function") {
       const root = document.getElementById("subscriptions-root");
       if (root) root.innerHTML = `<div class="card"><div class="muted">Chargement abonnements...</div></div>`;
-      window.tbLoadLegacyDomain("subscriptions").then(() => {
-        if ((window.activeView || activeView) === "subscriptions" && typeof window.renderRecurringRules === "function") window.renderRecurringRules("navigation:lazy");
-      }).catch((e) => {
-        console.error("[TB] Subscriptions lazy load failed", e);
-        alert(`Abonnements indisponibles : ${e?.message || e}`);
-      });
+      window.tbLoadLegacyDomain("subscriptions").then(showSubscriptions).catch(onSubscriptionsError);
     }
   }
   if (view === "settings") {
