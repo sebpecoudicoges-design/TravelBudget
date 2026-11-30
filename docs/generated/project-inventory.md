@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `46936fb62b89fc37327828084586ebfa84ec1ea3`
-> Empreinte du snapshot : `d4f1baaa8c2e0b96627b9f41c9c1e6c3d3d5cf2dce8ded675bfd4855cb3af78e`
-> Généré le : `2026-11-30T03:49:47.326Z`
+> Commit analysé : `548ed0b450a4cc76375170aa8864a72561f56d49`
+> Empreinte du snapshot : `1adb43f91d5c9c62e4b67ab5458eba747f1065a7cb8b5d56f4ba1e68889d2f12`
+> Généré le : `2026-11-30T22:29:24.288Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 70 |
-| Fichiers de tests | 229 |
+| Fichiers de tests | 230 |
 | Migrations Supabase | 178 |
 | Fonctions Edge | 14 |
 | Projet Android présent | Oui |
@@ -407,6 +407,7 @@ Modules :
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
@@ -508,6 +509,7 @@ Modules :
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
