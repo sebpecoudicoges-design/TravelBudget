@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "73c27dd8bd470bcc765b718305b1da0e0bac885d",
-  "snapshotFingerprint": "eb382cdc5c3ab3d3dc50f549b124d7d1b2c7eedd6ef3976c2410f4452d32f330",
-  "generatedAt": "2026-11-29T23:07:29.812Z",
+  "commit": "46936fb62b89fc37327828084586ebfa84ec1ea3",
+  "snapshotFingerprint": "d4f1baaa8c2e0b96627b9f41c9c1e6c3d3d5cf2dce8ded675bfd4855cb3af78e",
+  "generatedAt": "2026-11-30T03:49:47.326Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.403"
@@ -230,6 +230,7 @@
     "src/features/accounting/accountingRecognition.js",
     "src/features/accounting/accountingRestorePreview.js",
     "src/features/accounting/accountingRules.js",
+    "src/features/accounting/accountingTripBalances.js",
     "src/features/accounting/accountingView.js",
     "src/features/analysis/analysisCashBreakdown.js",
     "src/features/analysis/analysisChartOptions.js",
@@ -393,6 +394,7 @@
     "tests/features/accounting/accountingDebts.test.js",
     "tests/features/accounting/accountingFx.test.js",
     "tests/features/accounting/accountingIndicators.test.js",
+    "tests/features/accounting/accountingInvestmentNet.test.js",
     "tests/features/accounting/accountingMapping.test.js",
     "tests/features/accounting/accountingPositions.test.js",
     "tests/features/accounting/accountingRecognition.test.js",
