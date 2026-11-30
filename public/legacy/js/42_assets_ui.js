@@ -22,7 +22,7 @@
   function today(){ return new Date().toISOString().slice(0,10); }
   function n(v, fallback){ const x=Number(v); return Number.isFinite(x) ? x : (fallback||0); }
   function table(name, fallback){ return (window.TB_CONST && window.TB_CONST.TABLES && window.TB_CONST.TABLES[name]) || fallback || name; }
-  function atxt(fr, en){ try { return (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? en : fr; } catch(_) { return fr; } }
+  function atxt(fr, en){ return window.tbAssetText?.(fr, en) ?? fr; }
   function portfolioCurrency(){
     try{
       const c = String(window.state?.user?.baseCurrency || window.state?.user?.base_currency || window.state?.settings?.base_currency || '').toUpperCase();

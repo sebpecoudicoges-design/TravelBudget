@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11.",
+  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial.",
   "dist": {
     "initialJsMaxKiB": 279,
-    "lazyJsMaxKiB": 647.5,
-    "totalJsMaxKiB": 923,
+    "lazyJsMaxKiB": 651,
+    "totalJsMaxKiB": 926.5,
     "totalCssMaxKiB": 81.5,
     "mainJsGzipMaxKiB": 110,
     "vendorJsMaxKiB": 2340
@@ -14,7 +14,7 @@
     { "name": "guided-setup-on-demand", "maxKiB": 10, "paths": ["public/guided-setup/account.js"] },
     {
       "name": "accounting-domain",
-      "maxKiB": 149.5,
+      "maxKiB": 153,
       "paths": [
         "src/features/accounting/accountingRules.js",
         "src/features/accounting/accountingFx.js",

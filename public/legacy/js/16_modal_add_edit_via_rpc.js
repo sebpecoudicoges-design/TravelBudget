@@ -6,8 +6,8 @@ function _txModalT(k, vars) {
   try { return window.tbT ? window.tbT(k, vars) : k; } catch (_) { return k; }
 }
 
-function _txModalText(fr, en) {
-  try { return (window.tbGetLang?.() || window.TB_LANG || "fr") === "en" ? en : fr; } catch (_) { return fr; }
+function _txModalText(fr, en, es = fr) {
+  try { const lang = window.tbGetLang?.() || window.TB_LANG; return lang === "es" ? es : lang === "en" ? en : fr; } catch (_) { return fr; }
 }
 
 let txModalHandle = null;
@@ -26,11 +26,11 @@ function _mountTxModal(title, saveLabel) {
     size: "lg",
     panelClass: "tb-tx-shared-modal",
     title,
-    subtitle: _txModalText("Trésorerie, dates budget et statut de paiement.", "Cash date, budget dates and payment status."),
-    closeLabel: _txModalText("Fermer", "Close"),
+    subtitle: _txModalText("Trésorerie, dates budget et statut de paiement.", "Cash date, budget dates and payment status.", "Fecha de pago, fechas del presupuesto y estado del pago."),
+    closeLabel: _txModalText("Fermer", "Close", "Cerrar"),
     initialFocus: "#m-amount",
     contentHTML: template.innerHTML,
-    actionsHTML: `<button class="btn" type="button" data-tx-cancel>${_txModalText("Annuler", "Cancel")}</button><button id="m-resnap" class="btn" type="button" data-tx-resnap hidden>↻ Re-snapshot</button><button class="btn primary" type="submit" data-tx-save form="tx-modal-form">${escapeHTML(saveLabel || _txModalText("Enregistrer", "Save"))}</button>`,
+    actionsHTML: `<button class="btn" type="button" data-tx-cancel>${_txModalText("Annuler", "Cancel", "Cancelar")}</button><button id="m-resnap" class="btn" type="button" data-tx-resnap hidden>↻ Re-snapshot</button><button class="btn primary" type="submit" data-tx-save form="tx-modal-form">${escapeHTML(saveLabel || _txModalText("Enregistrer", "Save", "Guardar"))}</button>`,
     onClose: () => {
       txPendingDocuments = [];
       _setTxModalReadOnly(false);
@@ -358,7 +358,7 @@ function wireNightLogic() {
 
 function openTxModal(type = "expense", walletId = null) {
   editingTxId = null;
-  _mountTxModal(_txModalT("transactions.modal.new"), _txModalText("Sauvegarder", "Save"));
+  _mountTxModal(_txModalT("transactions.modal.new"), _txModalText("Sauvegarder", "Save", "Guardar"));
   fillModalSelects();
   _setTxModalReadOnly(false);
   _setTxModalLock(false);
@@ -396,7 +396,7 @@ function openTxEditModal(txId) {
   }
 
   editingTxId = txId;
-  _mountTxModal(_txModalT("transactions.modal.edit"), _txModalText("Sauvegarder", "Save"));
+  _mountTxModal(_txModalT("transactions.modal.edit"), _txModalText("Sauvegarder", "Save", "Guardar"));
   const documentsBlock = document.getElementById("m-documents-block");
   if (documentsBlock) documentsBlock.hidden = true;
   fillModalSelects(tx.walletId || tx.wallet_id);

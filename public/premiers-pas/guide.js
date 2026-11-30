@@ -1,7 +1,21 @@
 import { addCurrencySearch } from '../guided-setup/currency-picker.js';
 
-(() => {
+(async () => {
 'use strict';
+const params=new URLSearchParams(location.search);
+const es=params.get('lang')==='es'?await import('./guide.es.js').catch(() => null):null;
+const language=es?'es':'fr';
+const locale=es?'es-ES':'fr-FR';
+const guideText=source=>es&&Object.hasOwn(es.copy,source)?es.copy[source]:source;
+if(es){
+ document.documentElement.lang=language;
+ document.title=es.text.title;
+ for(const [selector, value] of Object.entries(es.text)){
+  if(selector!=='title') document.querySelector(selector).textContent=value;
+ }
+ for(const [selector, value] of Object.entries(es.aria)) document.querySelector(selector).setAttribute('aria-label',value);
+ document.querySelector('#cal-year-wrap').firstChild.textContent='Año';
+}
 const q=(id)=>document.getElementById(id), main=q('main'), story=q('story');
 const key='travelbudget-first-steps-demo-v1';
 if(new URLSearchParams(location.search).get('theme')==='dark')document.documentElement.dataset.theme='dark';
@@ -10,9 +24,9 @@ const seed=()=>({step:0,paused:false,journey:null,wallet:null,personal:null,grou
 let s=seed(), analysisCurrency='NZD', resumeDraft=null;
 try { const stored=JSON.parse(localStorage.getItem(key)); if(stored?.v===1&&Number.isInteger(stored.s?.step)&&stored.s.step>=0&&stored.s.step<=9) s=stored.s; } catch {}
 const esc=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(v,c='NZD')=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2})+' '+c;
-const date=(str)=>str?new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(str+'T12:00:00Z')):'';
-const fxDate=(str)=>str?new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(str+'T12:00:00Z')):'';
+const fmt=(v,c='NZD')=>Number(v).toLocaleString(locale,{maximumFractionDigits:2})+' '+c;
+const date=(str)=>str?new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(str+'T12:00:00Z')):'';
+const fxDate=(str)=>str?new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(str+'T12:00:00Z')):'';
 const ds=(v)=>new Date(v+'T00:00:00Z').getTime();
 const shift=(v,n)=>new Date(ds(v)+n*86400000).toISOString().slice(0,10);
 const count=(a,b)=>Math.round((ds(b)-ds(a))/86400000)+1;
@@ -28,19 +42,19 @@ function moveExample(entry,oldJourney,newJourney){
 }
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({v:1,s}));}catch{}};
 const switchTo=(n)=>{resumeDraft=s.draft?.step===n?s.draft:null;delete s.draft;s.step=n;s.paused=false;save();render();q('title')?.focus();};
-const labels=['Voyage','Compte','Opération','Trip','Partage'];
+const labels=[guideText('Voyage'),guideText('Compte'),guideText('Opération'),guideText('Trip'),guideText('Partage')];
 const field=(label,name,val,attrs='')=>{
  const input='<input id="input-'+name+'" name="'+name+'" value="'+esc(val)+'" '+attrs+'>';
  if(!attrs.includes('type="date"'))return '<label class="field"><span>'+label+'</span>'+input+'</label>';
  return '<div class="field"><label for="input-'+name+'">'+label+'</label><span class="date-wrap">'+input+
-  '<button type="button" data-calendar="'+name+'" aria-label="Calendrier : '+esc(label)+'" aria-haspopup="dialog">▦</button></span></div>';
+  '<button type="button" data-calendar="'+name+guideText('" aria-label="Calendrier : ')+esc(label)+'" aria-haspopup="dialog">▦</button></span></div>';
 };
 const select=(label,name,options,active)=>'<label class="field">'+label+'<select name="'+name+'">'+options.map(([id,l])=>'<option value="'+esc(id)+'" '+(id===active?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
 const check=(name,label,is)=>'<label class="check"><input type="checkbox" name="'+name+'" '+(is?'checked':'')+'><span>'+label+'</span></label>';
 // Choice of example destinations, not an exhaustive production catalogue.
-const countries={NZ:['Nouvelle-Zélande','NZD'],AU:['Australie','AUD'],FR:['France','EUR'],PF:['Polynésie française','XPF'],GB:['Royaume-Uni','GBP'],US:['États-Unis','USD'],CA:['Canada','CAD'],JP:['Japon','JPY'],TH:['Thaïlande','THB'],VN:['Vietnam','VND'],ID:['Indonésie','IDR'],CH:['Suisse','CHF'],OTHER:['Autre pays','']};
+const countries={NZ:[guideText('Nouvelle-Zélande'),'NZD'],AU:[guideText('Australie'),'AUD'],FR:['France','EUR'],PF:[guideText('Polynésie française'),'XPF'],GB:[guideText('Royaume-Uni'),'GBP'],US:[guideText('États-Unis'),'USD'],CA:['Canada','CAD'],JP:[guideText('Japon'),'JPY'],TH:[guideText('Thaïlande'),'THB'],VN:['Vietnam','VND'],ID:[guideText('Indonésie'),'IDR'],CH:[guideText('Suisse'),'CHF'],OTHER:[guideText('Autre pays'),'']};
 const countryChoices=Object.entries(countries).map(([code,[label]])=>[code,label]);
-const names=new Intl.DisplayNames(['fr'],{type:'currency'});
+const names=new Intl.DisplayNames([language],{type:'currency'});
 const curChoices=(Intl.supportedValuesOf?.('currency')||[...new Set(Object.values(countries).map(x=>x[1]).filter(Boolean))]).map(code=>[code,code+' · '+names.of(code)]);
 const countryName=code=>countries[code]?.[0]||'';
 const accountEmail=(()=>{
@@ -71,35 +85,35 @@ const amountFx=(amount,from,to)=>{const r=fxRate(from,to);return r===null?null:a
 const baseCurrency=()=>s.demoBase||'EUR';
 const rateLabel=(from,to)=>{
  const q=fx(from,to);
- if(!q)return 'Choisis deux devises';
- if(q.same)return 'Même devise · pas de conversion';
- const amount=q.rate.toLocaleString('fr-FR',{maximumSignificantDigits:7});
- return '1 '+from+' = '+amount+' '+to+(q.fake?' · taux fictif (démo)':' · TravelBudget / Frankfurter · '+(q.dates.length?q.dates.map(fxDate).join(' et '):fxDate(snapshot.date)));
+ if(!q)return guideText('Choisis deux devises');
+ if(q.same)return guideText('Même devise · pas de conversion');
+ const amount=q.rate.toLocaleString(locale,{maximumSignificantDigits:7});
+ return '1 '+from+' = '+amount+' '+to+(q.fake?guideText(' · taux fictif (démo)'):' · TravelBudget / Frankfurter · '+(q.dates.length?q.dates.map(fxDate).join(guideText(' et ')):fxDate(snapshot.date)));
 };
 function equivalent(amount,from,to){
  const v=amountFx(amount,from,to);
- return v===null?'Conversion '+from+' → '+to+' indisponible':fmt(amount,from)+' → '+fmt(v,to)+' · '+rateLabel(from,to);
+ return v===null?'Conversion '+from+' → '+to+guideText(' indisponible'):fmt(amount,from)+' → '+fmt(v,to)+' · '+rateLabel(from,to);
 }
 function journeyLegs(j){
  return [
    [countryName(j.country),j.start,j.hasLeg?shift(j.legStart,-1):j.end,j.goal,j.currency],
    ...(j.hasLeg?[[j.legName+' · '+countryName(j.legCountry),j.legStart,j.legEnd||j.end,j.legGoal,j.legCurrency]]:[]),
-   ...(j.hasLeg&&j.legEnd&&j.legEnd<j.end?[[countryName(j.country)+' · retour au budget de départ',shift(j.legEnd,1),j.end,j.goal,j.currency]]:[]),
+   ...(j.hasLeg&&j.legEnd&&j.legEnd<j.end?[[countryName(j.country)+guideText(' · retour au budget de départ'),shift(j.legEnd,1),j.end,j.goal,j.currency]]:[]),
  ];
 }
 const currencyAt=(j,day)=>journeyLegs(j).find(([,a,b])=>inDates(day,a,b))?.[4]||j.currency;
 
 const categories={
- expense:[['meal','Repas'],['lodging','Logement'],['transport','Transport'],['activity','Activités'],['other','Autre dépense']],
- income:[['refund','Remboursement de dépense'],['ordinary','Autre entrée']],
+ expense:[['meal',guideText('Repas')],['lodging',guideText('Logement')],['transport','Transport'],['activity',guideText('Activités')],['other',guideText('Autre dépense')]],
+ income:[['refund',guideText('Remboursement de dépense')],['ordinary',guideText('Autre entrée')]],
 };
 const subcategories={
- meal:[['restaurant','Restaurant / café'],['groceries','Courses']], lodging:[['hotel','Hôtel / auberge'],['camping','Camping']],
- transport:[['fuel','Carburant'],['ticket','Billet / trajet']], activity:[['visit','Visite'],['hike','Randonnée']],
- other:[['other','Autre']], refund:[['refund-meal','Repas'],['refund-lodging','Logement'],['refund-transport','Transport']],
- ordinary:[['salary','Revenu'],['other-income','Autre entrée']],
+ meal:[['restaurant',guideText('Restaurant / café')],['groceries',guideText('Courses')]], lodging:[['hotel',guideText('Hôtel / auberge')],['camping','Camping']],
+ transport:[['fuel',guideText('Carburant')],['ticket',guideText('Billet / trajet')]], activity:[['visit',guideText('Visite')],['hike',guideText('Randonnée')]],
+ other:[['other',guideText('Autre')]], refund:[['refund-meal',guideText('Repas')],['refund-lodging',guideText('Logement')],['refund-transport','Transport']],
+ ordinary:[['salary',guideText('Revenu')],['other-income',guideText('Autre entrée')]],
 };
-const subChoices=cat=>[['','Aucune (facultatif)'],...(subcategories[cat]||[])];
+const subChoices=cat=>[['',guideText('Aucune (facultatif)')],...(subcategories[cat]||[])];
 const btn=(label,action,type='button',cls='')=>'<button class="btn '+cls+'" type="'+type+'" '+(action?'data-action="'+action+'"':'')+'>'+label+'</button>';
 const money=(n)=>'type="number" step=".01" min="'+n+'" required';
 function pairedMoney(label,name,value,attributes,targetLabel,targetId){
@@ -109,17 +123,17 @@ function paintConversion(id,amount,from,to,label=''){
  const host=q(id);
  if(!host)return;
  const v=amountFx(amount,from,to);
- const amountLabel=Number.isFinite(amount)&&v!==null?(fx(from,to)?.fake?'≈ ':'')+fmt(v,to):v===null?'Taux indisponible':'Montant à saisir';
+ const amountLabel=Number.isFinite(amount)&&v!==null?(fx(from,to)?.fake?'≈ ':'')+fmt(v,to):v===null?guideText('Taux indisponible'):guideText('Montant à saisir');
  const line=rateLabel(from,to);
  host.innerHTML='<strong>'+amountLabel+'</strong><small>'+line+(label?' · '+esc(label):'')+'</small>';
 }
 const hd=(k,t,p)=>'<p class="kicker">'+k+'</p><h1 id="title" tabindex="-1">'+t+'</h1><p class="muted">'+p+'</p>';
 const err='<p class="error" id="error" role="alert"></p>';
-const act=(label,back=true)=>'<div class="actions">'+btn(label,'','submit','primary')+(back?btn('Retour','back'):'')+btn('Plus tard','pause','button','subtle')+'</div>';
+const act=(label,back=true)=>'<div class="actions">'+btn(label,'','submit','primary')+(back?btn(guideText('Retour'),'back'):'')+btn(guideText('Plus tard'),'pause','button','subtle')+'</div>';
 function ids(kind) {return kind==='personal'?s.personal:s.share;}
 function sharedWallet(id){
  const alternate=s.wallet.currency==='NZD'?'EUR':'NZD';
- return id==='local'?{name:'Espèces · exemple',currency:alternate,balance:300}:s.wallet;
+ return id==='local'?{name:guideText('Espèces · exemple'),currency:alternate,balance:300}:s.wallet;
 }
 function operationWallet(kind,d){
  return kind==='share'?sharedWallet(d?.walletId):s.wallet;
@@ -128,38 +142,38 @@ function draftForm(kind){
  const anchor=demoDay(s.journey);
  const d=ids(kind)||{kind:'expense',amount:kind==='personal'?18:120,paid:true,out:false,date:anchor,start:anchor,end:anchor,custom:false,category:kind==='share'?'lodging':'meal',subcategory:kind==='share'?'hotel':'restaurant'};
  const c=operationWallet(kind,d).currency;
- return '<form id="'+kind+'"><div class="fields">'+select('Type','kind',[['expense','Dépense'],['income','Entrée / remboursement']],d.kind)+
- (kind==='share'?select('Wallet du paiement','walletId',[['main',s.wallet.name+' · '+s.wallet.currency],['local','Espèces (exemple) · '+sharedWallet('local').currency]],d.walletId||'main')+
- '<label class="field">Devise du wallet<input id="share-currency" value="'+esc(c)+'" readonly aria-describedby="share-currency-help"></label><p class="currency-note full" id="share-currency-help">La devise suit le wallet choisi. Pour en changer, choisis un autre wallet. Vérifie le montant après le changement.</p>':'')+
- pairedMoney('Montant · <span id="operation-unit">'+esc(c)+'</span>','amount',d.amount,money('.01'),'Équivalent pour le budget','fx-amount')+
- field(kind==='share'?'Date d’opération Trip':'Date de paiement ou d’encaissement','date',d.date,'type="date" required')+
- select('Catégorie','category',categories[d.kind],d.category)+select('Sous-catégorie','subcategory',subChoices(d.category),d.subcategory??'')+
- (kind==='share'?'<div class="field">Répartition<span id="split-label">Moitié toi, moitié '+esc(s.group?.participant||'Alex')+'</span></div>':'')+'</div>'+
- (kind==='personal'?check('paid','Déjà payé / encaissé',d.paid)+'<small class="muted">Le règlement change le solde du compte, pas l’impact sur le budget du jour.</small>':'<p class="hint">Dans cet exemple, c’est toi qui paies ou encaisses sur le wallet choisi. Chacun a la moitié. Ta part se combine aux autres opérations déjà comptées sur les mêmes dates.</p>')+
- check('out','Hors budget quotidien',d.out)+
- '<section class="teach" aria-label="Pourquoi modifier les dates de budget ?"><strong>Quand modifier les dates de budget ?</strong><p>Garde la date du paiement pour le solde de ton compte. Change les dates du budget quand la dépense concerne plusieurs jours, ou un autre jour que le paiement.</p>'+
- '<ol class="teach-list"><li>Paiement : tu paies <span id="teach-payment">'+fmt(90,c)+'</span> en une fois.</li><li>Budget : tu choisis les 3 jours du logement.</li><li>Résultat : le compte bouge une fois ; cela représente <span id="teach-daily">'+fmt(30,c)+'</span>/jour avant conversion.</li></ol>'+(kind==='share'?'<p>Dans Trip, tu répartis seulement ta part personnelle sur ces dates.</p>':'')+
- (kind==='personal'?'<div class="actions">'+btn('Essayer un logement sur 3 jours','lodging-example')+'</div>':'')+'</section>'+
- check('custom','Modifier les dates de budget',d.custom)+'<small id="date-help" class="muted">Si tu laisses cette option décochée, le budget suit la date de l’opération.</small>'+
- '<div id="dates" class="fields" '+(d.custom?'':'hidden')+'>'+field('Budget : début','start',d.start,'type="date"')+field('Budget : fin','end',d.end,'type="date"')+'</div>'+
+ return '<form id="'+kind+'"><div class="fields">'+select('Type','kind',[['expense',guideText('Dépense')],['income',guideText('Entrée / remboursement')]],d.kind)+
+ (kind==='share'?select(guideText('Wallet du paiement'),'walletId',[['main',s.wallet.name+' · '+s.wallet.currency],['local',guideText('Espèces (exemple) · ')+sharedWallet('local').currency]],d.walletId||'main')+
+ guideText('<label class="field">Devise du wallet<input id="share-currency" value="')+esc(c)+guideText('" readonly aria-describedby="share-currency-help"></label><p class="currency-note full" id="share-currency-help">La devise suit le wallet choisi. Pour en changer, choisis un autre wallet. Vérifie le montant après le changement.</p>'):'')+
+ pairedMoney(guideText('Montant · <span id="operation-unit">')+esc(c)+'</span>','amount',d.amount,money('.01'),guideText('Équivalent pour le budget'),'fx-amount')+
+ field(kind==='share'?guideText('Date d’opération Trip'):guideText('Date de paiement ou d’encaissement'),'date',d.date,'type="date" required')+
+ select(guideText('Catégorie'),'category',categories[d.kind],d.category)+select(guideText('Sous-catégorie'),'subcategory',subChoices(d.category),d.subcategory??'')+
+ (kind==='share'?guideText('<div class="field">Répartition<span id="split-label">Moitié toi, moitié ')+esc(s.group?.participant||'Alex')+'</span></div>':'')+'</div>'+
+ (kind==='personal'?check('paid',guideText('Déjà payé / encaissé'),d.paid)+guideText('<small class="muted">Le règlement change le solde du compte, pas l’impact sur le budget du jour.</small>'):guideText('<p class="hint">Dans cet exemple, c’est toi qui paies ou encaisses sur le wallet choisi. Chacun a la moitié. Ta part se combine aux autres opérations déjà comptées sur les mêmes dates.</p>'))+
+ check('out',guideText('Hors budget quotidien'),d.out)+
+ guideText('<section class="teach" aria-label="Pourquoi modifier les dates de budget ?"><strong>Quand modifier les dates de budget ?</strong><p>Garde la date du paiement pour le solde de ton compte. Change les dates du budget quand la dépense concerne plusieurs jours, ou un autre jour que le paiement.</p>')+
+ guideText('<ol class="teach-list"><li>Paiement : tu paies <span id="teach-payment">')+fmt(90,c)+guideText('</span> en une fois.</li><li>Budget : tu choisis les 3 jours du logement.</li><li>Résultat : le compte bouge une fois ; cela représente <span id="teach-daily">')+fmt(30,c)+guideText('</span>/jour avant conversion.</li></ol>')+(kind==='share'?guideText('<p>Dans Trip, tu répartis seulement ta part personnelle sur ces dates.</p>'):'')+
+ (kind==='personal'?'<div class="actions">'+btn(guideText('Essayer un logement sur 3 jours'),'lodging-example')+'</div>':'')+'</section>'+
+ check('custom',guideText('Modifier les dates de budget'),d.custom)+guideText('<small id="date-help" class="muted">Si tu laisses cette option décochée, le budget suit la date de l’opération.</small>')+
+ '<div id="dates" class="fields" '+(d.custom?'':'hidden')+'>'+field(guideText('Budget : début'),'start',d.start,'type="date"')+field(guideText('Budget : fin'),'end',d.end,'type="date"')+'</div>'+
  '<div id="fx-operation" class="fx-box" aria-live="polite"></div><p id="sim" class="hint" aria-live="polite"></p>'+err+
- (kind==='personal'?act('Enregistrer et voir le résultat'):act('Voir le résultat du partage'))+'</form>';
+ (kind==='personal'?act(guideText('Enregistrer et voir le résultat')):act(guideText('Voir le résultat du partage')))+'</form>';
 }
 function journeyFields(d,own=false){
- return '<form id="journey"><div class="fields">'+field('Nom du voyage','name',d.name,'maxlength="70" required')+select('Pays de départ','country',(own?[['','Choisir un pays'],...countryChoices]:countryChoices),d.country)+field('Départ','start',d.start,'type="date" required')+field('Fin du voyage','end',d.end,'type="date" required')+select('Devise du budget','currency',curChoices,d.currency)+pairedMoney('Budget par jour · <span id="goal-unit">'+esc(d.currency)+'</span>','goal',d.goal,money('.01'),'En devise de base, par jour','fx-goal')+'</div><p class="currency-note">La devise du pays est proposée automatiquement. Tu peux en choisir une autre.</p>'+
-   '<section class="teach" aria-label="Pourquoi ajouter une période ?"><strong>Pourquoi ajouter une période ?</strong><p>Une période sert à donner un budget différent à une partie du voyage, même si tu restes dans le même pays.</p><p><b>Exemple :</b> tu prévois 60 NZD/j en ville, puis 45 NZD/j pendant 3 jours de randonnée. Tu peux aussi changer de pays ou de devise. Si rien ne change, un seul budget suffit.</p></section>'+
-   '<details '+(d.hasLeg?'open':'')+'><summary>Ajouter une période (facultatif)</summary>'+check('hasLeg','Ajouter un autre budget ou pays',d.hasLeg)+
-   '<div id="leg-fields" class="fields" '+(d.hasLeg?'':'hidden')+'>'+field('Nom de la période','legName',d.legName,'maxlength="55"')+select('Pays de cette période','legCountry',countryChoices,d.legCountry)+field('À partir du','legStart',d.legStart,'type="date"')+field('Jusqu’au (facultatif)','legEnd',d.legEnd,'type="date"')+select('Devise de cette période','legCurrency',curChoices,d.legCurrency)+pairedMoney('Budget par jour · <span id="leg-goal-unit">'+esc(d.legCurrency)+'</span>','legGoal',d.legGoal,'type="number" min=".01" step=".01"','En devise de base, par jour','fx-leg-goal')+
-   '<small class="currency-note full">Le budget de la période s’applique aux jours compris entre les deux dates, fin incluse. Par exemple, 45 par jour sur 3 jours donne un objectif de 135. Sans date de fin, la période va jusqu’à la fin du voyage ; sinon, le budget de départ reprend après.</small></div></details>'+err+act(own?'Vérifier mon premier voyage':'Créer le voyage dans la démo')+'</form>';
+ return '<form id="journey"><div class="fields">'+field(guideText('Nom du voyage'),'name',d.name,'maxlength="70" required')+select(guideText('Pays de départ'),'country',(own?[['',guideText('Choisir un pays')],...countryChoices]:countryChoices),d.country)+field(guideText('Départ'),'start',d.start,'type="date" required')+field(guideText('Fin du voyage'),'end',d.end,'type="date" required')+select(guideText('Devise du budget'),'currency',curChoices,d.currency)+pairedMoney(guideText('Budget par jour · <span id="goal-unit">')+esc(d.currency)+'</span>','goal',d.goal,money('.01'),guideText('En devise de base, par jour'),'fx-goal')+guideText('</div><p class="currency-note">La devise du pays est proposée automatiquement. Tu peux en choisir une autre.</p>')+
+   guideText('<section class="teach" aria-label="Pourquoi ajouter une période ?"><strong>Pourquoi ajouter une période ?</strong><p>Une période sert à donner un budget différent à une partie du voyage, même si tu restes dans le même pays.</p><p><b>Exemple :</b> tu prévois 60 NZD/j en ville, puis 45 NZD/j pendant 3 jours de randonnée. Tu peux aussi changer de pays ou de devise. Si rien ne change, un seul budget suffit.</p></section>')+
+   '<details '+(d.hasLeg?'open':'')+guideText('><summary>Ajouter une période (facultatif)</summary>')+check('hasLeg',guideText('Ajouter un autre budget ou pays'),d.hasLeg)+
+   '<div id="leg-fields" class="fields" '+(d.hasLeg?'':'hidden')+'>'+field(guideText('Nom de la période'),'legName',d.legName,'maxlength="55"')+select(guideText('Pays de cette période'),'legCountry',countryChoices,d.legCountry)+field(guideText('À partir du'),'legStart',d.legStart,'type="date"')+field(guideText('Jusqu’au (facultatif)'),'legEnd',d.legEnd,'type="date"')+select(guideText('Devise de cette période'),'legCurrency',curChoices,d.legCurrency)+pairedMoney(guideText('Budget par jour · <span id="leg-goal-unit">')+esc(d.legCurrency)+'</span>','legGoal',d.legGoal,'type="number" min=".01" step=".01"',guideText('En devise de base, par jour'),'fx-leg-goal')+
+   guideText('<small class="currency-note full">Le budget de la période s’applique aux jours compris entre les deux dates, fin incluse. Par exemple, 45 par jour sur 3 jours donne un objectif de 135. Sans date de fin, la période va jusqu’à la fin du voyage ; sinon, le budget de départ reprend après.</small></div></details>')+err+act(own?guideText('Vérifier mon premier voyage'):guideText('Créer le voyage dans la démo'))+'</form>';
 }
 function setupProfile(){
  const base=s.setup?.baseCurrency||baseCurrency();
- return '<form id="profile" autocomplete="off"><p class="hint">Essaie avec des valeurs fictives. Rien ne sera envoyé ; ces coordonnées ne sont pas conservées.</p><div class="fields">'+
- select('Devise de base du compte', 'baseCurrency',curChoices,base)+
- field('E-mail de connexion','email',accountEmail,'type="email" readonly autocomplete="off" maxlength="120"')+
- field('WhatsApp (facultatif)','whatsapp','','type="tel" placeholder="Indicatif + numéro" autocomplete="off" maxlength="24"')+
- field('Date de naissance (facultative)','birth','','type="date" max="'+today+'"')+'</div>'+
- '<p class="currency-note">La devise de base sert à lire la vue globale du compte. Chaque voyage garde sa propre devise de budget, et chaque moyen de paiement sa devise.</p>'+err+act('Continuer vers mon premier voyage')+'</form>';
+ return guideText('<form id="profile" autocomplete="off"><p class="hint">Essaie avec des valeurs fictives. Rien ne sera envoyé ; ces coordonnées ne sont pas conservées.</p><div class="fields">')+
+ select(guideText('Devise de base du compte'), 'baseCurrency',curChoices,base)+
+ field(guideText('E-mail de connexion'),'email',accountEmail,'type="email" readonly autocomplete="off" maxlength="120"')+
+ field(guideText('WhatsApp (facultatif)'),'whatsapp','',guideText('type="tel" placeholder="Indicatif + numéro" autocomplete="off" maxlength="24"'))+
+ field(guideText('Date de naissance (facultative)'),'birth','','type="date" max="'+today+'"')+'</div>'+
+ guideText('<p class="currency-note">La devise de base sert à lire la vue globale du compte. Chaque voyage garde sa propre devise de budget, et chaque moyen de paiement sa devise.</p>')+err+act(guideText('Continuer vers mon premier voyage'))+'</form>';
 }
 function setupJourneyDefaults(){
  const base=s.setup?.baseCurrency||baseCurrency();
@@ -167,46 +181,46 @@ function setupJourneyDefaults(){
 }
 function render(){
  const stage=s.paused?0:s.step;
- const progressSteps=stage>=7?['Réglages du compte','Premier voyage','Récapitulatif']:labels;
+ const progressSteps=stage>=7?[guideText('Réglages du compte'),guideText('Premier voyage'),guideText('Récapitulatif')]:labels;
  const current=stage>=7?stage-6:stage;
  q('tape').innerHTML=progressSteps.map((l,i)=>'<li '+(current===i+1?'aria-current="step"':i+1<current?'class="done"':'')+'>'+(i+1<current?'✓':i+1)+' '+l+'</li>').join('');
  let html='';
  if(stage===0){
-   html=hd('Premiers pas','Ton voyage, ton budget','Apprends à suivre ce que tu dépenses avant de partager les frais de route.');
-   html+='<p class="hint">Un voyage, un compte, une première dépense. Le Trip partagé vient ensuite, si tu en as besoin.</p>'+
-   (s.paused?'':'<div class="fields">'+select('Devise de base du compte','demoBase',curChoices,baseCurrency())+'</div><p class="currency-note">Elle sert de repère pour les conversions. Par exemple, choisis EUR pour commencer avec une carte en euros et un voyage en NZD.</p>')+
-   '<div class="actions">'+btn(s.paused?'Reprendre là où j’en étais':'Démarrer la démo','start','button','primary')+(s.paused?btn('Tout recommencer','reset'):btn('Plus tard','pause','button','subtle'))+'</div>';
+   html=hd(guideText('Premiers pas'),guideText('Ton voyage, ton budget'),guideText('Apprends à suivre ce que tu dépenses avant de partager les frais de route.'));
+   html+=guideText('<p class="hint">Un voyage, un compte, une première dépense. Le Trip partagé vient ensuite, si tu en as besoin.</p>')+
+   (s.paused?'':'<div class="fields">'+select(guideText('Devise de base du compte'),'demoBase',curChoices,baseCurrency())+guideText('</div><p class="currency-note">Elle sert de repère pour les conversions. Par exemple, choisis EUR pour commencer avec une carte en euros et un voyage en NZD.</p>'))+
+   '<div class="actions">'+btn(s.paused?guideText('Reprendre là où j’en étais'):guideText('Démarrer la démo'),'start','button','primary')+(s.paused?btn(guideText('Tout recommencer'),'reset'):btn(guideText('Plus tard'),'pause','button','subtle'))+'</div>';
  }else if(stage===1){
-   const d=s.journey||{name:'Road trip en Nouvelle-Zélande',start:'2026-11-24',end:'2026-12-07',country:'NZ',currency:'NZD',goal:60,hasLeg:false,legName:'Randonnée',legStart:'2026-11-29',legEnd:'',legGoal:45,legCountry:'NZ',legCurrency:'NZD'};
-   html=hd('1 · Voyage','Donne un cadre à ton budget','Crée le séjour. Si ton budget change en cours de route, découpe le voyage en périodes.');
+   const d=s.journey||{name:guideText('Road trip en Nouvelle-Zélande'),start:'2026-11-24',end:'2026-12-07',country:'NZ',currency:'NZD',goal:60,hasLeg:false,legName:guideText('Randonnée'),legStart:'2026-11-29',legEnd:'',legGoal:45,legCountry:'NZ',legCurrency:'NZD'};
+   html=hd(guideText('1 · Voyage'),guideText('Donne un cadre à ton budget'),guideText('Crée le séjour. Si ton budget change en cours de route, découpe le voyage en périodes.'));
    html+=journeyFields(d);
  }else if(stage===2){
-   const d=s.wallet||{name:'Carte voyage',kind:'bank',balance:300,currency:baseCurrency()};
-   html=hd('2 · Compte','Ajoute ton moyen de paiement','Un compte représente une carte ou tes espèces. Son solde n’est pas ton objectif de dépenses.');
-   html+='<form id="wallet"><div class="fields">'+field('Nom du compte','name',d.name,'maxlength="55" required')+select('Type','kind',[['bank','Carte / compte'],['cash','Espèces']],d.kind)+select('Devise du moyen de paiement','walletCurrency',curChoices,d.currency)+pairedMoney('Solde de départ · <span id="wallet-unit">'+esc(d.currency)+'</span>','balance',d.balance,'type="number" step=".01" required','Équivalent en devise de base','fx-wallet')+'</div><p class="hint">Ici, le solde est fictif. Dans l’app, tu choisis celui de ton compte.</p>'+err+act('Créer mon compte dans la démo')+'</form>';
+   const d=s.wallet||{name:guideText('Carte voyage'),kind:'bank',balance:300,currency:baseCurrency()};
+   html=hd(guideText('2 · Compte'),guideText('Ajoute ton moyen de paiement'),guideText('Un compte représente une carte ou tes espèces. Son solde n’est pas ton objectif de dépenses.'));
+   html+='<form id="wallet"><div class="fields">'+field(guideText('Nom du compte'),'name',d.name,'maxlength="55" required')+select('Type','kind',[['bank',guideText('Carte / compte')],['cash',guideText('Espèces')]],d.kind)+select(guideText('Devise du moyen de paiement'),'walletCurrency',curChoices,d.currency)+pairedMoney(guideText('Solde de départ · <span id="wallet-unit">')+esc(d.currency)+'</span>','balance',d.balance,'type="number" step=".01" required',guideText('Équivalent en devise de base'),'fx-wallet')+guideText('</div><p class="hint">Ici, le solde est fictif. Dans l’app, tu choisis celui de ton compte.</p>')+err+act(guideText('Créer mon compte dans la démo'))+'</form>';
  }else if(stage===3){
-   html=hd('3 · Opération','Saisis une première dépense','Depuis '+esc(s.wallet.name)+', essaie un déjeuner ou une entrée. Observe les effets avant de valider.')+draftForm('personal');
+   html=hd(guideText('3 · Opération'),guideText('Saisis une première dépense'),guideText('Depuis ')+esc(s.wallet.name)+guideText(', essaie un déjeuner ou une entrée. Observe les effets avant de valider.'))+draftForm('personal');
  }else if(stage===4){
-   const d=s.group||{name:'Road trip à deux',participant:'Alex'};
-   html=hd('4 · Trip partagé','Fais les comptes à plusieurs','Ton voyage suit ton budget. Un Trip sépare les parts et calcule qui doit quoi.');
+   const d=s.group||{name:guideText('Road trip à deux'),participant:'Alex'};
+   html=hd(guideText('4 · Trip partagé'),guideText('Fais les comptes à plusieurs'),guideText('Ton voyage suit ton budget. Un Trip sépare les parts et calcule qui doit quoi.'));
    html+=s.personal?'<p class="hint result">'+resultText('personal',s.personal)+'</p><div class="fx-box">'+operationFx(s.personal,'personal',s.journey,s.wallet.currency,clamp(s.personal.start,s.journey))+'</div>':'';
-   html+='<form id="group"><div class="fields">'+field('Nom du Trip','name',d.name,'maxlength="55" required')+field('Autre participant (fictif)','participant',d.participant,'maxlength="35" required')+'</div>'+err+act('Créer le Trip fictif')+
-   '<div class="actions">'+btn('Terminer sans Trip','finish','button','subtle')+'</div></form>';
+   html+='<form id="group"><div class="fields">'+field(guideText('Nom du Trip'),'name',d.name,'maxlength="55" required')+field(guideText('Autre participant (fictif)'),'participant',d.participant,'maxlength="35" required')+'</div>'+err+act(guideText('Créer le Trip fictif'))+
+   '<div class="actions">'+btn(guideText('Terminer sans Trip'),'finish','button','subtle')+'</div></form>';
  }else if(stage===5){
-   html=hd('5 · Partage','Partage une dépense ou une entrée','Saisis le paiement ou remboursement du groupe. Regarde le montant encaissé ou débité, ta part et ce qui reste à régler.')+draftForm('share');
+   html=hd(guideText('5 · Partage'),guideText('Partage une dépense ou une entrée'),guideText('Saisis le paiement ou remboursement du groupe. Regarde le montant encaissé ou débité, ta part et ce qui reste à régler.'))+draftForm('share');
  }else if(stage===6){
-   html=hd('C’est prêt','Tu connais l’essentiel','Regarde où retrouver tes comptes et ton budget. Dans l’app, tes opérations restent consultables depuis Transactions et ton partage depuis Trip.');
+   html=hd(guideText('C’est prêt'),guideText('Tu connais l’essentiel'),guideText('Regarde où retrouver tes comptes et ton budget. Dans l’app, tes opérations restent consultables depuis Transactions et ton partage depuis Trip.'));
    if(s.share) html+='<p class="hint result">'+resultText('share',s.share)+'</p><div class="fx-box">'+operationFx(s.share,'share',s.journey,operationWallet('share',s.share).currency,clamp(s.share.start,s.journey))+'</div>';
-   html+='<p class="hint">Et maintenant ? Simule la configuration de tes réglages et de ton propre voyage, sans reprendre les écritures de la démo.</p><div class="actions">'+btn('Simuler mes réglages et mon premier voyage','setup','button','primary')+(s.share?btn(s.share.kind==='income'?'Essayer une dépense partagée':'Essayer une entrée partagée','switch-example'):'')+btn('Revoir une étape','back')+btn('Tout recommencer','reset','button','subtle')+'</div>';
+   html+=guideText('<p class="hint">Et maintenant ? Simule la configuration de tes réglages et de ton propre voyage, sans reprendre les écritures de la démo.</p><div class="actions">')+btn(guideText('Simuler mes réglages et mon premier voyage'),'setup','button','primary')+(s.share?btn(s.share.kind==='income'?guideText('Essayer une dépense partagée'):guideText('Essayer une entrée partagée'),'switch-example'):'')+btn(guideText('Revoir une étape'),'back')+btn(guideText('Tout recommencer'),'reset','button','subtle')+'</div>';
  }else if(stage===7){
-   html=hd('Configuration · 1 sur 2','Règle ton compte','Commence par la devise dans laquelle tu veux lire la vue globale de ton compte. L’e-mail fictif est prérempli, comme dans les vrais Réglages. Complète uniquement les autres informations si tu le souhaites.')+setupProfile();
+   html=hd(guideText('Configuration · 1 sur 2'),guideText('Règle ton compte'),guideText('Commence par la devise dans laquelle tu veux lire la vue globale de ton compte. L’e-mail fictif est prérempli, comme dans les vrais Réglages. Complète uniquement les autres informations si tu le souhaites.'))+setupProfile();
  }else if(stage===8){
-   html=hd('Configuration · 2 sur 2','Prépare ton premier voyage','Choisis ton pays, tes dates et le budget qui te convient. Tu pars d’un nouveau formulaire, sans les opérations d’exemple.')+
+   html=hd(guideText('Configuration · 2 sur 2'),guideText('Prépare ton premier voyage'),guideText('Choisis ton pays, tes dates et le budget qui te convient. Tu pars d’un nouveau formulaire, sans les opérations d’exemple.'))+
     journeyFields(s.setup?.journey||setupJourneyDefaults(),true);
  }else{
-   html=hd('Récapitulatif','Ton espace est prêt à simuler','Voici ce que tu as configuré. Tu peux maintenant ouvrir le paramétrage guidé de ton compte. Rien de ce que tu as saisi dans l’exercice ne sera repris automatiquement. Rien n’a été modifié pendant l’exercice.');
-   html+='<p class="hint">Devise de base du compte : <strong>'+esc(s.setup.baseCurrency)+'</strong>. Devise du premier budget : <strong>'+esc(s.setup.journey.currency)+'</strong>.</p>'+
-   '<div class="actions">'+'<a class="btn primary" href="../index.html?premiers-pas=configuration">Démarrer le vrai paramétrage guidé</a>'+btn('Revoir le voyage','back')+btn('Revenir à la démo','finish-demo')+btn('Tout recommencer','reset','button','subtle')+'</div>';
+   html=hd(guideText('Récapitulatif'),guideText('Ton espace est prêt à simuler'),guideText('Voici ce que tu as configuré. Tu peux maintenant ouvrir le paramétrage guidé de ton compte. Rien de ce que tu as saisi dans l’exercice ne sera repris automatiquement. Rien n’a été modifié pendant l’exercice.'));
+   html+=guideText('<p class="hint">Devise de base du compte : <strong>')+esc(s.setup.baseCurrency)+guideText('</strong>. Devise du premier budget : <strong>')+esc(s.setup.journey.currency)+'</strong>.</p>'+
+   '<div class="actions">'+guideText('<a class="btn primary" href="../index.html?premiers-pas=configuration">Démarrer le vrai paramétrage guidé</a>')+btn(guideText('Revoir le voyage'),'back')+btn(guideText('Revenir à la démo'),'finish-demo')+btn(guideText('Tout recommencer'),'reset','button','subtle')+'</div>';
  }
  main.innerHTML=html;
  analysisCurrency=s.wallet?.currency||s.journey?.currency||'NZD';
@@ -248,7 +262,7 @@ function render(){
    if(form.id==='journey'){q('leg-fields').hidden=!form.elements.hasLeg.checked;if(resumeDraft.details)form.querySelector('details').open=true;}
  }
  resumeDraft=null;
- addCurrencySearch(main.querySelector('select[name=demoBase],select[name=baseCurrency]'));
+ addCurrencySearch(main.querySelector('select[name=demoBase],select[name=baseCurrency]'),language);
  form?.addEventListener('submit',submit);
  updatePreview();
 }
@@ -283,16 +297,16 @@ function resultText(kind,d){
  const currencies=[...new Set(activeLegs.map(([,a,b,value,code])=>code))];
  const budgetCurrency=currencies[0]||c;
  const converted=amountFx(i.allocation,c,budgetCurrency);
- let budget='aucun impact';
+ let budget=guideText('aucun impact');
  if(i.included){
-   if(!activeLegs.length)budget='aucun jour du voyage concerné';
-   else if(currencies.length>1)budget='réparti dans plusieurs devises, voir le détail des périodes';
-   else if(converted===null)budget='montant indisponible sans taux d’exemple';
-   else budget=(fx(c,budgetCurrency)?.fake?'≈ ':'')+fmt(converted,budgetCurrency)+(dayCount>1?' / jour sur '+dayCount+' jours':' le '+date(d.start))+(d.kind==='income'?' déduits des dépenses':' comptés');
+   if(!activeLegs.length)budget=guideText('aucun jour du voyage concerné');
+   else if(currencies.length>1)budget=guideText('réparti dans plusieurs devises, voir le détail des périodes');
+   else if(converted===null)budget=guideText('montant indisponible sans taux d’exemple');
+   else budget=(fx(c,budgetCurrency)?.fake?'≈ ':'')+fmt(converted,budgetCurrency)+(dayCount>1?guideText(' / jour sur ')+dayCount+guideText(' jours'):guideText(' le ')+date(d.start))+(d.kind==='income'?guideText(' déduits des dépenses'):guideText(' comptés'));
  }
- return 'Compte : '+sign(i.cash)+(d.paid?' le '+date(d.date):' maintenant')+
- '. Budget : '+budget+
- (kind==='share'?'. Ta part : '+fmt(i.share,c)+'. '+(i.balance>=0?who+' te doit '+fmt(i.balance,c):'Tu dois '+fmt(-i.balance,c)+' à '+who):'')+'.';
+ return guideText('Compte : ')+sign(i.cash)+(d.paid?guideText(' le ')+date(d.date):guideText(' maintenant'))+
+ guideText('. Budget : ')+budget+
+ (kind==='share'?guideText('. Ta part : ')+fmt(i.share,c)+'. '+(i.balance>=0?who+guideText(' te doit ')+fmt(i.balance,c):guideText('Tu dois ')+fmt(-i.balance,c)+guideText(' à ')+who):'')+'.';
 }
 function journeyForm(f){
  const a=Object.fromEntries(new FormData(f));
@@ -304,28 +318,28 @@ function verifyJourney(d) {
 function timeline(j,base=baseCurrency()){
  return '<div class="timeline">'+journeyLegs(j).map(([name,a,b,value,currency])=>{
    const days=count(a,b), total=days*value;
-   return '<div class="leg"><strong>'+esc(name)+'</strong><br>'+date(a)+' au '+date(b)+' · '+fmt(value,currency)+'/j'+
-    '<div class="money-unit">'+days+(days>1?' jours':' jour')+' × '+fmt(value,currency)+' = <strong>'+fmt(total,currency)+'</strong></div>'+
+   return '<div class="leg"><strong>'+esc(name)+'</strong><br>'+date(a)+guideText(' au ')+date(b)+' · '+fmt(value,currency)+guideText('/j')+
+    '<div class="money-unit">'+days+(days>1?guideText(' jours'):guideText(' jour'))+' × '+fmt(value,currency)+' = <strong>'+fmt(total,currency)+'</strong></div>'+
     (currency!==base?'<div class="money-unit">'+equivalent(total,currency,base)+'</div>':'')+'</div>';
- }).join('')+'</div><p class="muted unit-note money-unit">Taux TravelBudget / Frankfurter du '+fxDate(snapshot.date)+'. Les devises absentes utilisent un taux fictif signalé, uniquement pour la démo.</p>';
+ }).join('')+guideText('</div><p class="muted unit-note money-unit">Taux TravelBudget / Frankfurter du ')+fxDate(snapshot.date)+guideText('. Les devises absentes utilisent un taux fictif signalé, uniquement pour la démo.</p>');
 }
 function operationFx(d,kind,j,c,day,detailsOnly=false){
  const i=impact(kind,d), budget=currencyAt(j,day), base=baseCurrency();
  const rows=[];
  if(!detailsOnly){
-   rows.push('<p><strong>Convertisseur</strong> · référence TravelBudget et repli signalé</p>');
-   rows.push('<p>Montant de l’opération : '+(budget===c?fmt(d.amount,c)+' · même devise que le budget':equivalent(d.amount,c,budget))+'</p>');
+   rows.push(guideText('<p><strong>Convertisseur</strong> · référence TravelBudget et repli signalé</p>'));
+   rows.push(guideText('<p>Montant de l’opération : ')+(budget===c?fmt(d.amount,c)+guideText(' · même devise que le budget'):equivalent(d.amount,c,budget))+'</p>');
  }
- if(kind==='share'&&i.included)rows.push('<small>Le montant total est affiché ci-dessus ; seule ta part entre dans ton budget.</small>');
- if(base!==c&&base!==budget)rows.push('<small>Vue globale du compte : '+equivalent(d.amount,c,base)+'</small>');
- else if(budget===c&&base!==c)rows.push('<small>Vue globale du compte : '+equivalent(d.amount,c,base)+'</small>');
+ if(kind==='share'&&i.included)rows.push(guideText('<small>Le montant total est affiché ci-dessus ; seule ta part entre dans ton budget.</small>'));
+ if(base!==c&&base!==budget)rows.push(guideText('<small>Vue globale du compte : ')+equivalent(d.amount,c,base)+'</small>');
+ else if(budget===c&&base!==c)rows.push(guideText('<small>Vue globale du compte : ')+equivalent(d.amount,c,base)+'</small>');
  if(i.included){
    for(const [label,a,b,,to] of journeyLegs(j)){
      const low=a>d.start?a:d.start, high=b<d.end?b:d.end;
      if(low>high)continue;
      const net=amountFx(i.allocation,c,to), days=count(low,high);
-     const range=days===1?date(low):date(low)+' au '+date(high);
-     rows.push('<small>'+esc(label)+' · '+range+' : '+(net===null?'conversion indisponible':(fx(c,to)?.fake?'≈ ':'')+fmt(net,to)+'/jour'+(days>1?' · '+fmt(net*days,to)+' pour '+days+' jours':''))+(to!==c&&(to!==budget||fx(c,to)?.fake)?' ('+rateLabel(c,to)+')':'')+'</small>');
+     const range=days===1?date(low):date(low)+guideText(' au ')+date(high);
+     rows.push('<small>'+esc(label)+' · '+range+' : '+(net===null?guideText('conversion indisponible'):(fx(c,to)?.fake?'≈ ':'')+fmt(net,to)+guideText('/jour')+(days>1?' · '+fmt(net*days,to)+guideText(' pour ')+days+guideText(' jours'):''))+(to!==c&&(to!==budget||fx(c,to)?.fake)?' ('+rateLabel(c,to)+')':'')+'</small>');
    }
  }
  return rows.join('');
@@ -345,11 +359,11 @@ function setupPreview(f){
    showEditableBudgetFx(f,base);
    if(verifyJourney(t)){j=t;q('error').textContent='';}
  }
- story.innerHTML='<p class="kicker">Ton espace · aperçu local</p><h2>'+esc(j?.name||'Compte et premier voyage')+'</h2>'+
- (j?timeline(j,base):'<p class="muted">Ton premier voyage sera distinct du parcours d’exemple.</p>')+
- '<div class="tile-grid" aria-live="polite"><div class="tile"><small>Devise de base du compte</small><strong>'+esc(base||'À choisir')+'</strong><small>Vue globale du compte</small></div><div class="tile"><small>Budget du premier voyage</small><strong>'+
- (j?fmt(j.goal,j.currency)+'/jour':'À définir')+'</strong><small>Devise et objectif du voyage</small></div></div>'+
- '<p class="story-note muted">Les coordonnées de test ne sont ni conservées, ni affichées ici.</p>';
+ story.innerHTML=guideText('<p class="kicker">Ton espace · aperçu local</p><h2>')+esc(j?.name||guideText('Compte et premier voyage'))+'</h2>'+
+ (j?timeline(j,base):guideText('<p class="muted">Ton premier voyage sera distinct du parcours d’exemple.</p>'))+
+ guideText('<div class="tile-grid" aria-live="polite"><div class="tile"><small>Devise de base du compte</small><strong>')+esc(base||guideText('À choisir'))+guideText('</strong><small>Vue globale du compte</small></div><div class="tile"><small>Budget du premier voyage</small><strong>')+
+ (j?fmt(j.goal,j.currency)+guideText('/jour'):guideText('À définir'))+guideText('</strong><small>Devise et objectif du voyage</small></div></div>')+
+ guideText('<p class="story-note muted">Les coordonnées de test ne sont ni conservées, ni affichées ici.</p>');
 }
 function updatePreview(){
  const f=main.querySelector('form'), stage=s.paused?0:s.step;
@@ -367,7 +381,7 @@ function updatePreview(){
    const cur=f.elements.walletCurrency.value;
    q('wallet-unit').textContent=cur;
    paintConversion('fx-wallet',f.elements.balance.value===''?NaN:Number(f.elements.balance.value),cur,baseCurrency());
-   if(f.elements.balance.value!=='')w={name:f.elements.name.value||'Compte',currency:cur,balance:Number(f.elements.balance.value)};
+   if(f.elements.balance.value!=='')w={name:f.elements.name.value||guideText('Compte'),currency:cur,balance:Number(f.elements.balance.value)};
  }
  if(f?.id==='personal'||f?.id==='share'){
    const d=inputs(f);q('dates').hidden=!d.custom;
@@ -382,15 +396,15 @@ function updatePreview(){
      view=clamp(d.start,j);
      const target=currencyAt(j,view);
      const amountLabel=q('fx-amount-label');
-     if(amountLabel)amountLabel.textContent='Équivalent budget · '+target;
-     paintConversion('fx-amount',d.amount,payCurrency,target,f.id==='share'?'Montant total du groupe':'');
+     if(amountLabel)amountLabel.textContent=guideText('Équivalent budget · ')+target;
+     paintConversion('fx-amount',d.amount,payCurrency,target,f.id==='share'?guideText('Montant total du groupe'):'');
      const details=operationFx(d,f.id,j,payCurrency,view,true);
      q('fx-operation').innerHTML=details;
      q('fx-operation').hidden=!details;
-     if(d.end<j.start||d.start>j.end)q('sim').innerHTML+=' Les dates budgétaires sont hors du séjour.';
-     if(f.id==='personal'){p=d;if(d.kind==='income'&&d.category==='refund')q('sim').innerHTML+=' La démo suppose un remboursement dans une catégorie comportant une dépense.';}
+     if(d.end<j.start||d.start>j.end)q('sim').innerHTML+=guideText(' Les dates budgétaires sont hors du séjour.');
+     if(f.id==='personal'){p=d;if(d.kind==='income'&&d.category==='refund')q('sim').innerHTML+=guideText(' La démo suppose un remboursement dans une catégorie comportant une dépense.');}
      else h=d;
-   }else {q('sim').textContent='Choisis un montant positif et des dates de budget valides.';paintConversion('fx-amount',NaN,payCurrency,currencyAt(j,view));q('fx-operation').hidden=true;}
+   }else {q('sim').textContent=guideText('Choisis un montant positif et des dates de budget valides.');paintConversion('fx-amount',NaN,payCurrency,currencyAt(j,view));q('fx-operation').hidden=true;}
  }
  if((stage===4||!f)&&j&&(h||p))view=clamp((h||p).start,j);
 
@@ -414,27 +428,27 @@ function updatePreview(){
    }
  }
  const cards=[
-   ['Mon compte',viewingWallet?fmt(cash,c):'À créer',viewingWallet?esc(viewingWallet.name)+(c!==baseCurrency()?' · '+equivalent(cash,c,baseCurrency()):''):'Un compte ou des espèces'],
-   ['Budget du jour · '+(j?date(view):'exemple'),!j?'À définir':missingBudgetFx?'Calcul indisponible':(fictionalBudget?'≈ ':'')+(goal-spent<-0.000001?fmt(spent-goal,dayCurrency)+' de dépassement':fmt(Math.max(0,goal-spent),dayCurrency)+' restants'),
-     j?('Objectif : '+fmt(goal,dayCurrency)+(missingBudgetFx?' · taux indisponible':(fictionalBudget?' · taux fictif':'')+(Math.abs(spent)>0.000001?' · '+fmt(spent,dayCurrency)+' comptés':''))+(pending&&!missingBudgetFx?' · '+fmt(Math.abs(pending),dayCurrency)+(pending>0?' à payer':' à encaisser')+' inclus dans le calcul':'')):'Un objectif par jour'],
-   ['Qui doit quoi',!s.group?'Trip facultatif':due===0?fmt(0,c):fmt(Math.abs(due),c),
-     !s.group?'Partage et remboursements':due===0?'Rien à régler':due>0?esc(s.group.participant)+' te doit':'Tu dois à '+esc(s.group.participant)]
+   [guideText('Mon compte'),viewingWallet?fmt(cash,c):guideText('À créer'),viewingWallet?esc(viewingWallet.name)+(c!==baseCurrency()?' · '+equivalent(cash,c,baseCurrency()):''):guideText('Un compte ou des espèces')],
+   [guideText('Budget du jour · ')+(j?date(view):guideText('exemple')),!j?guideText('À définir'):missingBudgetFx?guideText('Calcul indisponible'):(fictionalBudget?'≈ ':'')+(goal-spent<-0.000001?fmt(spent-goal,dayCurrency)+guideText(' de dépassement'):fmt(Math.max(0,goal-spent),dayCurrency)+guideText(' restants')),
+     j?(guideText('Objectif : ')+fmt(goal,dayCurrency)+(missingBudgetFx?guideText(' · taux indisponible'):(fictionalBudget?guideText(' · taux fictif'):'')+(Math.abs(spent)>0.000001?' · '+fmt(spent,dayCurrency)+guideText(' comptés'):''))+(pending&&!missingBudgetFx?' · '+fmt(Math.abs(pending),dayCurrency)+(pending>0?guideText(' à payer'):guideText(' à encaisser'))+guideText(' inclus dans le calcul'):'')):guideText('Un objectif par jour')],
+   [guideText('Qui doit quoi'),!s.group?guideText('Trip facultatif'):due===0?fmt(0,c):fmt(Math.abs(due),c),
+     !s.group?guideText('Partage et remboursements'):due===0?guideText('Rien à régler'):due>0?esc(s.group.participant)+guideText(' te doit'):guideText('Tu dois à ')+esc(s.group.participant)]
  ];
  if(j&&stage>=2&&stage<=6){
-   summary.innerHTML='<div><small>Compte</small><strong>'+cards[0][1]+'</strong></div><div><small>Budget du jour'+(fictionalBudget?' · taux fictif':'')+'</small><strong>'+cards[1][1]+'</strong></div>';
+   summary.innerHTML=guideText('<div><small>Compte</small><strong>')+cards[0][1]+guideText('</strong></div><div><small>Budget du jour')+(fictionalBudget?guideText(' · taux fictif'):'')+'</small><strong>'+cards[1][1]+'</strong></div>';
    summary.hidden=false;
  }
- story.innerHTML='<p class="kicker">Tableau de bord de la démo</p><h2>'+esc(j?.name||'Ton voyage prend forme')+'</h2>'+
- (j?timeline(j):'<p class="muted">Tes choix apparaissent ici, sans rien modifier dans TravelBudget.</p>')+
+ story.innerHTML=guideText('<p class="kicker">Tableau de bord de la démo</p><h2>')+esc(j?.name||guideText('Ton voyage prend forme'))+'</h2>'+
+ (j?timeline(j):guideText('<p class="muted">Tes choix apparaissent ici, sans rien modifier dans TravelBudget.</p>'))+
  '<div class="tile-grid" aria-live="polite">'+cards.map(([l,v,n])=>'<div class="tile"><small>'+l+'</small><strong>'+v+'</strong><small>'+n+'</small></div>').join('')+'</div>'+
- '<p class="story-note muted">'+(f?.id==='personal'||f?.id==='share'?'Aperçu avant validation. Tu peux revenir en arrière et essayer un autre scénario.':'Les montants d’exemple sont indépendants des données de ton compte.')+'</p>';
+ '<p class="story-note muted">'+(f?.id==='personal'||f?.id==='share'?guideText('Aperçu avant validation. Tu peux revenir en arrière et essayer un autre scénario.'):guideText('Les montants d’exemple sont indépendants des données de ton compte.'))+'</p>';
 }
 function submit(e){
  e.preventDefault();
  const f=e.currentTarget,a=Object.fromEntries(new FormData(f));
  const reject=(text)=>{q('error').textContent=text;};
  if(f.id==='journey'){
-   const d=journeyForm(f);if(!verifyJourney(d))return reject('Choisis un pays et vérifie les dates et les budgets. La période doit rester à l’intérieur du voyage et sa fin ne doit pas précéder son début.');
+   const d=journeyForm(f);if(!verifyJourney(d))return reject(guideText('Choisis un pays et vérifie les dates et les budgets. La période doit rester à l’intérieur du voyage et sa fin ne doit pas précéder son début.'));
    if(s.step===8){s.setup={...s.setup,journey:d};switchTo(9);return;}
    const old=s.journey;
    const changed=old?.currency&&old.currency!==d.currency;
@@ -442,19 +456,19 @@ function submit(e){
    if(changed){s.wallet=null;s.personal=null;s.share=null;}
    else {s.personal=moveExample(s.personal,old,d);s.share=moveExample(s.share,old,d);}
  }else if(f.id==='profile'){
-   if(a.whatsapp&&!/^\+[\d ()-]{7,21}$/.test(a.whatsapp.trim()))return reject('Utilise le format international, avec + puis l’indicatif pays.');
-   if(a.birth&&a.birth>today)return reject('La date de naissance doit être aujourd’hui ou avant.');
+   if(a.whatsapp&&!/^\+[\d ()-]{7,21}$/.test(a.whatsapp.trim()))return reject(guideText('Utilise le format international, avec + puis l’indicatif pays.'));
+   if(a.birth&&a.birth>today)return reject(guideText('La date de naissance doit être aujourd’hui ou avant.'));
    // Do not store the email, phone number or date of birth, even in local storage.
    s.setup={...(s.setup||{}),baseCurrency:a.baseCurrency};
  }else if(f.id==='wallet'){
-   if(!a.name.trim()||a.balance===''||!Number.isFinite(Number(a.balance)))return reject('Ajoute un nom et un solde.');
+   if(!a.name.trim()||a.balance===''||!Number.isFinite(Number(a.balance)))return reject(guideText('Ajoute un nom et un solde.'));
       if(s.wallet&&s.wallet.currency!==a.walletCurrency){s.personal=null;s.share=null;}
    s.wallet={name:a.name.trim(),kind:a.kind,balance:Number(a.balance),currency:a.walletCurrency};
  }else if(f.id==='personal'||f.id==='share'){
-   const d=inputs(f);if(!draftValid(d))return reject('Vérifie le montant et les dates.');
+   const d=inputs(f);if(!draftValid(d))return reject(guideText('Vérifie le montant et les dates.'));
    s[f.id]=d;
  }else if(f.id==='group'){
-   if(!a.name.trim()||!a.participant.trim())return reject('Ajoute un nom et un participant fictif.');
+   if(!a.name.trim()||!a.participant.trim())return reject(guideText('Ajoute un nom et un participant fictif.'));
    s.group={name:a.name.trim(),participant:a.participant.trim()};
  }
  switchTo(s.step+1);
@@ -472,9 +486,9 @@ function drawCalendar(preferSelected=false){
    year.replaceChildren(...Array.from({length:121},(_,i)=>new Option(String(now-i),String(now-i))));
  }
  year.value=String(y);
- q('cal-month').textContent=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(monthCursor);
+ q('cal-month').textContent=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(monthCursor);
  const days=q('cal-days');
- days.replaceChildren(...['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(name=>Object.assign(document.createElement('span'),{textContent:name})));
+ days.replaceChildren(...[guideText('Lun'),guideText('Mar'),guideText('Mer'),guideText('Jeu'),guideText('Ven'),guideText('Sam'),guideText('Dim')].map(name=>Object.assign(document.createElement('span'),{textContent:name})));
  for(let i=0;i<lead;i++)days.append(document.createElement('span'));
  for(let d=1;d<=length;d++){
    const b=Object.assign(document.createElement('button'),{type:'button',textContent:String(d),className:'cal-day'});
@@ -526,7 +540,7 @@ main.addEventListener('click',e=>{
  if(action==='finish-demo')switchTo(6);
  if(action==='lodging-example'){
    const f=q('personal'),j=s.journey;
-   if(count(j.start,j.end)<3){q('error').textContent='Choisis un voyage d’au moins trois jours pour essayer cet exemple.';return;}
+   if(count(j.start,j.end)<3){q('error').textContent=guideText('Choisis un voyage d’au moins trois jours pour essayer cet exemple.');return;}
    const begin=demoDay(j)<=shift(j.end,-2)?demoDay(j):shift(j.end,-2);
    f.elements.kind.value='expense';syncCategories(f,'lodging','hotel');
    f.elements.amount.value='90';f.elements.date.value=begin;
@@ -536,7 +550,7 @@ main.addEventListener('click',e=>{
  }
  if(action==='pause'){
    if(s.paused)return;
-   if(s.step===0){main.querySelector('.hint').textContent='Tu peux fermer cette page et rouvrir la démo plus tard.';return;}
+   if(s.step===0){main.querySelector('.hint').textContent=guideText('Tu peux fermer cette page et rouvrir la démo plus tard.');return;}
    const f=main.querySelector('form');
    if(f) s.draft={step:s.step,details:!!f.querySelector('details')?.open,fields:Object.fromEntries([...f.elements].filter(el=>el.name&&(f.id!=='profile'||el.name==='baseCurrency')).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))};
    s.paused=true;save();render();q('title')?.focus();

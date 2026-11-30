@@ -10,6 +10,9 @@
       "app.lang": "Language",
       "app.lang_fr": "Français",
       "app.lang_en": "English",
+      "app.lang_es": "Español",
+      "wallet.action.add_short": "+ Wallet",
+      "transactions.action.add_short": "+ Transaction",
       "app.reload_hint": "Tip: refresh applies everything.",
       "common.beta": "BETA",
       "common.beta_2": "Beta 2.0",
@@ -1031,6 +1034,27 @@
       "help.guide.rename_voyage.title": "Rename the trip",
       "help.guide.rename_voyage.body": "Settings → Trip: Name field.",
     };
+  Object.defineProperty(dict, "walletDialogLabels", { value: (mode) => {
+  return {
+    title: { create: "Create a wallet", edit: "Edit wallet", fix: "Correct wallet types" }[mode],
+    name: "Name", namePlaceholder: "e.g. Cash (THB), EUR bank account",
+    currency: "Currency", currencyLocked: "You cannot change the currency here.",
+    type: "Type", typeHint: "The wallet type is used for the Cash KPI and cash runway.",
+    balance: "Opening balance", cancel: "Cancel", create: "Create", save: "Save",
+    suggestion: "suggestion", intro: "Some wallets have no type. Select the correct type and apply.",
+    apply: "Apply",
+    typeOptions: { cash: "Cash", bank: "Bank", card: "Card", savings: "Savings", other: "Other" },
+  };
+  }});
+  Object.defineProperty(dict, "walletDialogError", { value: (message) => {
+  return {
+    "Nom requis.": "Name is required.",
+    "Devise requise.": "Currency is required.",
+    "Devise invalide (ex: EUR, THB).": "Invalid currency (e.g. EUR, THB).",
+    "Type invalide.": "Invalid wallet type.",
+    "Solde invalide.": "Invalid balance.",
+  }[message] || "Invalid wallet.";
+  }});
   if (window.tbRegisterI18nDict) window.tbRegisterI18nDict('en', dict);
   else window.TB_I18N_EN = dict;
 })();

@@ -619,3 +619,33 @@ for (const width of [1440,390]) for (const theme of ['light','dark']) test(`Trip
  await expect(page.getByText('−60,00 EUR'.replace('−','-'),{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+test('Spanish accounting preserves financial balances, account codes and labels entered by the user', async ({ page }) => {
+  await setup(page, 390, 'dark');
+  await page.evaluate(async () => {
+    window.fixture.transactions.push({ ...window.fixture.transactions.find(x => x.id === 'salary'),
+      id: 'interest-es', label: 'Intérêts épargne NZ', category: 'Revenu', subcategory: 'Intérêts', amount: 30 });
+    await window.renderAccounting();
+  });
+  await page.locator('.tb-accounting-tabs [data-ac-tab="result"]').click();
+  const result = () => page.locator('.tb-accounting-line').filter({ hasText: /^(Résultat financier|Resultado financiero)/ });
+  const oldAmount = await result().locator('strong').innerText();
+  await expect(result()).toContainText('30,00 EUR');
+  await expect(page.locator('.tb-accounting-content summary').filter({ hasText: '762100' })).toContainText('Intérêts de placements');
+  const storage = await page.evaluate(() => localStorage.getItem('tb-accounting-v1:user-a:trip-a'));
+  await page.addScriptTag({ url: '/legacy/js/00_i18n_es.js' });
+  await page.evaluate(() => {
+    window.TB_I18N = { es: window.TB_I18N_ES };
+    document.documentElement.lang = 'es';
+    window.tbOnLangChange.forEach(fn => fn('es'));
+  });
+  await expect(page.getByRole('heading', { name: 'Contabilidad' })).toBeVisible();
+  await expect(page.locator('.tb-accounting-tabs [data-ac-tab="result"]')).toHaveText('Cuenta de resultados');
+  await expect(result()).toContainText('Resultado financiero');
+  await expect(result().locator('strong')).toHaveText(oldAmount);
+  const account = page.locator('.tb-accounting-content summary').filter({ hasText: '762100' });
+  await expect(account).toContainText('Intereses de inversiones');
+  await account.click();
+  await page.locator('summary').filter({ hasText: 'Intérêts' }).click();
+  await expect(page.getByRole('button', { name: /Intérêts épargne NZ/ })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('tb-accounting-v1:user-a:trip-a'))).toBe(storage);
+});

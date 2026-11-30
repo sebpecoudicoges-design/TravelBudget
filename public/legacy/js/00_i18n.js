@@ -19,6 +19,9 @@
       "app.lang": "Langue",
       "app.lang_fr": "Français",
       "app.lang_en": "English",
+      "app.lang_es": "Español",
+      "wallet.action.add_short": "+ Wallet",
+      "transactions.action.add_short": "+ Transaction",
       "app.reload_hint": "Astuce : un refresh applique tout.",
       "common.beta": "BÊTA",
       "common.beta_2": "Bêta 2.0",
@@ -1043,11 +1046,12 @@
     }
   };
 
-  const SUPPORTED_LANGS = { fr: true, en: true };
-  let _loadingLang = null;
+  const SUPPORTED_LANGS = new Set(["fr", "en", "es"]);
+  const DICT_FILES = { en: "legacy/js/00_i18n_en.js", es: "legacy/js/00_i18n_es.js" };
+  const loadingLang = new Map();
 
   function isSupportedLang(lang) {
-    return !!SUPPORTED_LANGS[String(lang || "").trim()];
+    return SUPPORTED_LANGS.has(lang);
   }
 
   function getLang() {
@@ -1069,21 +1073,22 @@
 
   function loadLangDict(lang) {
     if (DICTS[lang]) return Promise.resolve(DICTS[lang]);
-    if (lang !== "en") return Promise.resolve(DICTS.fr);
-    if (_loadingLang) return _loadingLang;
-    _loadingLang = new Promise((resolve, reject) => {
+    if (!isSupportedLang(lang)) return Promise.resolve(DICTS.fr);
+    if (loadingLang.has(lang)) return loadingLang.get(lang);
+    const request = new Promise((resolve, reject) => {
       try {
         const script = document.createElement("script");
-        script.src = "legacy/js/00_i18n_en.js";
+        script.src = DICT_FILES[lang];
         script.async = true;
-        script.onload = () => resolve(DICTS.en || DICTS.fr);
-        script.onerror = () => reject(new Error("Dictionnaire anglais indisponible."));
+        script.onload = () => DICTS[lang] ? resolve(DICTS[lang]) : reject(new Error("Missing dictionary: " + lang));
+        script.onerror = () => reject(new Error("Unable to load locale: " + lang));
         document.head.appendChild(script);
       } catch (err) {
         reject(err);
       }
-    }).finally(() => { _loadingLang = null; });
-    return _loadingLang;
+    }).finally(() => loadingLang.delete(lang));
+    loadingLang.set(lang, request);
+    return request;
   }
 
   function t(key, vars) {
@@ -1126,27 +1131,34 @@
   };
   if (window.TB_I18N_EN) window.tbRegisterI18nDict("en", window.TB_I18N_EN);
   
+  if (window.TB_I18N_ES) window.tbRegisterI18nDict("es", window.TB_I18N_ES);
+
   function applyLangSwitchUI() {
     try {
       const lang = getLang();
-      const fr = document.getElementById("tbLangFr");
-      const en = document.getElementById("tbLangEn");
-      if (fr) fr.classList.toggle("is-active", lang === "fr");
-      if (en) en.classList.toggle("is-active", lang === "en");
+      const selector = document.getElementById("tbSettingsLanguage");
+      if (selector) selector.value = lang;
+      for (const code of SUPPORTED_LANGS) {
+        const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
+        if (!button) continue;
+        button.classList.toggle("is-active", lang === code);
+        button.setAttribute("aria-pressed", String(lang === code));
+      }
     } catch (_) {}
   }
 
   function bindLangSwitch() {
     try {
-      const fr = document.getElementById("tbLangFr");
-      const en = document.getElementById("tbLangEn");
-      if (fr && !fr.__tbBound) {
-        fr.__tbBound = true;
-        fr.addEventListener("click", () => window.tbSetLang && window.tbSetLang("fr"));
+      const selector = document.getElementById("tbSettingsLanguage");
+      if (selector && !selector.__tbBound) {
+        selector.__tbBound = true;
+        selector.addEventListener("change", () => window.tbSetLang(selector.value).then(applyLangSwitchUI));
       }
-      if (en && !en.__tbBound) {
-        en.__tbBound = true;
-        en.addEventListener("click", () => window.tbSetLang && window.tbSetLang("en"));
+      for (const code of SUPPORTED_LANGS) {
+        const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
+        if (!button || button.__tbBound) continue;
+        button.__tbBound = true;
+        button.addEventListener("click", () => window.tbSetLang(code));
       }
     } catch (_) {}
   }
@@ -1154,26 +1166,38 @@
   window.TB_LANG = getLang();
   document.documentElement.lang = window.TB_LANG;
   window.tbT = t;
+  window.tbAssetText = (fr, en) => {
+    const lang = getLang();
+    const copy = DICTS.es?.assetCopy;
+    if (lang === "es" && copy && Object.hasOwn(copy, en)) return copy[en];
+    return lang === "en" ? en : fr;
+  };
   window.tbOnLangChange = window.tbOnLangChange || [];
 
+  let lastSelection = 0;
   window.tbSetLang = function (lang) {
-    setLang(lang);
-    // Re-render: safest approach in this legacy app
-    loadLangDict(lang).catch((err) => {
-      console.warn("[i18n] lazy dictionary load failed", err);
-    }).finally(() => {
+    if (!isSupportedLang(lang)) return Promise.resolve(false);
+    const selection = ++lastSelection;
+    return loadLangDict(lang).then(() => {
+      if (selection !== lastSelection) return false;
+      setLang(lang);
       try { if (typeof refreshAll === "function") refreshAll(); } catch (_) {}
       try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
       try { applyDom(); } catch (_) {}
       try { bindLangSwitch(); } catch (_) {}
       try { applyLangSwitchUI(); } catch (_) {}
-      try {
-        (window.tbOnLangChange || []).forEach((fn) => {
-          try { if (typeof fn === "function") fn(lang); } catch (_) {}
-        });
-      } catch (_) {}
+      notifyLanguage();
+      return true;
+    }).catch((err) => {
+      console.warn("[i18n] dictionary load failed", err);
+      return false;
     });
   };
+  function notifyLanguage() {
+    (window.tbOnLangChange || []).forEach((fn) => {
+      try { if (typeof fn === "function") fn(getLang()); } catch (_) {}
+    });
+  }
   window.tbGetLang = getLang;
   window.tbApplyI18nDom = applyDom;
   // Bind global language switch (if present)
@@ -1181,11 +1205,14 @@
   try { applyLangSwitchUI(); } catch (_) {}
   // Apply i18n to initial static DOM (legacy views may render later; tbSetLang reruns this)
   try { applyDom(); } catch (_) {}
-  if (window.TB_LANG === "en" && !DICTS.en) {
-    loadLangDict("en").then(() => {
+  if (window.TB_LANG !== "fr" && !DICTS[window.TB_LANG]) {
+    const initialLang = window.TB_LANG;
+    loadLangDict(initialLang).then(() => {
+      if (getLang() !== initialLang || lastSelection) return;
+      notifyLanguage();
       try { applyDom(); } catch (_) {}
       try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
-    }).catch((err) => console.warn("[i18n] initial English dictionary load failed", err));
+    }).catch((err) => console.warn("[i18n] initial dictionary load failed", err));
   }
 })();
 

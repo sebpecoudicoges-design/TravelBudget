@@ -450,6 +450,7 @@
 
   function openFirstSteps() {
     const address = new URL("premiers-pas/index.html", document.baseURI);
+    if (window.tbGetLang?.() === "es") address.searchParams.set("lang", "es");
     address.searchParams.set("theme", document.body.classList.contains("theme-dark") || document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     try {
       const key = "tb-first-steps-handoff";
@@ -466,7 +467,7 @@
 
   function start(opts) {
     const mode = opts?.mode || opts?.module || opts?.view || "";
-    if (lang() === "fr" && (!mode || mode === "dashboard")) return openFirstSteps();
+    if ((window.tbGetLang?.() === "es" || lang() === "fr") && (!mode || mode === "dashboard")) return openFirstSteps();
     if (active) return;
     steps = makeSteps(opts?.mode || opts?.module || opts?.view || "");
     if (!steps.length) return;
@@ -490,17 +491,18 @@
     box.id = "tb-tour-help-launch";
     box.className = "help-guide-card";
     box.style.margin = "12px 0";
+    const spanish = window.tbGetLang?.() === "es";
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800;">${t("restart")}</div>
-          <div class="muted" style="margin-top:4px;">${lang() === "en" ? "A short overlay tour of the main app areas." : "Un exercice guidé sur des données fictives, sans modifier ton compte."}</div>
+          <div style="font-weight:800;">${spanish ? "Volver al tutorial" : t("restart")}</div>
+          <div class="muted" style="margin-top:4px;">${spanish ? "Un ejercicio guiado con datos ficticios. No cambia tu cuenta." : lang() === "en" ? "A short overlay tour of the main app areas." : "Un exercice guidé sur des données fictives, sans modifier ton compte."}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn primary" type="button" data-tour-mode="">${lang() === "en" ? t("guideAll") : "Ouvrir le tutoriel Premiers pas"}</button>
-          <button class="btn" type="button" data-tour-mode="transactions">Transactions</button>
-          <button class="btn" type="button" data-tour-mode="analysis">${lang() === "en" ? "Analysis" : "Analyse"}</button>
-          <button class="btn" type="button" data-tour-mode="documents">Documents</button>
+          <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir el tutorial Primeros pasos" : lang() === "en" ? t("guideAll") : "Ouvrir le tutoriel Premiers pas"}</button>
+          <button class="btn" type="button" data-tour-mode="transactions">${spanish ? "Transacciones" : "Transactions"}</button>
+          <button class="btn" type="button" data-tour-mode="analysis">${spanish ? "Análisis" : lang() === "en" ? "Analysis" : "Analyse"}</button>
+          <button class="btn" type="button" data-tour-mode="documents">${spanish ? "Documentos" : "Documents"}</button>
         </div>
       </div>`;
     box.addEventListener("click", (ev) => {

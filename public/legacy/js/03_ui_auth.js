@@ -3,8 +3,11 @@
    ========================= */
 let tbAuthMode = "signin";
 
-function tbAuthText(fr, en) {
-  try { return (typeof window.tbGetLang === "function" && window.tbGetLang() === "en") ? en : fr; }
+function tbAuthText(fr, en, es) {
+  try {
+    const lang = window.tbGetLang?.();
+    return lang === "es" ? es : lang === "en" ? en : fr;
+  }
   catch (_) { return fr; }
 }
 
@@ -95,7 +98,7 @@ async function tbAfterOAuthSessionReady() {
   window.sbUser = sbUser;
   if (!sbUser) return false;
 
-  tbSetAuthMessage(tbAuthText("Connexion Google reussie. Synchronisation...", "Google sign-in complete. Syncing..."), "success");
+  tbSetAuthMessage(tbAuthText("Connexion Google reussie. Synchronisation...", "Google sign-in complete. Syncing...", "Sesión iniciada con Google. Sincronizando…"), "success");
   await ensureBootstrap();
   await refreshFromServer();
   try { if (typeof window.tbInitMobilePushNotifications === "function") await window.tbInitMobilePushNotifications(); } catch (_) {}
@@ -126,7 +129,7 @@ function tbInitMobileOAuthListener() {
     try {
       const completed = await tbCompleteMobileOAuth(url);
       if (completed) await tbAfterOAuthSessionReady();
-      else showAuth(true, tbAuthText("Retour Google incomplet. Reessaie.", "Incomplete Google callback. Try again."));
+      else showAuth(true, tbAuthText("Retour Google incomplet. Reessaie.", "Incomplete Google callback. Try again.", "El inicio con Google no se completó. Vuelve a intentarlo."));
     } catch (e) {
       tbAuthLogError("mobileOAuthCallback", e);
       showAuth(true, tbFriendlyAuthError(e));
@@ -147,36 +150,36 @@ function tbAuthMessageKind(message) {
 function tbFriendlyAuthError(error) {
   const raw = String(error?.message || error || "").trim();
   const msg = raw.toLowerCase();
-  if (!raw) return tbAuthText("Une erreur est survenue.", "Something went wrong.");
+  if (!raw) return tbAuthText("Une erreur est survenue.", "Something went wrong.", "Se ha producido un error.");
   if (/issued in the future|clock|skew/.test(msg)) {
-    return tbAuthText("L'heure du telephone semble decalee. Active l'heure automatique puis reessaie.", "Your phone clock looks out of sync. Enable automatic time, then try again.");
+    return tbAuthText("L'heure du telephone semble decalee. Active l'heure automatique puis reessaie.", "Your phone clock looks out of sync. Enable automatic time, then try again.", "El reloj de tu teléfono parece desajustado. Activa la hora automática y vuelve a intentarlo.");
   }
   if (/invalid login credentials|invalid credentials|invalid email or password/.test(msg)) {
-    return tbAuthText("Email ou mot de passe incorrect.", "Incorrect email or password.");
+    return tbAuthText("Email ou mot de passe incorrect.", "Incorrect email or password.", "El correo electrónico o la contraseña no son correctos.");
   }
   if (/invalid email|email address is invalid/.test(msg)) {
-    return tbAuthText("Adresse email invalide.", "Invalid email address.");
+    return tbAuthText("Adresse email invalide.", "Invalid email address.", "La dirección de correo electrónico no es válida.");
   }
   if (/email not confirmed|not confirmed/.test(msg)) {
-    return tbAuthText("Ton email n'est pas encore confirme. Verifie ta boite mail.", "Your email is not confirmed yet. Check your inbox.");
+    return tbAuthText("Ton email n'est pas encore confirme. Verifie ta boite mail.", "Your email is not confirmed yet. Check your inbox.", "Aún no has confirmado tu correo. Revisa tu bandeja de entrada.");
   }
   if (/user already registered|already registered|already exists/.test(msg)) {
-    return tbAuthText("Un compte existe deja avec cet email. Essaie de te connecter.", "An account already exists with this email. Try signing in.");
+    return tbAuthText("Un compte existe deja avec cet email. Essaie de te connecter.", "An account already exists with this email. Try signing in.", "Ya hay una cuenta con este correo. Intenta iniciar sesión.");
   }
   if (/expired|otp expired|link is invalid|invalid.*token/.test(msg)) {
-    return tbAuthText("Le lien a expire ou n'est plus valide. Demande un nouveau lien.", "This link has expired or is no longer valid. Request a new link.");
+    return tbAuthText("Le lien a expire ou n'est plus valide. Demande un nouveau lien.", "This link has expired or is no longer valid. Request a new link.", "El enlace ha caducado o ya no es válido. Solicita uno nuevo.");
   }
   if (/code verifier|pkce|flow state|auth session missing/.test(msg)) {
-    return tbAuthText("La connexion Google a ete interrompue. Relance Google depuis l'app.", "Google sign-in was interrupted. Start Google again from the app.");
+    return tbAuthText("La connexion Google a ete interrompue. Relance Google depuis l'app.", "Google sign-in was interrupted. Start Google again from the app.", "El inicio de sesión con Google se interrumpió. Vuelve a intentarlo desde la aplicación.");
   }
   if (/password should be|weak password|at least/.test(msg)) {
-    return tbAuthText("Mot de passe trop court ou trop faible. Utilise au moins 8 caracteres.", "Password is too short or weak. Use at least 8 characters.");
+    return tbAuthText("Mot de passe trop court ou trop faible. Utilise au moins 8 caracteres.", "Password is too short or weak. Use at least 8 characters.", "La contraseña es demasiado corta o débil. Usa al menos 8 caracteres.");
   }
   if (/provider|oauth|unsupported|disabled/.test(msg)) {
-    return tbAuthText("Ce moyen de connexion n'est pas encore active cote Supabase Auth.", "This sign-in provider is not enabled in Supabase Auth yet.");
+    return tbAuthText("Ce moyen de connexion n'est pas encore active cote Supabase Auth.", "This sign-in provider is not enabled in Supabase Auth yet.", "Este método de acceso aún no está habilitado en Supabase Auth.");
   }
   if (/rate limit|too many/.test(msg)) {
-    return tbAuthText("Trop de tentatives. Attends un peu avant de recommencer.", "Too many attempts. Please wait before trying again.");
+    return tbAuthText("Trop de tentatives. Attends un peu avant de recommencer.", "Too many attempts. Please wait before trying again.", "Demasiados intentos. Espera un poco y vuelve a intentarlo.");
   }
   return raw;
 }
@@ -226,7 +229,7 @@ function tbEnsureAuthMarkup() {
     <div class="auth-shell">
       <section class="auth-hero">
         <div>
-          <h2 id="auth-title">${tbAuthText("Ton budget, synchronise.", "Your budget, synced.")}</h2>
+          <h2 id="auth-title">${tbAuthText("Ton budget, synchronise.", "Your budget, synced.", "Tu presupuesto, sincronizado.")}</h2>
           <p id="auth-subtitle"></p>
           <ul>
             <li></li>
@@ -237,9 +240,10 @@ function tbEnsureAuthMarkup() {
         <p class="auth-muted" style="color:rgba(255,255,255,.70);"><img src="/pwa-icon.svg" width="20" height="20" alt="" style="vertical-align:middle;margin-right:.4rem">TravelBudget · ${window.TB_BUILD_LABEL || "V10"}</p>
       </section>
       <section class="auth-panel">
-        <div class="tb-auth-language" role="group" aria-label="${tbAuthText("Langue", "Language")}">
+        <div class="tb-auth-language" role="group" aria-label="${tbAuthText("Langue", "Language", "Idioma")}">
           <button type="button" data-auth-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
           <button type="button" data-auth-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+          <button type="button" data-auth-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
         </div>
         <div class="auth-tabs" role="tablist">
           <button id="auth-tab-signin" class="auth-tab" type="button" onclick="setAuthMode('signin')"></button>
@@ -263,12 +267,12 @@ function tbEnsureAuthMarkup() {
           <p id="auth-helper" class="auth-muted"></p>
           <p id="auth-edge-note" class="auth-muted"></p>
           <div class="auth-actions">
-            <button id="auth-submit" class="btn primary" type="submit">${tbAuthText("Se connecter", "Sign in")}</button>
-            <button id="auth-secondary" class="btn" type="button" onclick="setAuthMode('recovery')">${tbAuthText("Mot de passe oublie", "Forgot password")}</button>
+            <button id="auth-submit" class="btn primary" type="submit">${tbAuthText("Se connecter", "Sign in", "Iniciar sesión")}</button>
+            <button id="auth-secondary" class="btn" type="button" onclick="setAuthMode('recovery')">${tbAuthText("Mot de passe oublie", "Forgot password", "He olvidado la contraseña")}</button>
           </div>
         </form>
         <div class="auth-provider-row">
-          <button class="btn auth-google-btn" type="button" onclick="signInWithProvider('google')" aria-label="${tbAuthText("Continuer avec Google", "Continue with Google")}" title="${tbAuthText("Continuer avec Google", "Continue with Google")}"><span class="auth-google-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9c.87-2.6 3.3-4.52 6.16-4.52z"/></svg></span></button>
+          <button class="btn auth-google-btn" type="button" onclick="signInWithProvider('google')" aria-label="${tbAuthText("Continuer avec Google", "Continue with Google", "Continuar con Google")}" title="${tbAuthText("Continuer avec Google", "Continue with Google", "Continuar con Google")}"><span class="auth-google-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9c.87-2.6 3.3-4.52 6.16-4.52z"/></svg></span></button>
         </div>
         <p class="auth-muted auth-provider-note"></p>
       </section>
@@ -276,7 +280,7 @@ function tbEnsureAuthMarkup() {
   const language = box.querySelector(".tb-auth-language");
   for (const button of language.querySelectorAll("[data-auth-lang]")) {
     button.addEventListener("click", () => {
-      if (button.dataset.authLang !== window.tbGetLang()) window.tbSetLang(button.dataset.authLang);
+      if (button.dataset.authLang) window.tbSetLang(button.dataset.authLang);
     });
   }
   (window.tbOnLangChange || []).push(tbRefreshAuthLanguage);
@@ -287,29 +291,30 @@ function tbRefreshAuthLanguage() {
   const language = document.querySelector(".tb-auth-language");
   if (!language) return;
   const lang = window.tbGetLang();
-  language.setAttribute("aria-label", tbAuthText("Langue", "Language"));
+  language.setAttribute("aria-label", tbAuthText("Langue", "Language", "Idioma"));
   for (const button of language.querySelectorAll("[data-auth-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.authLang === lang));
   }
   const texts = [
-    ["#auth-subtitle", "Connecte-toi pour retrouver tes voyages, wallets, documents, partages et analyses.", "Sign in to access your trips, wallets, documents, shared expenses and analysis."],
-    [".auth-hero li:nth-child(1)", "Donnees protegees par Supabase Auth et RLS.", "Data protected by Supabase Auth and RLS."],
-    [".auth-hero li:nth-child(2)", "Lecture hors ligne apres premiere synchronisation.", "Offline reading after first sync."],
-    [".auth-hero li:nth-child(3)", "Invitations Trip et validations visibles dans les notifications.", "Trip invites and approvals visible in notifications."],
-    ["#auth-tab-signin", "Connexion", "Sign in"],
-    ["#auth-tab-signup", "Creer compte", "Create account"],
-    ["#auth-tab-recovery", "Mot de passe", "Password"],
-    ['label[for="auth-pass"]', "Mot de passe", "Password"],
-    ['label[for="auth-pass-confirm"]', "Confirmer le mot de passe", "Confirm password"],
-    [".auth-provider-note", "Les providers externes necessitent d'etre actives cote Supabase Auth.", "External providers need to be enabled in Supabase Auth."],
+    ['label[for="auth-email"]', "Email", "Email", "Correo electrónico"],
+    ["#auth-subtitle", "Connecte-toi pour retrouver tes voyages, wallets, documents, partages et analyses.", "Sign in to access your trips, wallets, documents, shared expenses and analysis.", "Inicia sesión para ver tus viajes, carteras, documentos, gastos compartidos y análisis."],
+    [".auth-hero li:nth-child(1)", "Donnees protegees par Supabase Auth et RLS.", "Data protected by Supabase Auth and RLS.", "Datos protegidos mediante Supabase Auth y RLS."],
+    [".auth-hero li:nth-child(2)", "Lecture hors ligne apres premiere synchronisation.", "Offline reading after first sync.", "Consulta sin conexión tras la primera sincronización."],
+    [".auth-hero li:nth-child(3)", "Invitations Trip et validations visibles dans les notifications.", "Trip invites and approvals visible in notifications.", "Consulta las invitaciones a viajes y sus aprobaciones en las notificaciones."],
+    ["#auth-tab-signin", "Connexion", "Sign in", "Iniciar sesión"],
+    ["#auth-tab-signup", "Creer compte", "Create account", "Crear cuenta"],
+    ["#auth-tab-recovery", "Mot de passe", "Password", "Contraseña"],
+    ['label[for="auth-pass"]', "Mot de passe", "Password", "Contraseña"],
+    ['label[for="auth-pass-confirm"]', "Confirmer le mot de passe", "Confirm password", "Confirmar contraseña"],
+    [".auth-provider-note", "Les providers externes necessitent d'etre actives cote Supabase Auth.", "External providers need to be enabled in Supabase Auth.", "Los proveedores externos deben estar habilitados en Supabase Auth."],
   ];
-  for (const [selector, fr, en] of texts) {
+  for (const [selector, fr, en, es] of texts) {
     const node = document.querySelector(selector);
-    if (node) node.textContent = tbAuthText(fr, en);
+    if (node) node.textContent = tbAuthText(fr, en, es);
   }
   const google = document.querySelector(".auth-google-btn");
   if (google) {
-    const name = tbAuthText("Continuer avec Google", "Continue with Google");
+    const name = tbAuthText("Continuer avec Google", "Continue with Google", "Continuar con Google");
     google.setAttribute("aria-label", name);
     google.title = name;
   }
@@ -321,26 +326,26 @@ function setAuthMode(mode, msg, { preserveMessage = false } = {}) {
   tbEnsureAuthMarkup();
   const copy = {
     signin: {
-      title: tbAuthText("Connexion", "Sign in"),
-      helper: tbAuthText("Entre ton email et ton mot de passe pour synchroniser tes donnees.", "Enter your email and password to sync your data."),
-      submit: tbAuthText("Se connecter", "Sign in"),
-      secondary: tbAuthText("Mot de passe oublie", "Forgot password"),
+      title: tbAuthText("Connexion", "Sign in", "Iniciar sesión"),
+      helper: tbAuthText("Entre ton email et ton mot de passe pour synchroniser tes donnees.", "Enter your email and password to sync your data.", "Introduce tu correo y contraseña para sincronizar tus datos."),
+      submit: tbAuthText("Se connecter", "Sign in", "Iniciar sesión"),
+      secondary: tbAuthText("Mot de passe oublie", "Forgot password", "He olvidado la contraseña"),
       secondaryMode: "recovery",
       passAuto: "current-password",
     },
     signup: {
-      title: tbAuthText("Creer ton compte", "Create your account"),
-      helper: tbAuthText("Utilise un mot de passe d'au moins 8 caracteres. Selon la config Supabase, un email de confirmation peut etre envoye.", "Use a password with at least 8 characters. Depending on Supabase settings, a confirmation email may be sent."),
-      submit: tbAuthText("Creer compte", "Create account"),
-      secondary: tbAuthText("J'ai deja un compte", "I already have an account"),
+      title: tbAuthText("Creer ton compte", "Create your account", "Crea tu cuenta"),
+      helper: tbAuthText("Utilise un mot de passe d'au moins 8 caracteres. Selon la config Supabase, un email de confirmation peut etre envoye.", "Use a password with at least 8 characters. Depending on Supabase settings, a confirmation email may be sent.", "Usa una contraseña de al menos 8 caracteres. Según la configuración, podrías recibir un correo de confirmación."),
+      submit: tbAuthText("Creer compte", "Create account", "Crear cuenta"),
+      secondary: tbAuthText("J'ai deja un compte", "I already have an account", "Ya tengo una cuenta"),
       secondaryMode: "signin",
       passAuto: "new-password",
     },
     recovery: {
-      title: tbAuthText("Reinitialiser le mot de passe", "Reset password"),
-      helper: tbAuthText("Entre ton email, on t'envoie un lien de reinitialisation.", "Enter your email and we'll send a reset link."),
-      submit: tbAuthText("Envoyer le lien", "Send reset link"),
-      secondary: tbAuthText("Retour connexion", "Back to sign in"),
+      title: tbAuthText("Reinitialiser le mot de passe", "Reset password", "Restablecer contraseña"),
+      helper: tbAuthText("Entre ton email, on t'envoie un lien de reinitialisation.", "Enter your email and we'll send a reset link.", "Introduce tu correo y te enviaremos un enlace para restablecer la contraseña."),
+      submit: tbAuthText("Envoyer le lien", "Send reset link", "Enviar enlace de restablecimiento"),
+      secondary: tbAuthText("Retour connexion", "Back to sign in", "Volver al inicio de sesión"),
       secondaryMode: "signin",
       passAuto: "current-password",
     },
@@ -375,17 +380,17 @@ function setAuthMode(mode, msg, { preserveMessage = false } = {}) {
   if (passConfirm) passConfirm.required = tbAuthMode === "signup";
   if (edgeNote) {
     edgeNote.textContent = tbAuthMode === "signin"
-      ? tbAuthText("Google rattache le meme compte si Supabase recoit le meme email verifie.", "Google links to the same account when Supabase receives the same verified email.")
+      ? tbAuthText("Google rattache le meme compte si Supabase recoit le meme email verifie.", "Google links to the same account when Supabase receives the same verified email.", "Si Google proporciona el mismo correo verificado, se vincula a la misma cuenta.")
       : "";
   }
   const message = document.getElementById("auth-msg");
   if (preserveMessage && message?.textContent && !message.hasAttribute("data-auth-mode-message")) return;
   tbSetAuthMessage(msg || (
     tbAuthMode === "signin"
-      ? tbAuthText("Connecte-toi pour synchroniser.", "Sign in to sync.")
+      ? tbAuthText("Connecte-toi pour synchroniser.", "Sign in to sync.", "Inicia sesión para sincronizar tus datos.")
       : tbAuthMode === "signup"
-        ? tbAuthText("Cree ton compte pour demarrer.", "Create your account to get started.")
-        : tbAuthText("On t'enverra un email de reinitialisation.", "We'll send you a password reset email.")
+        ? tbAuthText("Cree ton compte pour demarrer.", "Create your account to get started.", "Crea tu cuenta para empezar.")
+        : tbAuthText("On t'enverra un email de reinitialisation.", "We'll send you a password reset email.", "Te enviaremos un correo para restablecer tu contraseña.")
   ), undefined, !msg);
 }
 
@@ -423,8 +428,8 @@ async function submitAuthForm(ev) {
 
 async function signIn() {
   const { email, pass } = tbAuthValues();
-  if (!email || !pass) return showAuth(true, tbAuthText("Email et mot de passe requis.", "Email and password are required."));
-  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address."));
+  if (!email || !pass) return showAuth(true, tbAuthText("Email et mot de passe requis.", "Email and password are required.", "El correo y la contraseña son obligatorios."));
+  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address.", "La dirección de correo electrónico no es válida."));
 
   tbSetAuthBusy(true);
   const { error } = await sb.auth.signInWithPassword({ email, password: pass });
@@ -436,15 +441,15 @@ async function signIn() {
 
   // SIGNED_IN is the single owner of bootstrap + refresh in 20_boot.js.
   // Running the same pipeline here queued a second full refresh during login.
-  tbSetAuthMessage(tbAuthText("Connexion reussie. Synchronisation...", "Signed in. Syncing..."), "success");
+  tbSetAuthMessage(tbAuthText("Connexion reussie. Synchronisation...", "Signed in. Syncing...", "Sesión iniciada. Sincronizando…"), "success");
 }
 
 async function signUp() {
   const { email, pass, confirm } = tbAuthValues();
-  if (!email || !pass) return showAuth(true, tbAuthText("Email et mot de passe requis.", "Email and password are required."));
-  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address."));
-  if (pass.length < 8) return showAuth(true, tbAuthText("Mot de passe trop court : 8 caracteres minimum.", "Password too short: 8 characters minimum."));
-  if (pass !== confirm) return showAuth(true, tbAuthText("Les deux mots de passe ne correspondent pas.", "Passwords do not match."));
+  if (!email || !pass) return showAuth(true, tbAuthText("Email et mot de passe requis.", "Email and password are required.", "El correo y la contraseña son obligatorios."));
+  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address.", "La dirección de correo electrónico no es válida."));
+  if (pass.length < 8) return showAuth(true, tbAuthText("Mot de passe trop court : 8 caracteres minimum.", "Password too short: 8 characters minimum.", "Contraseña demasiado corta: se requieren al menos 8 caracteres."));
+  if (pass !== confirm) return showAuth(true, tbAuthText("Les deux mots de passe ne correspondent pas.", "Passwords do not match.", "Las contraseñas no coinciden."));
 
   tbSetAuthBusy(true);
   const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: tbAuthWebRedirectUrl() } });
@@ -458,18 +463,18 @@ async function signUp() {
   const session = data?.session || null;
 
   if (!session || !user) {
-    setAuthMode("signin", tbAuthText("Compte cree. Verifie ton email puis connecte-toi.", "Account created. Check your email, then sign in."));
+    setAuthMode("signin", tbAuthText("Compte cree. Verifie ton email puis connecte-toi.", "Account created. Check your email, then sign in.", "Cuenta creada. Revisa tu correo y después inicia sesión."));
     return;
   }
 
   // The authenticated SIGNED_IN event owns initialization for session-bearing signups too.
-  tbSetAuthMessage(tbAuthText("Compte cree. Initialisation...", "Account created. Initializing..."), "success");
+  tbSetAuthMessage(tbAuthText("Compte cree. Initialisation...", "Account created. Initializing...", "Cuenta creada. Preparando la aplicación…"), "success");
 }
 
 async function resetPassword() {
   const { email } = tbAuthValues();
-  if (!email) return showAuth(true, tbAuthText("Email requis pour reinitialiser le mot de passe.", "Email is required to reset your password."));
-  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address."));
+  if (!email) return showAuth(true, tbAuthText("Email requis pour reinitialiser le mot de passe.", "Email is required to reset your password.", "Necesitas indicar tu correo para restablecer la contraseña."));
+  if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address.", "La dirección de correo electrónico no es válida."));
   try {
     const redirectTo = tbAuthWebRedirectUrl();
     tbSetAuthBusy(true);
@@ -479,7 +484,7 @@ async function resetPassword() {
       tbAuthLogError("resetPassword", error, { emailDomain: email.split("@")[1] || "", emailLength: email.length });
       return showAuth(true, tbFriendlyAuthError(error));
     }
-    tbSetAuthMessage(tbAuthText("Email de reinitialisation envoye. Verifie ta boite mail.", "Password reset email sent. Check your inbox."), "success");
+    tbSetAuthMessage(tbAuthText("Email de reinitialisation envoye. Verifie ta boite mail.", "Password reset email sent. Check your inbox.", "Te hemos enviado el correo de restablecimiento. Revisa tu bandeja de entrada."), "success");
   } catch (e) {
     tbSetAuthBusy(false);
     showAuth(true, tbFriendlyAuthError(e));
@@ -506,10 +511,10 @@ async function signInWithProvider(provider) {
       }
       if (!data?.url) {
         tbSetAuthBusy(false);
-        return showAuth(true, tbAuthText("Lien Google indisponible. Reessaie.", "Google sign-in link unavailable. Try again."));
+        return showAuth(true, tbAuthText("Lien Google indisponible. Reessaie.", "Google sign-in link unavailable. Try again.", "El enlace de acceso con Google no está disponible. Vuelve a intentarlo."));
       }
       sessionStorage.setItem("tb_oauth_provider", String(provider || ""));
-      tbSetAuthMessage(tbAuthText("Ouverture de Google...", "Opening Google..."));
+      tbSetAuthMessage(tbAuthText("Ouverture de Google...", "Opening Google...", "Abriendo Google…"));
       if (Browser && typeof Browser.open === "function") await Browser.open({ url: data.url });
       else window.open(data.url, "_system");
       tbSetAuthBusy(false);
@@ -547,7 +552,7 @@ async function signOut() {
     }
   } catch (_) {}
 
-  setAuthMode("signin", tbAuthText("Deconnecte.", "Signed out."));
+  setAuthMode("signin", tbAuthText("Deconnecte.", "Signed out.", "Sesión cerrada."));
   try { if (typeof window.tbClearAllNotifications === "function") window.tbClearAllNotifications(); } catch (_) {}
   showAuth(true);
 }

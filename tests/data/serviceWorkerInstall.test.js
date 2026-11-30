@@ -20,7 +20,7 @@ describe('service worker installation', () => {
     handlers.install({ waitUntil: promise => { installing = promise; } });
     await installing;
     expect(skipWaiting).toHaveBeenCalledOnce();
-    expect(addAll.mock.calls[0][0]).toEqual(['/', '/index.html', '/offline.html', '/manifest.webmanifest', '/pwa-icon.svg']);
+    expect(addAll.mock.calls[0][0]).toEqual(['/', '/index.html', '/offline.html', '/manifest.webmanifest', '/pwa-icon.svg', '/legacy/js/00_i18n_es.js']);
     const pwa = fs.readFileSync('src/app/pwa.js', 'utf8');
     expect(pwa).not.toContain('"/favicon.ico"');
   });
