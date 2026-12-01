@@ -649,3 +649,23 @@ test('Spanish accounting preserves financial balances, account codes and labels 
   await expect(page.getByRole('button', { name: /Intérêts épargne NZ/ })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('tb-accounting-v1:user-a:trip-a'))).toBe(storage);
 });
+
+test('keeps the sold car depreciation visible after the balance-sheet exit', async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => {
+    window.fixture.assets[0].name = 'Voiture de test';
+    window.fixture.assets[0].status = 'sold';
+    window.fixture.asset_owners = [{ asset_id: 'a', id: 'me', user_id: 'user-a', ownership_percent: 50 }];
+    window.fixture.asset_ownership_events = [{ id: 'sale', asset_id: 'a', from_owner_id: 'me', to_owner_id: null,
+      event_type: 'sell_share', event_date: '2026-01-15', percent: 50 }];
+  });
+  await page.locator('[data-ac-refresh]').click();
+  await page.locator('.tb-accounting-tabs [data-ac-tab="result"]').click();
+  await page.getByText('681120 · Dotations aux amortissements', { exact: true }).click();
+  await page.locator('.tb-accounting-account[open] .tb-accounting-account > summary').click();
+  const row = page.locator('[data-ac-source="depreciation:a:2026-01-15"]');
+  await expect(row).toBeAttached();
+  expect(await row.textContent()).toContain('Voiture de test');
+  await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
+  await expect(page.locator('.tb-accounting-content')).not.toContainText('Voiture de test');
+});

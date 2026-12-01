@@ -71,6 +71,34 @@ describe('personal accounting statements', () => {
     expect(buildAccountingReport(data, options)).toMatchObject({ income: 2000, expenses: 600, result: 1400, savingRate: 75 });
     expect(buildAccountingReport(base(), options).savingRate).toBeNull();
   });
+  it.each(['active', 'sold'])('keeps a 40% car stake amortized at 120 AUD after disposal (%s)', status => {
+    const car = { ...asset, id: 'car', name: 'Voiture de test', currency: 'AUD', status, purchase_date: '2026-04-07',
+      purchase_value: 3800, residual_value: 3500, depreciation_months: 6 };
+    const data = { assets: [car], userId: 'u', owners: [{ asset_id: 'car', id: 'me', user_id: 'u', ownership_percent: status === 'sold' ? 40 : 0 }],
+      ownershipEvents: [{ asset_id: 'car', from_owner_id: 'me', to_owner_id: status === 'sold' ? null : 'partner',
+        event_type: 'sell_share', event_date: '2026-10-19', percent: 40 }] };
+    const period = { ...options, start: '2026-04-07', end: '2026-12-31', today: '2026-12-31', currency: 'AUD', settings: {} };
+    const report = buildAccountingReport(data, period);
+    expect(report).toMatchObject({ depreciation: 120, netAssets: 0, income: 0, cashExpenses: 0 });
+    expect(report.assetRows).toEqual([]);
+    expect(report.entries).toHaveLength(6);
+    expect(report.entries.every(row => row.account === '681120' && row.date < '2026-10-19')).toBe(true);
+    expect(buildAccountingReport(data, { ...period, start: '2026-10-20' }).depreciation).toBe(0);
+    expect(buildAccountingReport(data, { ...period, today: '2026-09-30' }).assetRows[0]).toMatchObject({ amount: 1400, gross: 1520, share: 0.4 });
+  });
+  it('prorates the final month without duplicating a month-end disposal', () => {
+    const car = { ...asset, status: 'sold' };
+    const data = { assets: [car], owners: [{ asset_id: 'a', id: 'me', is_me: true, ownership_percent: 100 }],
+      ownershipEvents: [{ asset_id: 'a', from_owner_id: 'me', to_owner_id: null, event_type: 'sell_share', event_date: '2026-02-14', percent: 100 }] };
+    const period = { ...options, end: '2026-03-31', today: '2026-03-31' };
+    expect(buildAccountingReport(data, period).entries.map(r => [r.date, r.amount])).toEqual([['2026-01-31', 100], ['2026-02-14', 50]]);
+    data.ownershipEvents[0].event_date = '2026-02-28';
+    expect(buildAccountingReport(data, period).entries.map(r => [r.date, r.amount])).toEqual([['2026-01-31', 100], ['2026-02-28', 100]]);
+    data.ownershipEvents.push({ ...data.ownershipEvents[0] });
+    const report = buildAccountingReport(data, period);
+    expect(report.depreciation).toBe(0);
+    expect(report.warnings.join(' ')).toContain('historique de sortie');
+  });
   it('flags unsupported disposals and does not count sale proceeds as full income', () => {
     const data = { ...base(), assets: [{ ...asset, status: 'sold' }], transactions: [tx('sale', { type: 'income' })], links: [{ asset_id: 'a', transaction_id: 'sale', relation_type: 'sale' }] };
     const report = buildAccountingReport(data, options);

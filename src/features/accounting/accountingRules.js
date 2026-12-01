@@ -1,3 +1,4 @@
+import { assetBudgetDisposals } from '../../core/assetRules.js';
 import { estimateWithdrawal, isReclassifiedAsset, safeWalletLink, summarizeEnvelope } from '../portfolio/portfolioRules.js';
 import { hasTripPaymentOrigin } from '../../core/tripPaymentOrigin.js';
 import { advanceSettings, depositBalance, depositMatcher, positionLedger, assetRattachements } from './accountingPositions.js';
@@ -38,6 +39,19 @@ export function depreciationSchedule(asset, share = 1) {
     previous = cumulative;
     return { date, amount, cumulative: cumulative / 100 };
   });
+}
+
+// Keep posted month-ends. The open month closes on disposal, only for days held.
+function closeDepreciationAtSale(schedule, asset, date) {
+  const rows = schedule.filter(r => r.date <= date);
+  const next = schedule[rows.length];
+  if (!next || next.date.slice(0, 7) !== date.slice(0, 7) || date < asset.budget_start_date) return rows;
+  const firstDay = (asset.budget_start_date || asset.purchase_date || '').slice(0, 7) === date.slice(0, 7)
+    ? Number((asset.budget_start_date || asset.purchase_date).slice(8, 10)) : 1;
+  const daysHeld = Number(date.slice(8, 10)) - firstDay + 1;
+  if (daysHeld <= 0) return rows;
+  const amount = Math.round(cents(next.amount) * daysHeld / Number(next.date.slice(8, 10))) / 100;
+  return [...rows, { date, amount, cumulative: round((rows.at(-1)?.cumulative || 0) + amount) }];
 }
 
 export function buildAccountingReport(data, { start, end, currency, travelId, today, settings = {}, mode = 'consolidated' }) {
@@ -147,25 +161,34 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     entries.push({ id: `tx:${tx.id}`, sourceId: tx.id, sourceType: 'transaction', date: window.start > start ? window.start : start, ...converted, amount: allocated === null ? null : direction * allocated, originalAmount: direction * allocateBudgetAmount(amount, window, start, until), sourceAmount: Number(tx.amount), principalRepaid: principal, budgetStart: window.start, budgetEnd: window.end, cashDate, paid, kind, ...resolved, category: tx.category || 'Sans catégorie', subcategory: tx.subcategory || '', label: tx.label || tx.category || 'Transaction', explanation: `${principal ? `Capital remboursé exclu des charges : ${principal} ${currencyOf(tx)}. ` : ''}Rattachement budgétaire du ${window.start} au ${window.end}, au prorata des jours inclus dans la période. ${personalTripShare(tx) ? 'Quote-part personnelle ; créances et dettes suivies dans les soldes Trip, sans seconde régularisation' : paid ? 'Réglé' : 'Non réglé : contrepartie au bilan'}. Les dates de trésorerie ne déterminent pas la période du résultat.` });
   }
   const assetRows = [];
+  const disposals = new Map(assetBudgetDisposals(assets, data.owners, data.ownershipEvents || [], data.userId)
+    .map(d => [d.assetId, d]));
   for (const asset of assets.filter(selected)) {
     const owners = (data.owners || []).filter(o => String(o.asset_id) === String(asset.id));
-    const mine = owners.filter(o => o.is_me === true || /^(toi|moi|you|me)$/i.test(String(o.display_name || '').trim()));
+    const identity = owners.filter(o => data.userId && o.user_id === data.userId);
+    const mine = identity.length ? identity : owners.filter(o => o.is_me === true || /^(toi|moi|you|me)$/i.test(String(o.display_name || '').trim()));
     const share = owners.length ? (mine.length === 1 ? Number(mine[0].ownership_percent) / 100 : NaN) : 1;
-    if (!Number.isFinite(share) || share < 0 || share > 1) { warnings.add('Quote-part de propriété non identifiée : certains biens sont exclus.'); continue; }
-    const schedule = depreciationSchedule(asset, share);
-    if (!schedule) { warnings.add('Certains biens ont des paramètres d’amortissement incomplets et sont exclus.'); continue; }
-    if (['sold', 'archived'].includes(asset.status)) { warnings.add('Biens vendus ou archivés exclus : leur historique de sortie reste à rapprocher.'); continue; }
+    const disposal = disposals.get(asset.id);
+    if (asset.status === 'archived' || (!disposal && (asset.status === 'sold' || share === 0))) {
+      warnings.add('Biens vendus ou archivés exclus : leur historique de sortie reste à rapprocher.'); continue;
+    }
+    const originalShare = disposal ? disposal.percent / 100 : share;
+    if (!Number.isFinite(originalShare) || originalShare < 0 || originalShare > 1) { warnings.add('Quote-part de propriété non identifiée : certains biens sont exclus.'); continue; }
+    const fullSchedule = depreciationSchedule(asset, originalShare);
+    if (!fullSchedule) { warnings.add('Certains biens ont des paramètres d’amortissement incomplets et sont exclus.'); continue; }
+    const disposed = !!disposal && disposal.date <= today;
+    const schedule = disposed ? closeDepreciationAtSale(fullSchedule, asset, disposal.date) : fullSchedule;
     if (asset.purchase_date > today) continue;
-    const gross = round(Number(asset.purchase_value) * share);
+    const gross = round(Number(asset.purchase_value) * originalShare);
     const accumulated = schedule.filter(r => r.date <= today).at(-1)?.cumulative || 0;
     const assetFx = convert(gross, currencyOf(asset), asset.purchase_date);
     const accumulatedFx = convert(accumulated, currencyOf(asset), asset.purchase_date).amount;
-    if (!isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
+    if (!disposed && !isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share: originalShare, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
     for (const row of schedule.filter(r => r.date >= start && r.date <= end && r.date <= today && r.amount > 0)) {
       const conversion = convert(row.amount, currencyOf(asset), asset.purchase_date);
       const cumulative = convert(row.cumulative, currencyOf(asset), asset.purchase_date).amount;
       const before = convert(round(row.cumulative - row.amount), currencyOf(asset), asset.purchase_date).amount;
-      entries.push({ ...row, ...conversion, amount: cumulative === null ? null : round(cumulative - before), id: `depreciation:${asset.id}:${row.date}`, sourceType: 'asset', sourceId: asset.id, kind: 'expense', account: '681120', category: 'Amortissements', label: asset.name || 'Bien', explanation: 'Dotation linéaire de fin de mois, à la quote-part de propriété et au taux d’acquisition. Arrondis par différence des cumuls. Sans mouvement de trésorerie.' });
+      entries.push({ ...row, ...conversion, amount: cumulative === null ? null : round(cumulative - before), id: `depreciation:${asset.id}:${row.date}`, sourceType: 'asset', sourceId: asset.id, kind: 'expense', account: '681120', category: 'Amortissements', label: asset.name || 'Bien', explanation: disposed && row.date === disposal.date ? 'Dotation à la date de cession, à la quote-part de propriété et au taux d’acquisition. Sans mouvement de trésorerie.' : 'Dotation linéaire de fin de mois, à la quote-part de propriété et au taux d’acquisition. Arrondis par différence des cumuls. Sans mouvement de trésorerie.' });
     }
     if (!links.some(l => String(l.asset_id) === String(asset.id) && l.relation_type === 'purchase')) warnings.add('Certains biens n’ont pas de transaction d’achat liée : vérifier les doubles charges dans Patrimoine.');
   }

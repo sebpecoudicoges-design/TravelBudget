@@ -1614,6 +1614,7 @@
   "Pertes de change réalisées": "Pérdidas de cambio realizadas",
   "Amendes et pénalités": "Multas y sanciones",
   "Dotations aux amortissements": "Dotaciones a la amortización",
+  "Dotation à la date de cession, à la quote-part de propriété et au taux d’acquisition. Sans mouvement de trésorerie.": "Amortización a la fecha de venta, según el porcentaje de propiedad y el tipo de cambio de adquisición. Sin movimiento de tesorería.",
   "Prestations et activité indépendante": "Servicios y actividad por cuenta propia",
   "Loyers et revenus locatifs": "Alquileres e ingresos de arrendamientos",
   "Salaires reçus": "Salarios recibidos",

@@ -22,7 +22,7 @@ Exemple : 590 payés en décembre pour le 1er janvier au 28 février donnent 310
 
 Les périodes futures sont plafonnées à la date de lecture ; les opérations simulées ou ignorées sont exclues. La fiche source expose les dates budgétaires, la date de trésorerie, le montant entier et la quote-part retenue. Les dates de trésorerie ne déterminent plus la période du résultat.
 
-Les amortissements restent linéaires en fin de mois, à la quote-part personnelle, depuis `budget_start_date` du bien ou l’achat en son absence. Durée et valeur résiduelle sont conservées. Les achats liés sont exclus des charges courantes pour éviter le double compte. Biens sans propriétaire personnel identifiable, paramètres incomplets, ventes et financements non rapprochés sont signalés et empêchent de qualifier le bilan de confirmé.
+Les amortissements restent linéaires en fin de mois, à la quote-part personnelle, depuis `budget_start_date` du bien ou l’achat en son absence. Durée et valeur résiduelle sont conservées. Pour une cession documentée de la totalité de la quote-part personnelle, les dotations passées restent au compte de résultat 681120, le dernier mois est arrêté au prorata à la date de cession et le bien ne figure plus au bilan après sa sortie. Un historique ambigu n’est pas reconstitué automatiquement. Cette règle ne crée ni encaissement ni produit de cession. Les achats liés sont exclus des charges courantes pour éviter le double compte. Biens sans propriétaire personnel identifiable, paramètres incomplets, ventes et financements non rapprochés sont signalés et empêchent de qualifier le bilan de confirmé.
 
 ## Exclusion des opérations internes
 

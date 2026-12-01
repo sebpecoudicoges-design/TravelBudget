@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `4f0cdd9d7e3c0a14dbbb4c48cb20ed61a4e2ce94`
-> Empreinte du snapshot : `91e247d393d661c203571b92d599b815fe4982addff1c9a570e5ff4c0198ac5c`
-> Généré le : `2026-11-30T22:42:56.296Z`
+> Commit analysé : `5b7ef0c7bfaf81c035862b1e916bd09f58751df8`
+> Empreinte du snapshot : `66a3564facb0631af0f4e4171b5c9edaf4d81bfd68aff262b538cb827a838b44`
+> Généré le : `2026-12-01T23:58:21.428Z`
 
 # Inventaire du projet TravelBudget
 
