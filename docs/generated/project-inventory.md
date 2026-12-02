@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `4f0cdd9d7e3c0a14dbbb4c48cb20ed61a4e2ce94`
-> Empreinte du snapshot : `91e247d393d661c203571b92d599b815fe4982addff1c9a570e5ff4c0198ac5c`
-> Généré le : `2026-11-30T22:42:56.296Z`
+> Commit analysé : `27de8fac6c612964706a5cf242f592209fda4ef3`
+> Empreinte du snapshot : `629c52fecc34a7344b2879ea54331d4c6d5288eed93d143e00f32bdf923caa0a`
+> Généré le : `2026-12-02T23:21:24.332Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,9 +17,9 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 70 |
-| Fichiers de tests | 230 |
-| Migrations Supabase | 178 |
-| Fonctions Edge | 14 |
+| Fichiers de tests | 231 |
+| Migrations Supabase | 179 |
+| Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
 ## Scripts npm
@@ -391,6 +391,7 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
@@ -493,6 +494,7 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
@@ -668,6 +670,7 @@ Modules :
 - `send-mobile-notification`
 - `travelbudget-mcp`
 - `whatsapp-inbox`
+- `write-personal-document`
 
 ### Migrations
 
@@ -849,6 +852,7 @@ Modules :
 - `supabase/migrations/20261107035117_retain_detached_trip_payment_origin.sql`
 - `supabase/migrations/20261129042535_financial_portfolio.sql`
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
+- `supabase/migrations/20261202231105_f13_account_write_admission.sql`
 
 ## Android et budgets de modules
 
@@ -889,6 +893,7 @@ Modules :
 - `docs/CHATGPT_MCP_ROADMAP.md`
 - `docs/CONNECTED_STARTUP.md`
 - `docs/DEPENDENCIES_10_5_377.md`
+- `docs/F13_STORAGE_CUTOVER.md`
 - `docs/GPT6_AND_ACCOUNTING_PLAN.md`
 - `docs/KPI_RECOVERY_10_5_379.md`
 - `docs/KPI_SCOPE_10_5_380.md`
@@ -920,6 +925,7 @@ Modules :
 - `docs/WEB_10_5_396.md`
 - `docs/WEB_HOTFIX_10_5_396.md`
 - `docs/assistant-ai-evaluation.md`
+- `docs/audit/f2-f7/README.md`
 - `docs/deployment_settings_checklist.md`
 
 ## Matrice d'impact déclarée

@@ -213,11 +213,16 @@
     } catch (_) {}
   }
 
+  function awaitAtomicTripReceipt(item) {
+    return item?.kind === "trip.expense.create_atomic_v1";
+  }
+
   function discardFailed(filterKind) {
     const kind = String(filterKind || "").trim();
     const before = queueStore.read();
     const removed = [];
     const next = before.filter((item) => {
+      if (awaitAtomicTripReceipt(item)) return true;
       const failed = item && item.error;
       const conflict = item && hasLegacyTripConflict(item.kind, item.error || item.lastError || item.meta?.error);
       const match = !kind || String(item.kind || "") === kind || String(item.kind || "").startsWith(kind);
@@ -239,6 +244,7 @@
     const before = queueStore.read();
     const removed = [];
     const next = before.filter((item) => {
+      if (awaitAtomicTripReceipt(item)) return true;
       const match = item && (String(item.kind || "") === kind || String(item.kind || "").startsWith(kind));
       if (match) {
         removed.push(item);
@@ -256,6 +262,7 @@
     const before = queueStore.read();
     const removed = [];
     const next = before.filter((item) => {
+      if (awaitAtomicTripReceipt(item)) return true;
       if (isTripConflictItem(item)) {
         removed.push(item);
         return false;
@@ -323,6 +330,21 @@
       await window.tbNutritionSyncLocal("offline-queue");
       return true;
     }
+    if (item.kind === "trip.expense.create_atomic_v1") {
+      const args = item.payload?.atomicArgs;
+      if (!args?.p_request_id || !args.p_trip_id || !args.p_wallet_id || !args.p_payload) {
+        throw new Error("Demande Trip atomique incomplète. Brouillon conservé.");
+      }
+      if (!mayReplay()) throw new Error("Synchronisation interrompue : action, compte ou verrou modifie.");
+      // The body is frozen in durable storage at entry time. Never fall back to a legacy write.
+      const receipt = await window.Data.supabaseRepository.rpc("trip_create_third_party_budget_expense_v1", args);
+      const row = Array.isArray(receipt) ? receipt[0] : receipt;
+      if (!row?.expense_id || !row.budget_transaction_id
+          || (args.p_payload.expected_payer_account_id && !row.payer_approval_id)) {
+        throw new Error("Reçu Trip incomplet. Brouillon conservé.");
+      }
+      return true;
+    }
     if (item.kind === "trip.expense.create" || item.kind === "trip.expense.update") {
       if (typeof window.tbTripReplayOfflineExpenseMutation !== "function" && typeof window.tbLoadLegacyDomain === "function") {
         await window.tbLoadLegacyDomain("trip");
@@ -333,6 +355,7 @@
       }
       await window.tbTripReplayOfflineExpenseMutation(Object.assign({}, item.payload || {}, {
         mode: item.kind === "trip.expense.update" ? "update" : "create",
+        ...(item.kind === "trip.expense.create" ? { previouslyAttempted: item.attempts > 1 } : {}),
       }), mayReplay);
       return true;
     }

@@ -3328,9 +3328,105 @@ async function _persistSettlementWithWallet(wallet) {
     return id;
   }
 
+  // Rollout deliberately disabled until the SQL and accounting rules are verified in staging.
+  const TRIP_ATOMIC_OFFLINE_CREATE_ENABLED = false;
+
+  const TRIP_PILOT_LOCAL_TTL = 24 * 60 * 60 * 1000;
+  const tripPilotKey = uid => `travelbudget_trip_offline_pilot_v1_${uid}`;
+  const tripPilotUuid = value => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(value || ""));
+  const tripPilotStored = uid => {
+    try { return JSON.parse(localStorage.getItem(tripPilotKey(uid)) || "{}") || {}; }
+    catch (_) { return {}; }
+  };
+
+  async function _refreshTripPilotPermit() {
+    const uid = String(sbUser?.id || "");
+    if (!TRIP_ATOMIC_OFFLINE_CREATE_ENABLED || !uid || !navigator.locks?.request || !window.crypto?.randomUUID) return;
+    try {
+      await navigator.locks.request(tripPilotKey(uid), async () => {
+        if (String(sbUser?.id || "") !== uid) return;
+        const stored = tripPilotStored(uid);
+        const deviceId = tripPilotUuid(stored.deviceId) ? stored.deviceId : window.crypto.randomUUID();
+        localStorage.setItem(tripPilotKey(uid), JSON.stringify({...stored,deviceId}));
+        const permit = await window.Data.supabaseRepository.rpc("trip_reserve_offline_budget_pilot_v1",{p_device_id:deviceId});
+        if (String(sbUser?.id || "") !== uid) return;
+        if (permit === null) {
+          localStorage.setItem(tripPilotKey(uid),JSON.stringify({deviceId}));
+          return;
+        }
+        if (!tripPilotUuid(permit)) return;
+        const pending = window.tbOfflineQueuePending?.() || [];
+        const inUse = permit === stored.usedLocally || pending.some(item => item.payload?.atomicArgs?.p_request_id === permit);
+        localStorage.setItem(tripPilotKey(uid),JSON.stringify({
+          deviceId, enabled:true, usedLocally:inUse ? permit : null, permit:inUse ? null : permit,
+          localUntil:Date.now()+TRIP_PILOT_LOCAL_TTL,
+        }));
+      });
+    } catch (_) {
+      // The operational path does not require pilot configuration or local storage.
+    }
+  }
+
+  function _freezeAtomicTripBudgetFx(from, to, date, dates) {
+    const getSegment = window.getBudgetSegmentForDate;
+    const segment = getSegment?.(date);
+    if (!segment || String(segment.baseCurrency || "").toUpperCase() !== to
+        || dates.some(day => getSegment(day) !== segment)) {
+      throw new Error("Conversion Trip indisponible : vérifie la devise du budget pour les dates choisies.");
+    }
+    const rates = (typeof fxRatesForSegment === "function") ? fxRatesForSegment(segment) : null;
+    const rawRate = rates && window.Core?.fxRules?.fxRate?.(from, to, rates, { pivotCurrency: "EUR" });
+    const rate = Number(Number(rawRate).toFixed(12));
+    if (!Number.isFinite(rate) || rate < 1e-12 || rate > 1e6) {
+      throw new Error(`Taux ${from} → ${to} indisponible pour cette dépense Trip. La saisie n’a pas été envoyée.`);
+    }
+    const fixed = String(segment.fxMode || "").toLowerCase() === "fixed";
+    return { from, to, rate, anchor_date: date, source: fixed ? "budget-segment-fixed" : "budget-segment-cached" };
+  }
+
+  function _buildAtomicOfflineCreate({ input, parts, members, accountId, tripId, wallet, period, travelId }) {
+    const uid = String(accountId || "");
+    const cur = input.currency;
+    const payer = members.find(m => m.id === input.paidByMemberId);
+    const isOwnMember = m => m.authUserId === uid;
+    const ownIndex = members.findIndex(isOwnMember);
+    // A linked payer gets an approval in the same server transaction as creation.
+    const payerAccount = String(payer?.authUserId || "").trim();
+    const payerIndex = members.indexOf(payer);
+    if (!uid || !tripId || input.kind !== "expense" || input.outOfBudget || !payer || payer.isMe
+        || (payerAccount ? payerAccount === uid || !(parts[payerIndex] > 0)
+          : !!payer.email || (payer.userId && payer.userId !== uid))
+        || members.filter(isOwnMember).length !== 1 || !members[ownIndex]?.isMe || !(parts[ownIndex] > 0)) return null;
+    const budgetCurrency = String(period?.baseCurrency || "").toUpperCase();
+    if (!wallet || (input.walletId && wallet.id !== input.walletId) || wallet.archived
+        || (wallet.userId || wallet.user_id) !== uid || wallet.currency !== budgetCurrency
+        || !travelId || (wallet.travelId || wallet.travel_id) !== travelId
+        || !period?.id || (wallet.periodId || wallet.period_id) !== period.id
+        || !period.start || !period.end) return null;
+    const budgetStart = input.budgetDateStart || input.date;
+    const budgetEnd = input.budgetDateEnd || budgetStart;
+    if (![input.date, budgetStart, budgetEnd].every(date => date >= period.start && date <= period.end)
+        || budgetEnd < budgetStart) return null;
+    const days = [input.date, budgetStart, budgetEnd];
+    const budgetFx = cur === budgetCurrency ? null : _freezeAtomicTripBudgetFx(cur, budgetCurrency, input.date, days);
+    return {
+      p_trip_id: tripId,
+      p_wallet_id: wallet.id,
+      p_payload: {
+        date: input.date, label: input.label, amount: Number(input.amount), currency: cur,
+        paid_by_member_id: payer.id, category: input.category || "Autre",
+        subcategory: input.subcategory || null, budget_date_start: budgetStart, budget_date_end: budgetEnd,
+        expected_period_id: period.id, expected_travel_id: travelId,
+        ...(payerAccount ? { expected_payer_account_id: payerAccount } : {}),
+        ...(budgetFx ? { budget_fx: budgetFx } : {}),
+        shares: members.map((m, i) => ({ member_id: m.id, share_amount: parts[i] ?? 0 })),
+      },
+    };
+  }
+
   async function _queueTripExpenseMutation({ mode, expenseId, form }) {
     const queuedForm = _tripExpenseFormForQueue(form);
-    _tripValidateExpenseFormOffline(queuedForm);
+    const { input, parts } = _tripValidateExpenseFormOffline(queuedForm);
     if (mode === "update") {
       const current = (tripState.expenses || []).find((ex) => String(ex.id || "") === String(expenseId || ""));
       const hasBudgetLink = (tripState.budgetLinks || []).some((row) => String(row?.expenseId || "") === String(expenseId || "") && row?.transactionId);
@@ -3338,13 +3434,28 @@ async function _persistSettlementWithWallet(wallet) {
         throw new Error("Modification offline impossible pour une depense Trip deja liee a Budget/Wallet. Repasse en ligne pour modifier cette depense.");
       }
     }
-    const kind = mode === "update" ? "trip.expense.update" : "trip.expense.create";
+    const pilotUid = String(sbUser?.id || "");
+    const pilotEnabled = TRIP_ATOMIC_OFFLINE_CREATE_ENABLED && mode === "create" && pilotUid && navigator.locks?.request;
+    const pilot = pilotEnabled ? tripPilotStored(pilotUid) : {};
+    const atomicArgs = (pilot.enabled === true)
+      ? _buildAtomicOfflineCreate({
+          input, parts, members: tripState.members || [], accountId: sbUser?.id,
+          tripId: tripState.activeTripId,
+          wallet: input.walletId ? findWallet(input.walletId) : _activeWallets().find(w => w.currency === state?.period?.baseCurrency
+            && (w.periodId || w.period_id) === state?.period?.id && (w.travelId || w.travel_id) === state?.activeTravelId),
+          period: state?.period, travelId: state?.activeTravelId,
+        })
+      : null;
+    // A distinct queue kind prevents older clients from treating it as a legacy create.
+    const kind = mode === "update" ? "trip.expense.update"
+      : atomicArgs ? "trip.expense.create_atomic_v1" : "trip.expense.create";
     if (typeof window.tbOfflineQueueEnqueue !== "function") throw new Error("File offline indisponible.");
-    const queueItem = await window.tbOfflineQueueEnqueue(kind, {
+    const enqueue = () => window.tbOfflineQueueEnqueue(kind, {
       tripId: tripState.activeTripId,
       mode,
       expenseId: expenseId || null,
       form: queuedForm,
+      ...(atomicArgs ? { atomicArgs } : {}),
       members: (tripState.members || []).map((m) => ({
         id: m.id,
         name: m.name,
@@ -3359,6 +3470,18 @@ async function _persistSettlementWithWallet(wallet) {
       currency: queuedForm.currency,
       type: "trip",
     });
+    const queueItem = atomicArgs ? await navigator.locks.request(tripPilotKey(pilotUid), async () => {
+      if (String(sbUser?.id || "") !== pilotUid) throw new Error("Compte modifié. Dépense Trip non envoyée.");
+      const current = tripPilotStored(pilotUid);
+      if (!tripPilotUuid(current.permit) || !Number.isFinite(current.localUntil) || current.localUntil <= Date.now()) {
+        throw new Error("Aucune réservation Trip hors ligne disponible. Reconnecte-toi pour reprendre la saisie.");
+      }
+      const used = {...current,permit:null,usedLocally:current.permit};
+      atomicArgs.p_request_id = current.permit;
+      localStorage.setItem(tripPilotKey(pilotUid),JSON.stringify(used));
+      // Do not restore a permit when persistence is uncertain. Check when online.
+      return enqueue();
+    }) : await enqueue();
     return _tripApplyOptimisticExpenseMutation({ mode, expenseId, form: queuedForm, queueId: queueItem?.id });
   }
 
@@ -3399,7 +3522,7 @@ async function _persistSettlementWithWallet(wallet) {
       });
     } catch (e) {
       console.warn("[Trip] offline replay duplicate guard failed", e);
-      return null;
+      throw new Error("Vérification Trip indisponible. Brouillon conservé.");
     }
   }
 
@@ -3438,7 +3561,9 @@ async function _persistSettlementWithWallet(wallet) {
       } else {
         const existingExpenseId = await _findExistingTripExpenseForReplay(tripId, form);
         ensureCurrent();
-        if (existingExpenseId) return existingExpenseId;
+        if (existingExpenseId || payload.previouslyAttempted === true) {
+          throw new Error("Dépense Trip à vérifier : impossible de confirmer la saisie précédente. Brouillon conservé.");
+        }
         await _addExpense(Object.assign({}, form, { skipDuplicateCheck: true }));
       }
     } finally {
@@ -4803,6 +4928,7 @@ Cette suppression retirera aussi les liens budget/wallet associés.`
       if (!offline) {
         await _ensureSession();
         await _acceptInviteFromURL();
+        void _refreshTripPilotPermit();
       }
       if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
 } catch (e) {
