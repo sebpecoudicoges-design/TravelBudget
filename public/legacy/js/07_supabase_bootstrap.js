@@ -1558,6 +1558,8 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
 
 state.wallets = (w || []).map((x) => ({
   id: x.id,
+  userId: x.user_id || null,
+  periodId: x.period_id || null,
   travelId: x.travel_id || null,
   name: x.name,
   currency: x.currency,

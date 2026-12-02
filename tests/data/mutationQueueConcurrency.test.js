@@ -373,3 +373,101 @@ it.each(['load', 'fingerprint'])('does not write a Trip replay after its intent 
   expect(context._updateExpense).not.toHaveBeenCalled();
   expect(context.tripState._offlineReplaySaving).toBe(false);
 });
+
+it.each(['lost-reply', 'missing-rpc', 'incomplete-receipt', 'missing-approval-receipt'])('replays the persisted atomic Trip request only, after %s and reload', async failure => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+  const key = 'travelbudget_offline_queue_v2_a';
+  const args = { p_request_id: 'stable-request', p_trip_id: 'trip', p_wallet_id: 'wallet', p_payload: { amount: 60, shares: [{share_amount:30}, {share_amount:30}], ...(failure === 'missing-approval-receipt' ? {expected_payer_account_id:'payer'} : {}) } };
+  const cleanup = vi.fn();
+  const legacy = vi.fn();
+  const rpc = vi.fn(async (_name, body) => {
+    expect(JSON.parse(values.get(key)).items[0].payload.atomicArgs).toEqual(body);
+    if (rpc.mock.calls.length > 1) return [{expense_id:'trip-expense', budget_transaction_id:'budget-tx', payer_approval_id:'approval'}];
+    if (failure === 'missing-approval-receipt') return [{expense_id:'trip-expense', budget_transaction_id:'budget-tx'}];
+    if (failure === 'incomplete-receipt') return [{expense_id:'trip-expense'}];
+    throw new Error(failure === 'missing-rpc' ? 'Function not found' : 'Connection interrupted');
+  });
+  const mount = () => {
+    const win = { Data: { createMutationQueueStore, flushMutationQueue, supabaseRepository: {rpc} },
+      sbUser: {id:'a'}, addEventListener() {}, dispatchEvent() {}, toastOk() {},
+      tbTripReplayOfflineExpenseMutation: legacy, tbTripCleanupOfflineOptimistic: cleanup };
+    vm.runInNewContext(fs.readFileSync('public/legacy/js/00_offline_queue.js', 'utf8'), {
+      window: win, localStorage: storage, navigator: {}, setTimeout() {}, setInterval, clearInterval, console,
+    });
+    return win;
+  };
+  const initial = mount();
+  const item = await initial.tbOfflineQueueEnqueue('trip.expense.create_atomic_v1', {atomicArgs:args}, {});
+  expect(await initial.tbOfflineQueueSync('manual')).toMatchObject({ failed:1, synced:0 });
+  expect(cleanup).not.toHaveBeenCalled();
+  const restarted = mount();
+  expect(restarted.tbOfflineQueuePending()[0].payload.atomicArgs).toEqual(args);
+  expect(await restarted.tbOfflineQueueSync('manual')).toMatchObject({ failed:0, synced:1 });
+  expect(restarted.tbOfflineQueueCount()).toBe(0);
+  expect(rpc.mock.calls).toEqual(Array.from({length:2}, () => ['trip_create_third_party_budget_expense_v1', args]));
+  expect(legacy).not.toHaveBeenCalled();
+  expect(cleanup).toHaveBeenCalledExactlyOnceWith(item.id);
+});
+
+it.each(['similar', 'legacy-attempt', 'read-failure'])('keeps a historical create pending on %s without writing', async scenario => {
+  const source = fs.readFileSync('public/legacy/js/29_trip_v1.js', 'utf8');
+  const code = source.slice(source.indexOf('async function _tripReplayOfflineExpenseMutation'), source.indexOf('window.tbTripReplayOfflineExpenseMutation ='));
+  const context = {
+    sbUser: { id:'owner' }, tripState: { activeTripId:'trip', members:[] }, _loadActiveData:async () => {},
+    _tripExpenseFormForQueue: form=>form, _findExistingTripExpenseForReplay:async () => {
+      if (scenario === 'read-failure') throw new Error('Vérification Trip indisponible');
+      return scenario === 'similar' ? 'not-an-exact-receipt' : null;
+    }, _addExpense:vi.fn(), console,
+  };
+  vm.runInNewContext(code,context);
+  await expect(context._tripReplayOfflineExpenseMutation({tripId:'trip', form:{}, previouslyAttempted:scenario === 'legacy-attempt'}))
+    .rejects.toThrow(/vérifi/i);
+  expect(context._addExpense).not.toHaveBeenCalled();
+});
+
+it.each(['known-rate', 'missing-rate', 'different-segment'])('freezes Trip FX on its date without prompting: %s', async scenario => {
+  const source = fs.readFileSync('public/legacy/js/29_trip_v1.js', 'utf8');
+  const code = source.slice(source.indexOf('function _freezeAtomicTripBudgetFx'), source.indexOf('function _buildAtomicOfflineCreate'));
+  const segment = {baseCurrency:'NZD',fxMode:'fixed'};
+  const other = {...segment};
+  const lookup = vi.fn(day=>scenario === 'different-segment' && day.endsWith('25') ? other : segment);
+  const rates = vi.fn(()=>({AUD:2,NZD:1.8}));
+  const rate = vi.fn(()=>scenario === 'missing-rate' ? null : 0.9);
+  const context = {window:{getBudgetSegmentForDate:lookup,Core:{fxRules:{fxRate:rate}}},fxRatesForSegment:rates};
+  vm.runInNewContext(code,context);
+  const build = () => context._freezeAtomicTripBudgetFx('AUD','NZD','2026-10-24',['2026-10-24','2026-10-25']);
+  if (scenario === 'known-rate') {
+    expect(build()).toEqual({from:'AUD',to:'NZD',rate:0.9,anchor_date:'2026-10-24',source:'budget-segment-fixed'});
+    expect(rates).toHaveBeenCalledWith(segment);
+    expect(rate).toHaveBeenCalledExactlyOnceWith('AUD','NZD',{AUD:2,NZD:1.8},{pivotCurrency:'EUR'});
+  } else if (scenario === 'missing-rate') {
+    expect(build).toThrow(/Taux AUD → NZD indisponible/);
+  } else {
+    expect(build).toThrow(/devise du budget/);
+    expect(rates).not.toHaveBeenCalled();
+  }
+});
+
+it('keeps a Trip request awaiting its receipt out of bulk cleanup', async () => {
+  const values = new Map();
+  const storage = {getItem:key=>values.get(key)??null,setItem:(key,val)=>values.set(key,val),removeItem:key=>values.delete(key)};
+  const cleanup=vi.fn(), rpc=vi.fn().mockRejectedValue(new Error('Budget receipt not available'));
+  const window={Data:{createMutationQueueStore,flushMutationQueue,supabaseRepository:{rpc}},sbUser:{id:'a'},
+    addEventListener(){},dispatchEvent(){},toastOk(){},tbTripCleanupOfflineOptimistic:cleanup};
+  vm.runInNewContext(fs.readFileSync('public/legacy/js/00_offline_queue.js','utf8'),{
+    window,localStorage:storage,navigator:{},setTimeout(){},setInterval,clearInterval,console
+  });
+  const args={p_request_id:'request',p_trip_id:'trip',p_wallet_id:'wallet',p_payload:{amount:60}};
+  const pending=await window.tbOfflineQueueEnqueue('trip.expense.create_atomic_v1',{atomicArgs:args},{});
+  expect(await window.tbOfflineQueueSync('manual')).toMatchObject({failed:1,synced:0});
+  expect(await window.tbOfflineQueueDiscardFailed()).toHaveLength(0);
+  expect(await window.tbOfflineQueueDiscardKind('trip.expense')).toHaveLength(0);
+  expect(await window.tbOfflineQueueDiscardTripConflicts()).toHaveLength(0);
+  expect(await window.tbOfflineQueuePending()).toEqual([expect.objectContaining({id:pending.id,payload:{atomicArgs:args}})]);
+  expect(cleanup).not.toHaveBeenCalled();
+  rpc.mockResolvedValue([{expense_id:'expense',budget_transaction_id:'budget'}]);
+  expect(await window.tbOfflineQueueSync('manual')).toMatchObject({failed:0,synced:1});
+  expect(await window.tbOfflineQueuePending()).toHaveLength(0);
+  expect(cleanup).toHaveBeenCalledExactlyOnceWith(pending.id);
+});
