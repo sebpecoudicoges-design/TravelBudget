@@ -215,7 +215,7 @@
         <span class="eyebrow">Confidentialité & contrôle</span>
         <h1>Vos données restent les vôtres.</h1>
         <p>Cette politique explique quelles données Travel Budget (également présenté sous le nom BudgetPacker) traite, pourquoi elles sont nécessaires et comment demander leur suppression.</p>
-        <div class="meta"><span>Version 1.1</span><span>Dernière mise à jour : 10 novembre 2026</span><span>Application : com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.2</span><span>Dernière mise à jour : 3 décembre 2026</span><span>Application : com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Sommaire">
@@ -271,7 +271,7 @@
               <li><strong>Supabase</strong> : authentification, base de données, stockage de fichiers et fonctions serveur.</li>
               <li><strong>Google</strong> : connexion Google facultative et Firebase Cloud Messaging pour les notifications push.</li>
               <li><strong>Twilio / WhatsApp</strong> : réception de messages et pièces jointes uniquement si vous utilisez cette intégration.</li>
-              <li><strong>Netlify</strong> : hébergement de la partie web et fonctions techniques associées.</li>
+              <li><strong>Netlify</strong> : hébergement web et réception des demandes d’accès au test Alpha.</li>
               <li><strong>Frankfurter / Banque centrale européenne</strong> : taux de change publics ; aucune donnée de compte n’est volontairement envoyée avec une requête de taux.</li>
             </ul>
             <p>Des données de voyage peuvent être visibles par les membres du groupe concerné selon les fonctions de partage utilisées. Les prestataires peuvent traiter des données dans d’autres pays conformément à leurs conditions et aux garanties applicables.</p>
@@ -299,6 +299,8 @@
           <section class="card" id="fr-droits">
             <h2>7. Vos choix et vos droits</h2>
             <p>Selon la loi applicable, vous pouvez demander l’accès, la correction, l’export, la limitation ou la suppression de vos données, et retirer un consentement donné. Vous pouvez désactiver les notifications dans l’application ou dans les réglages Android.</p>
+            <h3 id="fr-alpha">Demandes d’accès au test Alpha Android</h3>
+            <p>Le formulaire recueille l’adresse Google Play et la langue de la page. Netlify transmet la demande au responsable du projet. L’adresse sert à gérer la demande d’accès et, si elle est acceptée, à ajouter le compte au test Google Play. Elle n’est pas utilisée pour de la prospection. Pour retirer ta demande ou demander l’effacement de l’adresse, utilise le contact ci-dessous.</p>
             <p>Pour exercer un droit ou signaler un problème : <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com?subject=%5BTravel%20Budget%5D%20Confidentialit%C3%A9">seb.pecoud.icoges@gmail.com</a>.</p>
             <h3>Enfants</h3>
             <p>L’application n’est pas conçue ni commercialisée spécifiquement pour les enfants. Un mineur ne doit l’utiliser que si la loi de son pays l’autorise et, lorsque nécessaire, avec l’accord de son représentant légal.</p>
@@ -314,7 +316,7 @@
         <span class="eyebrow">Privacy & control</span>
         <h1>Your data remains yours.</h1>
         <p>This policy explains what data Travel Budget (also presented as BudgetPacker) processes, why it is needed, and how to request deletion.</p>
-        <div class="meta"><span>Version 1.1</span><span>Last updated: November 10, 2026</span><span>Application: com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.2</span><span>Last updated: December 3, 2026</span><span>Application: com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Contents">
@@ -367,7 +369,7 @@
               <li><strong>Supabase</strong>: authentication, database, file storage and server functions.</li>
               <li><strong>Google</strong>: optional Google sign-in and Firebase Cloud Messaging for push notifications.</li>
               <li><strong>Twilio / WhatsApp</strong>: message and attachment reception only when you use this integration.</li>
-              <li><strong>Netlify</strong>: web hosting and related technical functions.</li>
+              <li><strong>Netlify</strong>: web hosting and processing alpha test access requests.</li>
               <li><strong>Frankfurter / European Central Bank</strong>: public exchange rates; no account data is intentionally sent with a rate request.</li>
             </ul>
             <p>Trip data may be visible to members of the relevant group depending on the sharing features used. Providers may process data in other countries under their terms and applicable safeguards.</p>
@@ -392,6 +394,8 @@
           <section class="card" id="en-rights">
             <h2>7. Your choices and rights</h2>
             <p>Depending on applicable law, you may request access, correction, export, restriction or deletion of your data and withdraw consent. Notifications can be disabled in the app or Android settings.</p>
+            <h3 id="en-alpha">Android alpha test requests</h3>
+            <p>The form collects your Google Play email and the page language. Netlify delivers the request to the project owner. The address is used to process your request and, if approved, to give your account access to the Google Play test. It is not used for marketing. Use the contact below to withdraw the request or ask for your email to be deleted.</p>
             <p>To exercise a right or report an issue: <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com?subject=%5BTravel%20Budget%5D%20Privacy">seb.pecoud.icoges@gmail.com</a>.</p>
             <h3>Children</h3>
             <p>The app is not specifically designed or marketed for children. A minor should only use it where permitted by local law and, when required, with consent from a legal guardian.</p>
@@ -409,7 +413,7 @@
       const buttons = document.querySelectorAll("[data-lang]");
       const contents = document.querySelectorAll("[data-lang-content]");
       const backLabel = document.querySelector(".back span");
-      function applyLanguage(lang) {
+      function applyLanguage(lang, anchor = "") {
         document.documentElement.lang = lang;
         buttons.forEach((button) => button.classList.toggle("active", button.dataset.lang === lang));
         contents.forEach((content) => content.classList.toggle("active", content.dataset.langContent === lang));
@@ -418,12 +422,15 @@
           ? "Politique de confidentialité — Travel Budget"
           : "Privacy Policy — Travel Budget";
         try { localStorage.setItem("travelbudget_privacy_lang", lang); } catch (_) {}
-        window.scrollTo({ top: 0, behavior: "instant" });
+        if (anchor) document.getElementById(anchor)?.scrollIntoView();
+        else window.scrollTo({ top: 0, behavior: "instant" });
       }
       buttons.forEach((button) => button.addEventListener("click", () => applyLanguage(button.dataset.lang)));
       let initial = "fr";
       try { initial = localStorage.getItem("travelbudget_privacy_lang") || (navigator.language?.startsWith("fr") ? "fr" : "en"); } catch (_) {}
-      applyLanguage(initial === "en" ? "en" : "fr");
+      const anchor = window.location.hash.slice(1);
+      const anchorLang = /^(fr|en)-(alpha|suppression|deletion)$/.exec(anchor)?.[1];
+      applyLanguage(anchorLang || (initial === "en" ? "en" : "fr"), anchorLang ? anchor : "");
     })();
   </script>
 </body>
