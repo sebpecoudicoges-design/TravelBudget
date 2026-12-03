@@ -289,7 +289,7 @@ test('keeps the public Project page premium and uncluttered at 1440px and 390px'
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/projet.html');
 
-  await expect(page.locator('h1')).toContainText('Ton budget de voyage, au même endroit.');
+  await expect(page.locator('h1')).toContainText('Garde le cap sur ton budget de voyage.');
   await expect(page.locator('#admin-tests')).toHaveCount(0);
   await expect(page.locator('#checklist')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Pecloud', exact: true })).toHaveAttribute('href', 'https://pecloud.fr/');
@@ -301,7 +301,7 @@ test('keeps the public Project page premium and uncluttered at 1440px and 390px'
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.getByRole('link', { name: "Ouvrir la démo" })).toBeVisible();
+  await expect(page.getByRole('link', { name: "Essayer la démo" })).toBeVisible();
 });
 
 test('keeps the tester checklist usable at 390px in light and dark themes', async ({ page }) => {
