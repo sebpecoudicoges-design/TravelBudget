@@ -118,7 +118,8 @@ for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
     await page.route(`**${target}`, async route => {
       expect(route.request().method()).toBe('POST');
       received = Object.fromEntries(new URLSearchParams(route.request().postData()));
-      const copy = await route.fetch({ url: new URL(target + '.html', route.request().url()).href, method: 'GET' });
+      // Netlify serves the registered success file even when the POST URL is English.
+      const copy = await route.fetch({ url: new URL('/alpha-demande-recue.html', route.request().url()).href, method: 'GET' });
       await route.fulfill({ response: copy });
     });
     await submit.click();
@@ -128,6 +129,7 @@ for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
     await submit.click();
     await expect(page).toHaveURL(new RegExp(`${target}$`));
     await expect(page.getByRole('heading', { name: lang === 'en' ? 'Your request has been sent' : 'Ta demande a bien été envoyée' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
     expect(received).toEqual({ 'form-name': 'travelbudget-alpha', language: lang, 'bot-field': '', email: 'alpha-test@example.test' });
   });
 }
