@@ -1136,11 +1136,21 @@ const criticalDays = runway ? runway.daysLeft : Infinity;
 const driver = _lang === "en" ? "Expenses" : "Dépenses";
 
   const todayDetailsHTML = _renderTodayDetailsHTML(displayDateISO);
-  const todayBudget = getDailyBudgetForDate(displayDateISO);
   const activityToday = _kpiActivitySummaryForDate(displayDateISO);
   const healthToday = _kpiHealthSummaryForDate(displayDateISO, activityToday);
   const healthActions = _kpiHealthActionRows(healthToday);
-  const todayPillClass = budgetClass(todayBudget);
+  const view = window.TBKpiView;
+  const kpiAccount = String(window.sbUser?.id || "");
+  const kpiEditorOpen = view?.kpiEditorWasOpen?.(kpi, kpiAccount) || false;
+  const budgetPeriods = view?.kpiBudgetPeriods?.({
+    dateISO: displayDateISO,
+    language: _lang,
+    currency: base,
+    getDaily: date => getDailyBudgetInfoForDate(date),
+    includesDate: date => periodContains(date) && Boolean(getBudgetSegmentForDate(date)),
+    convert: (amount, from, to, date) => window.fxConvert?.(amount, from, to, fxRatesForSegment(getBudgetSegmentForDate(date))),
+  }) || [];
+  const periodCardsHtml = view?.renderKpiBudgetPeriods?.(budgetPeriods, { language: _lang, todayDetailsHtml: todayDetailsHTML });
 
   let level = "good";
   if (!isFinite(criticalDays)) level = "good";
@@ -1179,17 +1189,18 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
 
   const kpiCardsHTML = window.TBKpiView?.renderKpiCards?.({
     cards: [
-      { title: T("kpi.available_budget"), valueHtml: `${budgetToday.toFixed(0)} <span class="muted kpi-mini-unit">${escapeHTML(base)}</span>`, footerHtml: escapeHTML(T("kpi.today")) },
-      { title: _lang === "en" ? "Wallet total" : "Total wallets", valueHtml: `${escapeHTML(fmtKPICompact(walletTotalEUR))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: `≈ ${escapeHTML(fmtKPICompact(walletTotalBase))} ${escapeHTML(displayCur)}` },
-      { title: _lang === "en" ? "Sport logged" : "Sport fait", valueHtml: `${Math.round(activityToday.sportKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.sportCount)} ${_lang === "en" ? "workout(s)" : "séance(s)"}` },
-      { title: _lang === "en" ? "Work logged" : "Travail fait", valueHtml: `${Math.round(activityToday.workKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.workMinutes / 60 * 10) / 10}h · ${Math.round(activityToday.workCount)} ${_lang === "en" ? "day(s)" : "journée(s)"}` },
-      { title: _lang === "en" ? "Period / account FX" : "FX période / compte", valueHtml: escapeHTML(fxRateText), footerHtml: `${escapeHTML(base)} vs ${escapeHTML(displayCurPivot)}`, compact: true },
+      { id: "available", title: T("kpi.available_budget"), valueHtml: `${budgetToday.toFixed(0)} <span class="muted kpi-mini-unit">${escapeHTML(base)}</span>`, footerHtml: escapeHTML(T("kpi.today")) },
+      { id: "wallet", title: _lang === "en" ? "Wallet total" : "Total wallets", valueHtml: `${escapeHTML(fmtKPICompact(walletTotalEUR))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: `≈ ${escapeHTML(fmtKPICompact(walletTotalBase))} ${escapeHTML(displayCur)}` },
+      { id: "sport", title: _lang === "en" ? "Sport logged" : "Sport fait", valueHtml: `${Math.round(activityToday.sportKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.sportCount)} ${_lang === "en" ? "workout(s)" : "séance(s)"}` },
+      { id: "work", title: _lang === "en" ? "Work logged" : "Travail fait", valueHtml: `${Math.round(activityToday.workKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.workMinutes / 60 * 10) / 10}h · ${Math.round(activityToday.workCount)} ${_lang === "en" ? "day(s)" : "journée(s)"}` },
+      { id: "fx-rate", title: _lang === "en" ? "Period / account FX" : "FX période / compte", valueHtml: escapeHTML(fxRateText), footerHtml: `${escapeHTML(base)} vs ${escapeHTML(displayCurPivot)}`, compact: true },
     ],
     healthToday,
     healthActions,
+    healthLabel: _lang === "en" ? "Daily health" : _lang === "es" ? "Salud del día" : "Suivi du jour",
     translateHealth: _lang === "en" ? _translateKpiHealthToEnglish : undefined,
     pendingToggle: {
-      card: { title: _lang === "en" ? "Wallet total at period end" : "Total wallets fin de période", valueHtml: `${escapeHTML(fmtKPICompact(projEndDisplay))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: escapeHTML(T("kpi.projection")) },
+      card: { id: "projection", title: _lang === "en" ? "Wallet total at period end" : "Total wallets fin de période", valueHtml: `${escapeHTML(fmtKPICompact(projEndDisplay))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: escapeHTML(T("kpi.projection")) },
       toggle: {
         includeUnpaid,
         label: T("kpi.include_pending"),
@@ -1204,13 +1215,9 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
   }) || "";
 
   const todayPanelHTML = window.TBKpiView?.renderKpiTodayPanel?.({
-    dateISO: displayDateISO,
-    todayLabel: T("kpi.today"),
     steeringLabel: T("kpi.steering"),
-    dailyBudget: todayBudget,
-    base,
-    todayPillClass,
-    todayDetailsHtml: todayDetailsHTML,
+    periodCardsHtml,
+    language: _lang,
     pilot,
     recommendedBudgetLabel: T("kpi.recommended_budget"),
     recommendedBudgetRangeLabel: T("kpi.recommended_budget_range"),
@@ -1245,12 +1252,14 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
         esc: escapeHTML,
       }) || ""}
 
+      ${view?.renderKpiLayoutEditor?.({ language: _lang }) || ""}
       ${window.TBKpiView?.renderKpiMainLayout?.({
         cardsHtml: kpiCardsHTML,
         todayPanelHtml: todayPanelHTML,
       }) || ""}
   `;
 
+  view?.bindKpiLayoutPreferences?.({ root: kpi, storage: localStorage, account: kpiAccount, language: _lang, savedOpen: kpiEditorOpen });
   window.TBKpiView?.bindKpiInteractions?.({
     root: kpi,
     scope: kpiScope,

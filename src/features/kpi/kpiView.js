@@ -1,3 +1,7 @@
+import { kpiLayoutLabels } from './kpiLayoutPreferences.js';
+export { bindKpiLayoutPreferences, kpiEditorWasOpen } from './kpiLayoutPreferences.js';
+export { kpiBudgetPeriods } from './kpiBudgetPeriods.js';
+
 function defaultEsc(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -30,6 +34,10 @@ function sleepDetail(health, esc, tr) {
   return `${Math.round(hours * 10) / 10}h · ${esc(health?.sleepQuality || '')} · ${tr("nuit du")} ${esc(night)}`;
 }
 
+function kpiCardAttributes(id, label, esc) {
+  return id ? ` data-tb-kpi-id="${esc(id)}" data-tb-kpi-label="${esc(label)}"` : '';
+}
+
 export function renderKpiResponsiveStyles() {
   return '';
 }
@@ -38,6 +46,8 @@ export function renderKpiHealthCard({
   healthToday = {},
   healthActions = [],
   translate = text => text,
+  id = '',
+  layoutLabel = '',
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
@@ -45,7 +55,7 @@ export function renderKpiHealthCard({
   const actions = Array.isArray(healthActions) ? healthActions : [];
   const color = safe(healthToday.color || '#0ea5e9');
   const score = round(healthToday.score);
-  return `<div class="kpi-health-card"><div class="kpi-health-head"><div><div class="muted" style="font-size:12px;">${tr("Sante")}</div><div style="font-weight:900;font-size:22px;line-height:1.15;margin-top:3px;">${tr("Suivi du jour")}</div><div class="muted" style="font-size:12px;margin-top:4px;">${tr("Nutrition \u00b7 sport \u00b7 travail \u00b7 sommeil")}</div></div><span class="pill ${safe(healthToday.level || '')}" style="border-color:${color};color:${color};">${tr(healthToday.label || '')}</span></div><div class="kpi-health-body"><div class="kpi-health-ring" style="background:conic-gradient(${color} ${score}%, rgba(148,163,184,.18) 0);"><div class="kpi-health-ring-inner">${score}<span class="muted" style="font-size:10px;font-weight:700;">/100</span></div></div><div><div class="kpi-health-grid"><div class="kpi-health-metric"><span>${tr("Energie a maintenant")}</span><strong>${round(healthToday.kcal)} / ${round(healthToday.expectedKcalNow)} kcal</strong></div><div class="kpi-health-metric"><span>${tr("Balance actuelle")}</span><strong>${round(healthToday.currentBalance)} kcal</strong></div><div class="kpi-health-metric"><span>${tr("Eau bue")}</span><strong>${round(healthToday.drinkWaterMl)} / 2000 ml</strong></div><div class="kpi-health-metric"><span>${tr("Sommeil")}</span><strong>${hoursLabel(healthToday.sleepHours, tr)}</strong></div></div><div class="muted" style="font-size:12px;margin-top:9px;">${tr(healthToday.advice || '')} ${tr("Charge")}: ${round(healthToday.activityKcal)} kcal · ${tr("Eau aliments")}: ${round(healthToday.foodWaterMl)} ml.</div><div class="kpi-health-actions">${actions.map((row) => `<div class="kpi-health-action ${safe(row?.tone || '')}"><strong>${tr(row?.title || '')}</strong><span>${tr(row?.body || '')}</span></div>`).join('')}</div><details class="kpi-health-detail"><summary>${tr("Comprendre le score")}</summary><div class="kpi-health-detail-grid"><div>${tr("Besoin jour complet")}: <strong>${round(healthToday.needsKcal)} kcal</strong></div><div>${tr("Objectif a cette heure")}: <strong>${round((Number(healthToday.dayProgress) || 0) * 100)}%</strong></div><div>${tr("Score energie")}: <strong>${round(healthToday.kcalScore)} / 42</strong></div><div>${tr("Score eau")}: <strong>${round(healthToday.hydrationScore)} / 24</strong></div><div>${tr("Score proteines")}: <strong>${round(healthToday.proteinScore)} / 18</strong></div><div>${tr("Score sommeil")}: <strong>${round(healthToday.sleepScore)} / 18</strong></div><div>${tr("Score alcool")}: <strong>${round(healthToday.alcoholScore)} / 10</strong></div><div>${tr("Alcool")}: <strong>${Math.round((Number(healthToday.alcoholDrinks) || 0) * 10) / 10} ${tr("jour")} / ${Math.round((Number(healthToday.alcoholWeeklyDrinks) || 0) * 10) / 10} ${tr("semaine")}</strong></div><div>${tr("Base metabolique")}: <strong>${round(healthToday.baseline)} kcal</strong></div><div>${tr("Sport + travail")}: <strong>${round(healthToday.activityKcal)} kcal</strong></div><div>${tr("Objectif nutrition")}: <strong>${goalLabel(healthToday, tr)}</strong></div><div>${tr("Proteines")}: <strong>${round(healthToday.protein)} / ${round(healthToday.proteinTarget)}g</strong></div><div>${tr("Sommeil")}: <strong>${sleepDetail(healthToday, safe, tr)}</strong></div></div></details></div></div></div>`;
+  return `<div class="kpi-health-card"${kpiCardAttributes(id, layoutLabel, safe)}><div class="kpi-health-head"><div><div class="muted" style="font-size:12px;">${tr("Sante")}</div><div style="font-weight:900;font-size:22px;line-height:1.15;margin-top:3px;">${tr("Suivi du jour")}</div><div class="muted" style="font-size:12px;margin-top:4px;">${tr("Nutrition \u00b7 sport \u00b7 travail \u00b7 sommeil")}</div></div><span class="pill ${safe(healthToday.level || '')}" style="border-color:${color};color:${color};">${tr(healthToday.label || '')}</span></div><div class="kpi-health-body"><div class="kpi-health-ring" style="background:conic-gradient(${color} ${score}%, rgba(148,163,184,.18) 0);"><div class="kpi-health-ring-inner">${score}<span class="muted" style="font-size:10px;font-weight:700;">/100</span></div></div><div><div class="kpi-health-grid"><div class="kpi-health-metric"><span>${tr("Energie a maintenant")}</span><strong>${round(healthToday.kcal)} / ${round(healthToday.expectedKcalNow)} kcal</strong></div><div class="kpi-health-metric"><span>${tr("Balance actuelle")}</span><strong>${round(healthToday.currentBalance)} kcal</strong></div><div class="kpi-health-metric"><span>${tr("Eau bue")}</span><strong>${round(healthToday.drinkWaterMl)} / 2000 ml</strong></div><div class="kpi-health-metric"><span>${tr("Sommeil")}</span><strong>${hoursLabel(healthToday.sleepHours, tr)}</strong></div></div><div class="muted" style="font-size:12px;margin-top:9px;">${tr(healthToday.advice || '')} ${tr("Charge")}: ${round(healthToday.activityKcal)} kcal · ${tr("Eau aliments")}: ${round(healthToday.foodWaterMl)} ml.</div><div class="kpi-health-actions">${actions.map((row) => `<div class="kpi-health-action ${safe(row?.tone || '')}"><strong>${tr(row?.title || '')}</strong><span>${tr(row?.body || '')}</span></div>`).join('')}</div><details class="kpi-health-detail"><summary>${tr("Comprendre le score")}</summary><div class="kpi-health-detail-grid"><div>${tr("Besoin jour complet")}: <strong>${round(healthToday.needsKcal)} kcal</strong></div><div>${tr("Objectif a cette heure")}: <strong>${round((Number(healthToday.dayProgress) || 0) * 100)}%</strong></div><div>${tr("Score energie")}: <strong>${round(healthToday.kcalScore)} / 42</strong></div><div>${tr("Score eau")}: <strong>${round(healthToday.hydrationScore)} / 24</strong></div><div>${tr("Score proteines")}: <strong>${round(healthToday.proteinScore)} / 18</strong></div><div>${tr("Score sommeil")}: <strong>${round(healthToday.sleepScore)} / 18</strong></div><div>${tr("Score alcool")}: <strong>${round(healthToday.alcoholScore)} / 10</strong></div><div>${tr("Alcool")}: <strong>${Math.round((Number(healthToday.alcoholDrinks) || 0) * 10) / 10} ${tr("jour")} / ${Math.round((Number(healthToday.alcoholWeeklyDrinks) || 0) * 10) / 10} ${tr("semaine")}</strong></div><div>${tr("Base metabolique")}: <strong>${round(healthToday.baseline)} kcal</strong></div><div>${tr("Sport + travail")}: <strong>${round(healthToday.activityKcal)} kcal</strong></div><div>${tr("Objectif nutrition")}: <strong>${goalLabel(healthToday, tr)}</strong></div><div>${tr("Proteines")}: <strong>${round(healthToday.protein)} / ${round(healthToday.proteinTarget)}g</strong></div><div>${tr("Sommeil")}: <strong>${sleepDetail(healthToday, safe, tr)}</strong></div></div></details></div></div></div>`;
 }
 
 export function renderKpiMiniCard({
@@ -55,10 +65,11 @@ export function renderKpiMiniCard({
   extraHtml = '',
   compact = false,
   hidden = false,
+  id = '',
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
-  return `<div class="kpi-mini-card"${hidden ? ' style="display:none;"' : ''}><div class="muted kpi-mini-title">${safe(title)}</div>${valueHtml ? `<div class="kpi-mini-value${compact ? ' compact' : ''}">${valueHtml}</div>` : ''}${footerHtml ? `<div class="muted kpi-mini-footer">${footerHtml}</div>` : ''}${extraHtml || ''}</div>`;
+  return `<div class="kpi-mini-card"${kpiCardAttributes(id, title, safe)}${hidden ? ' style="display:none;"' : ''}><div class="muted kpi-mini-title">${safe(title)}</div>${valueHtml ? `<div class="kpi-mini-value${compact ? ' compact' : ''}">${valueHtml}</div>` : ''}${footerHtml ? `<div class="muted kpi-mini-footer">${footerHtml}</div>` : ''}${extraHtml || ''}</div>`;
 }
 
 export function renderKpiCards({
@@ -68,12 +79,13 @@ export function renderKpiCards({
   translateHealth,
   pendingToggle = {},
   fxCalculatorTitle = 'Convertisseur',
+  healthLabel = 'Suivi du jour',
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
   const list = Array.isArray(cards) ? cards : [];
   const renderedCards = list.map((card) => renderKpiMiniCard({ esc: safe, ...card })).join('');
-  const healthCard = renderKpiHealthCard({ healthToday, healthActions, translate: translateHealth, esc: safe });
+  const healthCard = renderKpiHealthCard({ healthToday, healthActions, translate: translateHealth, id: 'health', layoutLabel: healthLabel, esc: safe });
   const pendingCard = pendingToggle?.card
     ? renderKpiMiniCard({
         esc: safe,
@@ -81,7 +93,7 @@ export function renderKpiCards({
         extraHtml: renderKpiPendingToggle({ esc: safe, ...(pendingToggle.toggle || {}) }),
       })
     : '';
-  const fxCard = renderKpiFxCalculator({ title: fxCalculatorTitle, esc: safe });
+  const fxCard = renderKpiFxCalculator({ title: fxCalculatorTitle, id: 'converter', esc: safe });
   return `${renderedCards}${healthCard}${pendingCard}${fxCard}`;
 }
 
@@ -134,11 +146,12 @@ export function renderKpiScopeOptions({
 }
 
 export function renderKpiFxCalculator({
+  id = '',
   title = 'Convertisseur',
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
-  return `<div class="kpi-mini-card kpi-fx-swipe-card"><div class="muted kpi-mini-title">${safe(title)}</div><div class="kpi-fx-row" id="kpiFxSwipeArea" aria-label="Convertisseur, glisser horizontalement pour intervertir les devises"><input id="kpiFxCalcAmount" class="kpi-input kpi-fx-amount" type="number" inputmode="decimal" placeholder="0" /><select id="kpiFxCalcFrom" class="kpi-input"></select><button id="kpiFxCalcSwap" class="kpi-input" type="button" title="Intervertir les devises" aria-label="Intervertir les devises" style="cursor:pointer;">↔</button><select id="kpiFxCalcTo" class="kpi-input"></select></div><div class="kpi-fx-result"><span id="kpiFxCalcOut">—</span><small>Glissez ↔ pour intervertir</small></div></div>`;
+  return `<div class="kpi-mini-card kpi-fx-swipe-card"${kpiCardAttributes(id, title, safe)}><div class="muted kpi-mini-title">${safe(title)}</div><div class="kpi-fx-row" id="kpiFxSwipeArea" aria-label="Convertisseur, glisser horizontalement pour intervertir les devises"><input id="kpiFxCalcAmount" class="kpi-input kpi-fx-amount" type="number" inputmode="decimal" placeholder="0" /><select id="kpiFxCalcFrom" class="kpi-input"></select><button id="kpiFxCalcSwap" class="kpi-input" type="button" title="Intervertir les devises" aria-label="Intervertir les devises" style="cursor:pointer;">↔</button><select id="kpiFxCalcTo" class="kpi-input"></select></div><div class="kpi-fx-result"><span id="kpiFxCalcOut">—</span><small>Glissez ↔ pour intervertir</small></div></div>`;
 }
 
 export function renderKpiTodayDetails({
@@ -208,17 +221,13 @@ export function renderKpiMainLayout({
   cardsHtml = '',
   todayPanelHtml = '',
 } = {}) {
-  return `<div class="kpi-layout" style="display:grid; gap:16px; margin-top:14px; align-items:start;"><div><div class="kpi-mini-grid" style="display:grid; gap:14px;">${cardsHtml || ''}</div></div>${todayPanelHtml || ''}</div>`;
+  return `<div class="kpi-layout" style="display:grid; gap:16px; margin-top:14px; align-items:start;"><div><div class="kpi-mini-grid" data-tb-kpi-group="overview" style="display:grid; gap:14px;">${cardsHtml || ''}</div></div>${todayPanelHtml || ''}</div>`;
 }
 
 export function renderKpiTodayPanel({
-  dateISO = '',
-  todayLabel = "Aujourd'hui",
   steeringLabel = 'Pilotage',
-  dailyBudget = 0,
-  base = '',
-  todayPillClass = '',
-  todayDetailsHtml = '',
+  periodCardsHtml = '',
+  language = 'fr',
   pilot = null,
   recommendedBudgetLabel = 'Budget recommande',
   recommendedBudgetRangeLabel = 'Budget recommande',
@@ -248,7 +257,30 @@ export function renderKpiTodayPanel({
     ? signPillClass
     : (() => '');
 
-  return `<div class="kpi-mini-card"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;"><div><div style="font-weight:800; font-size:16px; color:var(--text);">${safe(todayLabel)}</div><div class="muted" style="font-size:12px; margin-top:2px;">${safe(dateISO)}</div></div><span class="pill ${safe(todayPillClass)}"><span class="dot"></span>${Number(dailyBudget || 0).toFixed(0)} ${safe(base)}</span></div>${todayDetailsHtml || ''}${pilot ? `<div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06);"><div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;"><div style="font-weight:800; font-size:16px; color:var(--text);">${safe(steeringLabel)}</div><span class="pill ${safe(pilot.decisionLevel || '')}"><span class="dot"></span>${safe(pilot.decision || '')}</span></div><div class="muted" style="font-size:12px; margin-top:8px;"><div style="display:flex; justify-content:space-between; gap:10px;"><span>${safe(pilot.kind === 'range' ? recommendedBudgetRangeLabel : recommendedBudgetLabel)}</span><strong style="color:var(--text);">${safe(fmtMoney(pilot.recommendedDaily, pilot.base))}/j</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(pilot.kind === 'range' ? rangeEndBalanceLabel : endBalanceLabel)}</span><span class="pill ${safe(signClass(pilot.projectedEndBalance))}" style="padding:4px 10px;"><span class="dot"></span>${safe(fmtMoney(pilot.projectedEndBalance, pilot.base))}</span></div>${pilot.kind === 'range' ? '' : `<div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(estimatedBreakLabel)}</span><strong style="color:var(--text);">${safe(pilot.zeroDate || '')}</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(daysRemainingLabel)}</span><strong style="color:var(--text);">${safe(pilot.daysRemaining ?? '')}</strong></div>
+  const layoutLabels = kpiLayoutLabels(language);
+  const budgetTracking = `<div class="tb-kpi-budget-head"><h3>${safe(layoutLabels.budgetTitle)}</h3><button class="kpi-input tb-kpi-layout-toggle" id="kpiLayoutToggle" type="button" aria-controls="kpiLayoutEditor" aria-expanded="false">${safe(layoutLabels.open)}</button></div><div class="tb-kpi-period-stack" data-tb-kpi-group="periods">${periodCardsHtml}</div>`;
+  const cashAttrs = kpiCardAttributes('cash', layoutLabels.cash, safe);
+  return `<div class="kpi-mini-card tb-kpi-budget-frame">${budgetTracking}${pilot ? `<div data-kpi-steering style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06);"><div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;"><div style="font-weight:800; font-size:16px; color:var(--text);">${safe(steeringLabel)}</div><span class="pill ${safe(pilot.decisionLevel || '')}"><span class="dot"></span>${safe(pilot.decision || '')}</span></div><div class="muted" style="font-size:12px; margin-top:8px;"><div style="display:flex; justify-content:space-between; gap:10px;"><span>${safe(pilot.kind === 'range' ? recommendedBudgetRangeLabel : recommendedBudgetLabel)}</span><strong style="color:var(--text);">${safe(fmtMoney(pilot.recommendedDaily, pilot.base))}/j</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(pilot.kind === 'range' ? rangeEndBalanceLabel : endBalanceLabel)}</span><span class="pill ${safe(signClass(pilot.projectedEndBalance))}" style="padding:4px 10px;"><span class="dot"></span>${safe(fmtMoney(pilot.projectedEndBalance, pilot.base))}</span></div>${pilot.kind === 'range' ? '' : `<div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(estimatedBreakLabel)}</span><strong style="color:var(--text);">${safe(pilot.zeroDate || '')}</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(daysRemainingLabel)}</span><strong style="color:var(--text);">${safe(pilot.daysRemaining ?? '')}</strong></div>
             `}</div></div>
-      ` : ''}<div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06);"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;"><div><div class="muted" style="font-size:12px;">${safe(cashLabel)}</div><div style="display:flex; align-items:baseline; gap:8px; margin-top:6px;"><div style="font-weight:900; font-size:30px; line-height:1; color:var(--text);">${safe(cashDaysText)}</div><div class="muted" style="font-weight:700;">${safe(daysLabel)}</div></div></div><span class="pill ${safe(cashLevel)}"><span class="dot"></span>${safe(cashDriver)}</span></div><div class="muted" style="font-size:12px; margin-top:8px; display:flex; flex-wrap:wrap; gap:8px 14px;"><span>${safe(stockLabel)} : <strong style="color:var(--text);">${safe(cashTotalText)}</strong></span><span>${safe(burnLabel)} : <strong style="color:var(--text);">${safe(cashBurnText)}/j</strong></span></div>${fxNote ? `<div class="muted" style="font-size:12px; margin-top:6px; color:var(--warn);">${safe(fxNote)}</div>` : ''}</div></div>`;
+      ` : ''}<div data-tb-kpi-group="cash"><div${cashAttrs} style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06);"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;"><div><div class="muted" style="font-size:12px;">${safe(cashLabel)}</div><div style="display:flex; align-items:baseline; gap:8px; margin-top:6px;"><div style="font-weight:900; font-size:30px; line-height:1; color:var(--text);">${safe(cashDaysText)}</div><div class="muted" style="font-weight:700;">${safe(daysLabel)}</div></div></div><span class="pill ${safe(cashLevel)}"><span class="dot"></span>${safe(cashDriver)}</span></div><div class="muted" style="font-size:12px; margin-top:8px; display:flex; flex-wrap:wrap; gap:8px 14px;"><span>${safe(stockLabel)} : <strong style="color:var(--text);">${safe(cashTotalText)}</strong></span><span>${safe(burnLabel)} : <strong style="color:var(--text);">${safe(cashBurnText)}/j</strong></span></div>${fxNote ? `<div class="muted" style="font-size:12px; margin-top:6px; color:var(--warn);">${safe(fxNote)}</div>` : ''}</div></div></div>`;
+}
+
+export function renderKpiLayoutEditor({ language = 'fr' } = {}) {
+  const t = kpiLayoutLabels(language);
+  return `<section class="tb-kpi-editor" id="kpiLayoutEditor" aria-labelledby="kpiLayoutTitle" hidden><div class="tb-kpi-budget-head"><h3 id="kpiLayoutTitle">${t.title}</h3><div class="tb-kpi-edit-actions"><button type="button" class="kpi-input" data-kpi-layout-reset>${t.restore}</button><button type="button" class="kpi-input" data-kpi-layout-close>${t.done}</button></div></div><p class="muted">${t.hint}</p><div class="tb-kpi-settings" data-kpi-settings></div><p class="tb-kpi-sr-only" role="status"></p></section>`;
+}
+
+export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDetailsHtml = '' } = {}) {
+  const t = kpiLayoutLabels(language);
+  const f = new Intl.NumberFormat({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR', { maximumFractionDigits: 2 });
+  const amount = (value, currency) => value == null ? '—' : f.format(value) + ' ' + defaultEsc(currency);
+  return periods.map(period => {
+    const { id, label, range, budget, used, remaining, currency, days, missing } = period;
+    const byDay = days.filter(day => day.used !== 0).map(day =>
+      `<div class="tb-kpi-spend-row"><span>${defaultEsc(day.label)}</span><b>${amount(day.used, day.currency)}</b></div>`
+    ).join('');
+    const detail = id === 'today' ? (todayDetailsHtml || t.noSpending) : (byDay || t.noSpending);
+    const pct = budget > 0 ? Math.min(100, Math.max(0, 100 * used / budget)) : 0;
+    return `<article class="tb-kpi-budget-period"${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong${remaining < 0 ? ' class="tb-kpi-over-budget"' : ''}>${amount(remaining, currency)}</strong><span class="muted">${t.available}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
+  }).join('');
 }

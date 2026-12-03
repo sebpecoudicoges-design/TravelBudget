@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `baee7dc5767c939fc6f69afd86032456c61009fb`
-> Empreinte du snapshot : `25dd0127e00d2c3fbc07b1be58c95d2d961bb4b66512e65a2364a8fbadc5e8c6`
-> Généré le : `2026-12-03T08:36:48.767Z`
+> Commit analysé : `e4c535feaf628d21f40e265d79534fcd8c55bd3d`
+> Empreinte du snapshot : `4ef9a9a2ef438445aff4762fc39bcce26e65249595ed20bd8ecfcb709019997d`
+> Généré le : `2026-12-03T22:39:22.260Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,8 +16,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 28 |
 | Modules data | 14 |
-| Modules features | 70 |
-| Fichiers de tests | 231 |
+| Modules features | 72 |
+| Fichiers de tests | 233 |
 | Migrations Supabase | 179 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -277,8 +277,10 @@ Modules :
 - `src/features/dashboard/walletJournal.js`
 - `src/features/documents/documentView.js`
 - `src/features/inbox/inboxView.js`
+- `src/features/kpi/kpiBudgetPeriods.js`
 - `src/features/kpi/kpiCashRules.js`
 - `src/features/kpi/kpiHealthRules.js`
+- `src/features/kpi/kpiLayoutPreferences.js`
 - `src/features/kpi/kpiProjectionRules.js`
 - `src/features/kpi/kpiView.js`
 - `src/features/nutrition/nutritionStore.js`
@@ -397,6 +399,7 @@ Modules :
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
+- `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
@@ -500,6 +503,7 @@ Modules :
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
+- `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
@@ -547,6 +551,7 @@ Modules :
 - `tests/features/dashboard/dashboardWalletRules.test.js`
 - `tests/features/documents/documentView.test.js`
 - `tests/features/inbox/inboxView.test.js`
+- `tests/features/kpi/kpiBudgetPeriods.test.js`
 - `tests/features/kpi/kpiCashRules.test.js`
 - `tests/features/kpi/kpiController.test.js`
 - `tests/features/kpi/kpiHealthRules.test.js`

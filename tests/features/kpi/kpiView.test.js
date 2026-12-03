@@ -250,13 +250,8 @@ describe('KPI view helpers', () => {
 
   it('renders today panel with steering and cash summary', () => {
     const html = renderKpiTodayPanel({
-      dateISO: '2026-07-15',
-      todayLabel: 'Aujourd hui',
+      periodCardsHtml: '<article data-today-details>Aujourd’hui, 2026-07-15</article>',
       steeringLabel: 'Pilotage',
-      dailyBudget: 42,
-      base: 'AUD',
-      todayPillClass: 'good',
-      todayDetailsHtml: '<div data-today-details>Details</div>',
       pilot: {
         kind: 'period',
         decisionLevel: 'warn',
