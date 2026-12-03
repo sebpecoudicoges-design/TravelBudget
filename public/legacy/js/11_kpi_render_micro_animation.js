@@ -1146,6 +1146,7 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
     dateISO: displayDateISO,
     language: _lang,
     currency: base,
+    transactions: state.transactions || [],
     getDaily: date => getDailyBudgetInfoForDate(date),
     includesDate: date => periodContains(date) && Boolean(getBudgetSegmentForDate(date)),
     convert: (amount, from, to, date) => window.fxConvert?.(amount, from, to, fxRatesForSegment(getBudgetSegmentForDate(date))),

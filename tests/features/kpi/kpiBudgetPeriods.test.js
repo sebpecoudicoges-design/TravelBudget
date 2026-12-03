@@ -36,10 +36,46 @@ describe('KPI budget periods', () => {
       getDaily: () => ({ daily: 45, used: 19, baseCurrency: 'NZD' }), convert: () => null,
     });
     expect(result[0]).toMatchObject({ label: 'Hoy', budget: null, missing: [] });
-    expect(result[2]).toMatchObject({ label: 'Este mes', remaining: null, missing: ['NZD'], days: [{ used: 19, currency: 'NZD' }] });
+    expect(result[2]).toMatchObject({ label: 'Este mes', remaining: null, missing: ['NZD'], categories: [{ amount: 19, currency: 'NZD' }] });
     const html = renderKpiBudgetPeriods(result, { language: 'es' });
     expect(html).toContain('Tipo de cambio no disponible : NZD');
     expect(html).toContain('19 NZD');
+  });
+
+  it('groups signed allocations by category and subcategory after FX and reconciles rounded details', () => {
+    const rows = [
+      { txId: 'hotel', amountBase: 10.004 },
+      { txId: 'camp', amountBase: 5.004 },
+      { txId: 'refund', amountBase: -2 },
+      { txId: 'fuel', amountBase: 3.006 },
+      { assetBudget: true, amountBase: 1.004 },
+    ];
+    const transactions = [
+      { id: 'hotel', category: 'Logement', subcategory: 'Hôtel' },
+      { id: 'camp', category: 'Logement', subcategory: 'Camping' },
+      { id: 'refund', category: 'Logement', subcategory: 'Hôtel' },
+      { id: 'fuel', category: 'Transport' },
+    ];
+    const [,week,month] = kpiBudgetPeriods({
+      dateISO: '2026-12-08', currency: 'EUR', transactions,
+      includesDate: date => date === '2026-12-08' || date === '2026-12-02',
+      getDaily: date => date === '2026-12-08'
+        ? { daily: 60, used: 17.018, baseCurrency: 'AUD', rows }
+        : { daily: 60, used: 8, baseCurrency: 'EUR', rows: [{ txId: 'hotel', amountBase: 8 }] },
+      convert: () => 0.5,
+    });
+    expect(week.categories.map(g => g.label)).toEqual(['Logement', 'Transport', true]);
+    expect(week.categories[0].children.map(s => s.label)).toEqual(['Hôtel', 'Camping']);
+    expect(month.categories[0].amount - week.categories[0].amount).toBeCloseTo(8);
+    for (const span of [week, month]) {
+      expect(span.categories.reduce((sum,g) => sum + Math.round(g.amount * 100), 0)).toBe(Math.round(span.used * 100));
+      for (const group of span.categories) {
+        expect(group.children.reduce((sum,c) => sum + Math.round(c.amount * 100), 0)).toBe(Math.round(group.amount * 100));
+      }
+    }
+    const html = renderKpiBudgetPeriods([week]);
+    expect(html).toContain('Sans sous-catégorie');
+    expect(html).toContain('Patrimoine');
   });
 
   it('rejects an invalid date and keeps steering after every visible period in the same frame', () => {
