@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
   "commit": "fbffbbb7cb545036b1daf0e7d90164f2b4e1db98",
-  "snapshotFingerprint": "6ac9dc642c4474839feee0fdab8a6f005a50b0f06cb5893845c842bd08e63e12",
-  "generatedAt": "2026-12-03T06:18:00.998Z",
+  "snapshotFingerprint": "8bec1f8a182b24a50309c3c5c5d41abe14aea6cf2e9abdc41f7e002c282fc2df",
+  "generatedAt": "2026-12-03T06:20:58.269Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.403"

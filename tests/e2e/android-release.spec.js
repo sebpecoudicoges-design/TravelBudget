@@ -18,7 +18,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(page.locator('[data-i18n="release.edgeTypes"]')).toContainText('aucun déploiement serveur');
     await expect(page.locator('.hero-status-item').first()).toContainText(version);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await page.getByRole('button', { name: 'English', exact: true }).click();
     await expect(download).toContainText(`APK ${apkVersion}`);
     await expect(page.locator('[data-i18n="release.uploadSafety"]')).toContainText('no longer deletes');
     await expect(page.locator('[data-i18n="release.edgeTypes"]')).toContainText('no server deployment');
