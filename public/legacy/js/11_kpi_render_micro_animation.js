@@ -1242,6 +1242,7 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
         scopeValue: _scopeValForSelect,
         helpHtml: scopeHelpHTML,
         dateISO: displayDateISO,
+        applyLabel: T("common.apply"),
         esc: escapeHTML,
       }) || ""}
 
