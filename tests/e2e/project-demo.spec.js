@@ -18,7 +18,7 @@ for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']]) {
     await page.goto('/projet.html');
     await expect(page.locator('#video-demo video').first()).toHaveAttribute('controls', '');
     await expect(page.locator('#video-demo')).toBeVisible();
-    await page.getByRole('link', { name: 'Ouvrir la démo', exact: true }).click();
+    await page.getByRole('link', { name: 'Essayer la démo', exact: true }).click();
     const demo = page.locator('#demo');
     const value = name => demo.locator(`#demo-${name}`);
     await expect(value('amount')).toHaveValue('60');
@@ -221,7 +221,7 @@ for (const [width, colorScheme] of [[1440, 'dark'], [390, 'light']]) {
     await page.goto('/projet.html#lab');
     await expect(hub.locator('#demo-trip')).toBeVisible();
     await expect(hub.locator('#lab')).toHaveCount(1);
-    await page.locator('.hero').getByRole('link', { name: 'Voir la vidéo' }).click();
+    await hub.getByRole('link', { name: 'Voir la vidéo' }).click();
     await expect(page).toHaveURL(/#video-demo$/);
     expect(errors).toEqual([]);
     expect(unsafe).toEqual([]);
@@ -237,4 +237,26 @@ test('Android download and Play closed alpha are distinct in both languages', as
   await expect(page.locator('#app')).toContainText('They are separate installations.');
   await expect(page.locator('#trust')).toContainText('Closed alpha active');
   await expect(page.locator('main')).not.toContainText('BudgetPacker');
+});
+
+test('landing leads with a real product capture, with support material behind the project journal', async ({ page }) => {
+  for (const [width, lang, theme] of [[1440, 'fr', 'light'], [390, 'en', 'dark']]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.goto('/projet.html?lang=' + lang);
+    await expect(page.locator('.tb-product-shot img')).toBeVisible();
+    await expect.poll(() => page.locator('.tb-product-shot img').evaluate(img => img.naturalWidth)).toBeGreaterThan(900);
+    await expect(page.locator('#atlas')).toBeHidden();
+    await expect(page.locator('#alpha-title')).toBeVisible();
+    await page.locator('#faq summary').first().click();
+    await expect(page.locator('#faq details p').first()).toBeVisible();
+    await page.locator('#project-journal > summary').click();
+    await page.locator('.tb-journal-links a[href="#atlas"]').click();
+    await expect(page.locator('#atlas')).toBeVisible();
+    await expect(page).toHaveURL(/#atlas$/);
+    await page.reload();
+    await expect(page.locator('#atlas')).toBeVisible();
+    await expect(page.locator('#app [data-latest-apk]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 });
