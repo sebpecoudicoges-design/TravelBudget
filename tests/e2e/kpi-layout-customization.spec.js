@@ -1,0 +1,64 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block' });
+
+for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
+  test(`customizes the actual dashboard KPIs at ${width}px in ${theme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 920 });
+    await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    await page.goto('/?freeze=1');
+    await page.waitForFunction(() => window.__tbBootReady && window.__TB_BOOT_COMPLETED__);
+    await page.evaluate(theme => {
+      window.tbSetLang('fr');
+      Object.assign(window.state, {
+        user: { baseCurrency: 'EUR' },
+        activityDataLoaded: true, nutritionKpiDataLoaded: true, uiDateISO: '2026-12-08',
+        period: { id: 'demo', start: '2026-12-01', end: '2026-12-12', baseCurrency: 'EUR', dailyBudgetBase: 60 },
+        budgetSegments: [{ id: 'segment', periodId: 'demo', start: '2026-12-01', end: '2026-12-12', baseCurrency: 'EUR', dailyBudgetBase: 60 }],
+        wallets: [{ id: 'demo-cash', currency: 'EUR', balance: 1000 }],
+        transactions: [
+          { id: 'rent', label: 'Logement test', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 90,
+            dateStart: '2026-12-08', dateEnd: '2026-12-08', budgetDateStart: '2026-12-07', budgetDateEnd: '2026-12-09', payNow: false },
+          { id: 'outside', label: 'Hors budget', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 800,
+            dateStart: '2026-12-08', dateEnd: '2026-12-08', payNow: true, outOfBudget: true },
+        ],
+      });
+      window.recomputeAllocations();
+      window.showView('dashboard');
+      document.querySelector('#app-root').style.display = 'block';
+      document.querySelector('#auth-overlay').style.display = 'none';
+      document.body.classList.remove('tb-auth-visible');
+      document.body.classList.toggle('theme-dark', theme === 'dark');
+      window.renderKPI();
+    }, theme);
+    const root = page.locator('#kpi');
+    const p = id => root.locator('.tb-kpi-budget-period[data-tb-kpi-id="' + id + '"]');
+    const visible = () => root.locator('.tb-kpi-budget-period:not([hidden]) h4').allTextContents();
+    await expect(p('today').locator('.tb-kpi-available strong')).toHaveText('30 EUR');
+    await expect(p('week').locator('.tb-kpi-available strong')).toHaveText('270 EUR');
+    await expect(p('month').locator('.tb-kpi-available strong')).toHaveText('630 EUR');
+    await expect(p('week')).toContainText('90 EUR');
+    await p('week').locator('summary').click();
+    await expect(p('week').locator('.tb-kpi-spend-row')).toHaveCount(3);
+    await expect(root.locator('[data-kpi-steering]')).toBeVisible();
+    expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
+    expect(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await root.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+    await root.getByRole('checkbox', { name: 'Aujourd’hui', exact: true }).uncheck();
+    await root.getByRole('button', { name: 'Monter : Ce mois-ci', exact: true }).click();
+    expect(await visible()).toEqual(['Ce mois-ci', 'Cette semaine']);
+    await root.getByRole('checkbox', { name: 'Total wallets', exact: true }).uncheck();
+    await expect(root.locator('[data-tb-kpi-id=wallet]')).toBeHidden();
+    await page.evaluate(() => window.renderKPI());
+    await expect(root.locator('#kpiLayoutEditor')).toBeVisible();
+    expect(await visible()).toEqual(['Ce mois-ci', 'Cette semaine']);
+    await expect(root.locator('[data-tb-kpi-id=wallet]')).toBeHidden();
+    await expect(root.locator('#kpiFxCalcSwap')).toHaveCount(1);
+    await expect(root.locator('#kpiIncludeUnpaidToggle')).toHaveCount(1);
+    await root.getByRole('button', { name: 'Rétablir', exact: true }).click();
+    await root.getByRole('button', { name: 'Terminer', exact: true }).click();
+    expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
+    await expect(root.locator('[data-tb-kpi-id=wallet]')).toBeVisible();
+    await expect(root.locator('#kpiLayoutEditor')).toBeHidden();
+  });
+}
