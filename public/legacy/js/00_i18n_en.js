@@ -37,6 +37,7 @@
       "app.title": "TravelBudget",
       "app.subtitle": "Budget tracking while you travel",
       "top.theme": "Theme",
+      "common.apply": "Apply",
       "top.update_rates": "Update rates",
 
       // Navigation
@@ -814,7 +815,7 @@
       "transactions.documents.close": "Close",
       "transactions.documents.added": "Invoice added.",
       "transactions.documents.unlinked": "Link removed.",
-      "transactions.documents.uploading": "Uploading {count} file(s)...",
+      "transactions.documents.uploading": "Uploading ({count}). Keep this screen open until you see confirmation.",
       "transactions.documents.unlink_confirm": "Unlink this document from the transaction? The file will stay in Documents.",
       "transactions.documents.user_missing": "User not connected.",
       "transactions.night_insight": "This transport replaces an accommodation night: potential accommodation saving {amount}.",

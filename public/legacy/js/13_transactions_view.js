@@ -469,11 +469,12 @@ function _txEnsureShortcutsUI() {
   wrap.style.alignItems = "center";
   wrap.style.marginBottom = "10px";
 
-  const mkBtn = (label, onClick) => {
+  const mkBtn = (key, onClick) => {
     const b = document.createElement("button");
     b.className = "btn small";
     b.type = "button";
-    b.textContent = label;
+    b.dataset.t = key;
+    b.textContent = _txT(key);
     b.addEventListener("click", onClick);
     return b;
   };
@@ -484,24 +485,24 @@ function _txEnsureShortcutsUI() {
     renderTransactions();
   };
 
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.today"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.today", () => {
     const d = toLocalISODate(new Date());
     setRange(d, d);
   }));
 
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.days7"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.days7", () => {
     const end = new Date();
     const start = new Date();
     start.setDate(start.getDate() - 6);
     setRange(toLocalISODate(start), toLocalISODate(end));
   }));
 
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.trip"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.trip", () => {
     const t = (state?.travels || []).find(x => String(x.id) === String(state?.activeTravelId || ""));
     setRange(t?.start || state?.period?.start || "", t?.end || state?.period?.end || "");
   }));
 
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.all"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.all", () => {
     setRange("", "");
   }));
 
@@ -512,15 +513,15 @@ function _txEnsureShortcutsUI() {
   sep.textContent = "-";
   wrap.appendChild(sep);
 
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.paid"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.paid", () => {
     if (_txEl("f-pay")) _txEl("f-pay").value = "paid";
     renderTransactions();
   }));
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.unpaid"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.unpaid", () => {
     if (_txEl("f-pay")) _txEl("f-pay").value = "unpaid";
     renderTransactions();
   }));
-  wrap.appendChild(mkBtn(_txT("transactions.shortcut.all_m"), () => {
+  wrap.appendChild(mkBtn("transactions.shortcut.all_m", () => {
     if (_txEl("f-pay")) _txEl("f-pay").value = "all";
     renderTransactions();
   }));
@@ -1088,11 +1089,17 @@ async function _txDocUnlink(linkId){
   if (error) throw error;
 }
 
+const TB_TX_DOC_UPLOADS_PENDING = new Map();
+
 function _txDocRenderModal(txId, rows, message){
+  const uploadKey = String(txId);
+  const pendingCount = TB_TX_DOC_UPLOADS_PENDING.get(uploadKey);
+  if (pendingCount) message = _txDocT('transactions.documents.uploading', { count: pendingCount });
   _txDocEnsureStyles();
   const tx = _txDocFindTx(txId);
   const wrap = document.getElementById('tb-tx-doc-modal') || document.createElement('div');
   wrap.id = 'tb-tx-doc-modal';
+  wrap.dataset.txId = uploadKey;
   wrap.className = 'tb-tx-doc-backdrop';
   wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
 
@@ -1104,11 +1111,11 @@ function _txDocRenderModal(txId, rows, message){
     <div class="tb-tx-doc-modal" role="dialog" aria-modal="true">
       <h3>${_txDocEsc(_txDocT('transactions.documents.title'))}</h3>
       <p class="muted" style="font-size:13px;margin-top:-6px;">${_txDocEsc(title)}</p>
-      ${message ? `<div class="tb-tx-doc-msg">${_txDocEsc(message)}</div>` : ''}
+      ${message ? `<div class="tb-tx-doc-msg" role="status">${_txDocEsc(message)}</div>` : ''}
       <div class="tb-tx-doc-form">
         <strong>${_txDocEsc(_txDocT('transactions.documents.add'))}</strong>
         <input id="tb-tx-doc-file-input" class="tb-tx-doc-hidden-input" type="file" multiple accept="application/pdf,image/*" />
-        <button class="btn primary" type="button" id="tb-tx-doc-upload-btn">${_txDocEsc(_txDocT('transactions.documents.upload'))}</button>
+        <button class="btn primary" type="button" id="tb-tx-doc-upload-btn" ${pendingCount ? 'disabled' : ''}>${_txDocEsc(_txDocT('transactions.documents.upload'))}</button>
         <p class="muted" style="font-size:12px;margin:0;">${_txDocEsc(_txDocT('transactions.documents.upload_hint'))}</p>
       </div>
       <div class="tb-tx-doc-list">
@@ -1148,15 +1155,22 @@ ${source === 'trip'
     input._tbBound = true;
     input.addEventListener('change', async () => {
       const files = input.files;
-      if (!files || !files.length) return;
+      if (!files || !files.length || TB_TX_DOC_UPLOADS_PENDING.has(uploadKey)) return;
+      TB_TX_DOC_UPLOADS_PENDING.set(uploadKey, files.length);
       try {
-        _txDocRenderModal(txId, rows || [], _txDocT('transactions.documents.uploading', { count: files.length }));
+        _txDocRenderModal(txId, rows || []);
         await _txDocUploadAndLink(txId, files);
+        TB_TX_DOC_UPLOADS_PENDING.delete(uploadKey);
         try { TB_TX_DOC_COUNTS.map?.delete?.(String(txId)); } catch (_) {}
-        await window.tbTxDocOpen(txId, _txDocT('transactions.documents.added'));
+        if (wrap.isConnected && wrap.dataset.txId === uploadKey) {
+          await window.tbTxDocOpen(txId, _txDocT('transactions.documents.added'));
+        }
       } catch (e) {
+        TB_TX_DOC_UPLOADS_PENDING.delete(uploadKey);
         console.warn('[TB][tx-doc]', e);
-        _txDocRenderModal(txId, rows || [], e?.message || String(e));
+        if (wrap.isConnected && wrap.dataset.txId === uploadKey) {
+          _txDocRenderModal(txId, rows || [], e?.message || String(e));
+        }
       }
     });
   }

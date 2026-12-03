@@ -275,16 +275,16 @@ export function registerPwa() {
         || navigator.language
         || "fr"
       ).toLowerCase();
-      return lang.startsWith("en") ? "en" : "fr";
+      return lang.startsWith("en") ? "en" : lang.startsWith("es") ? "es" : "fr";
     } catch (_) {
       return "fr";
     }
   };
 
-  const setText = (selector, fr, en) => {
+  const setText = (selector, label) => {
     try {
       const el = globalThis.document.querySelector(selector);
-      if (el) el.textContent = getLang() === "en" ? en : fr;
+      if (el && el.textContent !== label) el.textContent = label;
     } catch (_) {}
   };
 
@@ -294,9 +294,14 @@ export function registerPwa() {
       const lang = getLang();
       globalThis.document.body.dataset.tbMobileLang = lang;
 
-      setText(".top-actions > button:nth-of-type(1)", "Theme", "Theme");
-      setText(".top-actions > button:nth-of-type(2)", "Taux", "Rates");
-      setText(".top-actions > button:nth-of-type(5)", "Sortir", "Logout");
+      const copy = {
+        fr: ["Thème", "Taux", "Sortir"],
+        en: ["Theme", "Rates", "Logout"],
+        es: ["Tema", "Tipos de cambio", "Salir"],
+      }[lang];
+      setText(".top-actions > button:nth-of-type(1)", copy[0]);
+      setText(".top-actions > button:nth-of-type(2)", copy[1]);
+      setText(".top-actions > button:nth-of-type(5)", copy[2]);
 
     } catch (_) {}
   };
@@ -353,6 +358,7 @@ export function registerPwa() {
   }
 
   globalThis.document.addEventListener("click", () => setTimeout(applyMobileCopy, 30), true);
+  (window.tbOnLangChange ||= []).push(applyMobileCopy);
   window.addEventListener("tb:language_changed", applyMobileCopy);
   window.addEventListener("languagechange", applyMobileCopy);
   setInterval(applyMobileCopy, 1200);

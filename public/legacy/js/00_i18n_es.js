@@ -900,7 +900,7 @@
     "transactions.documents.close": "Cerrar",
     "transactions.documents.added": "Factura añadida.",
     "transactions.documents.unlinked": "Vínculo eliminado.",
-    "transactions.documents.uploading": "Subiendo archivos: {count}…",
+    "transactions.documents.uploading": "Subiendo archivos ({count}). Mantén esta pantalla abierta hasta la confirmación.",
     "transactions.documents.unlink_confirm": "¿Desvincular este documento de la transacción? El archivo seguirá en Documentos.",
     "transactions.documents.user_missing": "No has iniciado sesión.",
     "transactions.night_insight": "Este trayecto sustituye una noche de alojamiento. Ahorro estimado: {amount}.",
