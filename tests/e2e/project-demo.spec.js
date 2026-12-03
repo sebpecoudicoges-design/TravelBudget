@@ -84,37 +84,61 @@ test('project timeline leads with verified dates and keeps version as secondary 
   await expect(page.locator('.release-pulse-card').first()).toContainText(formatted);
 });
 
-for (const width of [1440, 390]) {
-  test(`project closed alpha requests an email before the restricted Play opt-in (${width} px)`, async ({ page }) => {
+for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
+  test(`project closed alpha sends a native, localized request (${width}px, ${lang})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light', reducedMotion: 'reduce' });
     await page.goto('/projet.html');
+    await expect(page.locator('header').getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/');
+    await expect(page.locator('.hero').getByRole('link', { name: 'Ouvrir l’app web gratuite' })).toHaveAttribute('href', '/');
     await page.locator('.hero').getByRole('link', { name: 'Test Alpha fermé' }).click();
     await expect(page).toHaveURL(/#alpha-fermee$/);
     const section = page.locator('#alpha-fermee');
     await expect(section.getByRole('heading', { name: 'Test Alpha fermé sur Google Play' })).toBeInViewport();
-    await expect(section).toContainText('Le pays de ton compte Google Play doit être la France.');
-    await expect(section).toContainText('Test Alpha actif');
-    await expect(section).toContainText('Une fois ton compte Google autorisé');
-    await expect(section).toContainText('Ce lien ne t’ajoute pas à la liste des testeurs.');
-    const optIn = 'https://play.google.com/apps/testing/fr.pecloud.travelbudget';
-    await expect(section.getByRole('link', { name: 'Déjà autorisé ? Rejoindre sur Google Play' })).toHaveAttribute('href', optIn);
-    await expect(section.getByRole('link')).toHaveCount(2);
-    const request = section.getByRole('link', { name: 'Envoyer mon adresse Google Play' });
-    await expect(request).toHaveAttribute('href', /^mailto:seb\.pecoud\.icoges@gmail\.com\?subject=/);
-    expect(decodeURIComponent(await request.getAttribute('href'))).toContain('My Google Play account email');
-    await expect(section.locator('form, input, button')).toHaveCount(0);
-    await page.locator('[data-lang="en"]:visible').click();
-    await expect(section.getByRole('heading', { name: 'Google Play closed alpha test' })).toBeVisible();
-    await expect(section).toContainText('Your Google Play account country must be set to France.');
-    await expect(section).toContainText('Alpha test active');
-    await expect(section).toContainText('Once your Google account has access');
-    await expect(section.getByRole('link', { name: 'Send my Google Play email' })).toHaveAttribute('href', /^mailto:/);
-    await expect(section.getByRole('link', { name: 'Already approved? Join on Google Play' })).toHaveAttribute('href', optIn);
-    await expect(page.locator('#trust').getByRole('link', { name: 'Closed alpha test' })).toHaveAttribute('href', '#alpha-fermee');
+    const language = page.locator(`[data-lang="${lang}"]:visible`);
+    await expect(language.locator('img')).toHaveJSProperty('complete', true);
+    await language.click();
+    await expect(language).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(section).toContainText('10.5.405');
+    await expect(section).toContainText('6 / 14');
+    await expect(section.locator('time')).toHaveAttribute('datetime', '2026-12-03');
+    const target = lang === 'en' ? '/alpha-request-received' : '/alpha-demande-recue';
+    const submit = section.getByRole('button', { name: lang === 'en' ? 'Send my request' : 'Envoyer ma demande' });
+    const email = section.locator('#alpha-email');
+    const form = section.locator('form');
+    await expect(form).toHaveAttribute('action', new RegExp(`${target}$`));
+    await expect(form).toHaveAttribute('data-netlify', 'true');
+    await expect(form).toHaveAttribute('netlify-honeypot', 'bot-field');
+    await expect(section.locator('[data-alpha-privacy]')).toHaveAttribute('href', new RegExp(`#${lang}-alpha$`));
+    await expect(section.locator('a[href*="apps/testing"]')).toHaveAttribute('href', 'https://play.google.com/apps/testing/fr.pecloud.travelbudget');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    let received;
+    await page.route(`**${target}`, async route => {
+      expect(route.request().method()).toBe('POST');
+      received = Object.fromEntries(new URLSearchParams(route.request().postData()));
+      const copy = await route.fetch({ url: new URL(target + '.html', route.request().url()).href, method: 'GET' });
+      await route.fulfill({ response: copy });
+    });
+    await submit.click();
+    expect(received).toBeUndefined();
+    expect(await email.evaluate(el => el.validity.valueMissing)).toBe(true);
+    await email.fill('alpha-test@example.test');
+    await submit.click();
+    await expect(page).toHaveURL(new RegExp(`${target}$`));
+    await expect(page.getByRole('heading', { name: lang === 'en' ? 'Your request has been sent' : 'Ta demande a bien été envoyée' })).toBeVisible();
+    expect(received).toEqual({ 'form-name': 'travelbudget-alpha', language: lang, 'bot-field': '', email: 'alpha-test@example.test' });
   });
 }
+
+test('direct English project URL carries through to the privacy notice', async ({ page }) => {
+  await page.goto('/projet.html?lang=en#alpha-fermee');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.locator('[data-alpha-privacy]').click();
+  await expect(page.locator('#en-alpha')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
 
 for (const [width, colorScheme] of [[1440, 'dark'], [390, 'light']]) {
   test(`all project demos share the guided surface and keep the video together (${width}px, ${colorScheme})`, async ({ page, baseURL }) => {

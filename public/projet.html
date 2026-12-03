@@ -1292,6 +1292,7 @@
   </style>
   <link rel="stylesheet" href="/project-enhancements.css" />
   <link rel="stylesheet" href="/project-demo.css" />
+  <link rel="stylesheet" href="/project-alpha.css" />
 </head>
 <body>
   <header>
@@ -1314,46 +1315,37 @@
           <button class="theme-btn" type="button" data-project-theme="dark" title="Theme sombre" aria-label="Theme sombre">🌙</button>
         </div>
         <div class="lang-switch" aria-label="Language">
-          <button class="lang-btn active" type="button" data-lang="fr">FR</button>
-          <button class="lang-btn" type="button" data-lang="en">EN</button>
+          <button class="lang-btn active" type="button" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="true"><img class="lang-flag" src="/flag-fr.svg" width="18" height="12" alt="" /> FR</button>
+          <button class="lang-btn" type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false"><img class="lang-flag" src="/flag-en.svg" width="18" height="12" alt="" /> EN</button>
         </div>
-        <a class="btn primary" href="#demo" data-i18n="nav.cta">Tester la demo</a>
+        <a class="btn primary web-cta" href="/" data-i18n="auth.login">Se connecter</a>
       </div>
     </div>
   </header>
 
   <div class="lang-switch floating-lang" aria-label="Language">
-    <button class="lang-btn active" type="button" data-lang="fr">FR</button>
-    <button class="lang-btn" type="button" data-lang="en">EN</button>
+    <button class="lang-btn active" type="button" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="true"><img class="lang-flag" src="/flag-fr.svg" width="18" height="12" alt="" /> FR</button>
+    <button class="lang-btn" type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false"><img class="lang-flag" src="/flag-en.svg" width="18" height="12" alt="" /> EN</button>
   </div>
 
   <main>
     <section class="shell hero" id="top">
       <div>
-        <span class="eyebrow" data-i18n="hero.eyebrow">TravelBudget · Démo publique, données fictives</span>
-        <h1 data-i18n="hero.title">Ton budget, tes documents et tes objectifs. Un seul cockpit.</h1>
+        <span class="eyebrow" data-i18n="hero.eyebrow">Application web gratuite · Disponible maintenant</span>
+        <h1 data-i18n="hero.title">Ton budget de voyage, au même endroit.</h1>
         <p class="lead" data-i18n="hero.lead">
-          Une app modulaire pour relier cashflow, transactions, taux de change, documents, patrimoine, sport, alimentation, sommeil et charge de travail dans une lecture simple.
+          Suis ton budget par étape, garde un œil sur tes dépenses en plusieurs devises et partage les frais avec tes compagnons de voyage.
         </p>
         <div class="hero-actions">
-          <a class="btn primary" href="#demo" data-i18n="hero.primary">Ouvrir la démo</a>
+          <a class="btn primary" href="/" data-i18n="hero.web">Ouvrir l’app web gratuite</a>
+          <a class="btn" href="#demo" data-i18n="hero.primary">Ouvrir la démo</a>
           <a class="btn" href="#video-demo" data-i18n="demo.video.cta">Voir la vidéo</a>
-          <a class="btn" href="#app" data-i18n="hero.secondary">Telecharger l'APK</a>
           <a class="btn" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a>
         </div>
         <p class="hero-note" data-i18n="hero.note">La page ci-dessous ne charge aucune donnee personnelle : elle montre le produit, les modules et la logique technique.</p>
-        <div class="auth-entry">
-          <div>
-            <strong data-i18n="auth.title">Accéder à l’app complète</strong>
-            <span data-i18n="auth.body">Les démos sont publiques. Pour synchroniser tes données, crée un compte ou connecte-toi.</span>
-          </div>
-          <div class="auth-entry-actions">
-            <a class="btn compact primary" href="/" data-i18n="auth.title">Accéder à l’app complète</a>
-          </div>
-        </div>
-        <div class="hero-status" aria-label="Statut du projet">
+        <div class="hero-status" aria-label="Statut du projet" data-i18n-aria="status.label">
           <div class="hero-status-item"><small data-i18n="status.release">Version web</small><strong>10.5.403</strong></div>
-          <div class="hero-status-item"><small data-i18n="status.mobile">Android</small><strong data-i18n="status.mobile.value">APK de test</strong></div>
+          <div class="hero-status-item"><small data-i18n="status.mobile">Android</small><strong data-i18n="status.mobile.value">Alpha fermée</strong></div>
           <a class="hero-status-item owner" href="https://pecloud.fr/" target="_blank" rel="noopener noreferrer"><small data-i18n="status.owner">Projet par</small><strong>Pecloud ↗</strong></a>
         </div>
       </div>
@@ -2011,22 +2003,35 @@
           <h2 id="alpha-title" data-i18n="alpha.title">Test Alpha fermé sur Google Play</h2>
           <p data-i18n="alpha.intro">Aide à tester TravelBudget sur Android avant sa sortie. Cette première phase se déroule en France.</p>
         </div>
-        <div class="trust-hub">
-          <div class="trust-head">
-            <div>
-              <h3 data-i18n="alpha.eligibility">Pour participer</h3>
-              <ul>
-                <li data-i18n="alpha.device">Utilise un téléphone Android avec Google Play.</li>
-                <li data-i18n="alpha.country">Le pays de ton compte Google Play doit être la France.</li>
-              </ul>
-            </div>
+        <div class="alpha-layout">
+          <div class="alpha-panel">
+            <span class="eyebrow" data-i18n="alpha.status">Alpha active · Android</span>
+            <h3 data-i18n="alpha.progress">Avancement du test</h3>
+            <dl class="alpha-metrics">
+              <div><dt data-i18n="alpha.version">Version testée via Google Play</dt><dd>10.5.405</dd></div>
+              <div><dt data-i18n="alpha.testers">Testeurs inscrits sur Google Play</dt><dd>12</dd></div>
+              <div><dt data-i18n="alpha.days">Jours d’inscription continue</dt><dd>6 / 14</dd></div>
+            </dl>
+            <p class="alpha-context"><span data-i18n="alpha.checked">Relevé du</span> <time datetime="2026-12-03" data-i18n="alpha.date">3 décembre 2026</time>.</p>
+            <p class="alpha-context" data-i18n="alpha.milestone">Le seuil de 12 testeurs est atteint. Il reste 8 jours si les inscriptions restent continues. Android n’est pas encore ouvert au public sur Google Play.</p>
+            <p class="alpha-context"><span data-i18n="alpha.target">Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.</span> <a href="https://support.google.com/googleplay/android-developer/answer/14151465" data-i18n="alpha.rules">Voir les conditions</a></p>
           </div>
-          <div class="alpha-status">
-            <span class="eyebrow" data-i18n="alpha.status">Test Alpha actif</span>
-            <p data-i18n="alpha.request">Envoie l’adresse e-mail de ton compte Google Play pour que je puisse l’ajouter à la liste des testeurs.</p>
-            <a class="btn primary" href="mailto:seb.pecoud.icoges@gmail.com?subject=TravelBudget%20%C2%B7%20Demande%20test%20Google%20Play&amp;body=Bonjour%2C%0A%0AJe%20souhaite%20participer%20au%20test%20ferm%C3%A9%20TravelBudget.%0AAdresse%20de%20mon%20compte%20Google%20Play%20%2F%20My%20Google%20Play%20account%20email%3A%20%0A%0AMerci%20%21" data-i18n="alpha.requestCta">Envoyer mon adresse Google Play</a>
-            <p data-i18n="alpha.access">Une fois ton compte Google autorisé, connecte-toi avec cette même adresse et ouvre le lien Play. Ce lien ne t’ajoute pas à la liste des testeurs.</p>
-            <a class="btn" href="https://play.google.com/apps/testing/fr.pecloud.travelbudget" data-i18n="alpha.join">Déjà autorisé ? Rejoindre sur Google Play</a>
+          <div class="alpha-panel">
+            <h3 data-i18n="alpha.eligibility">Demander à rejoindre l’Alpha</h3>
+            <p data-i18n="alpha.device">Il te faut un téléphone Android et un compte Google Play dont le pays est la France.</p>
+            <form class="alpha-form" name="travelbudget-alpha" method="POST" action="/alpha-demande-recue" data-netlify="true" netlify-honeypot="bot-field">
+              <input type="hidden" name="form-name" value="travelbudget-alpha" />
+              <input type="hidden" name="language" value="fr" />
+              <p hidden><label>Leave this field empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+              <label for="alpha-email" data-i18n="alpha.email">Adresse e-mail de ton compte Google Play</label>
+              <input id="alpha-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" required maxlength="254" aria-describedby="alpha-help" />
+              <p id="alpha-help" class="alpha-context"><span data-i18n="alpha.request">Cette adresse sert uniquement à traiter ta demande et à t’inviter au test, sans inscription automatique.</span> <a href="/privacy.html#fr-alpha" data-alpha-privacy data-i18n="footer.privacy">Confidentialité</a></p>
+              <button type="submit" class="btn primary" data-i18n="alpha.requestCta">Envoyer ma demande</button>
+            </form>
+            <div class="alpha-invited">
+              <p class="alpha-context" data-i18n="alpha.access">Déjà ajouté à la liste ? Ouvre Google Play avec le même compte pour accepter l’invitation.</p>
+              <a class="btn" href="https://play.google.com/apps/testing/fr.pecloud.travelbudget" data-i18n="alpha.join">Rejoindre le test sur Google Play</a>
+            </div>
           </div>
         </div>
       </div>
@@ -2110,22 +2115,33 @@
           "alpha.link": "Test Alpha fermé",
           "alpha.title": "Test Alpha fermé sur Google Play",
           "alpha.intro": "Aide à tester TravelBudget sur Android avant sa sortie. Cette première phase se déroule en France.",
-          "alpha.eligibility": "Pour participer",
-          "alpha.device": "Utilise un téléphone Android avec Google Play.",
-          "alpha.country": "Le pays de ton compte Google Play doit être la France.",
-          "alpha.status": "Test Alpha actif",
-          "alpha.request": "Envoie l’adresse e-mail de ton compte Google Play pour que je puisse l’ajouter à la liste des testeurs.",
-          "alpha.requestCta": "Envoyer mon adresse Google Play",
-          "alpha.access": "Une fois ton compte Google autorisé, connecte-toi avec cette même adresse et ouvre le lien Play. Ce lien ne t’ajoute pas à la liste des testeurs.",
-          "alpha.join": "Déjà autorisé ? Rejoindre sur Google Play",
+          "alpha.eligibility": "Demander à rejoindre l’Alpha",
+          "alpha.device": "Il te faut un téléphone Android et un compte Google Play dont le pays est la France.",
+          "alpha.status": "Alpha active · Android",
+          "alpha.progress": "Avancement du test",
+          "alpha.version": "Version testée via Google Play",
+          "alpha.testers": "Testeurs inscrits sur Google Play",
+          "alpha.days": "Jours d’inscription continue",
+          "alpha.checked": "Relevé du",
+          "alpha.date": "3 décembre 2026",
+          "alpha.milestone": "Le seuil de 12 testeurs est atteint. Il reste 8 jours si les inscriptions restent continues. Android n’est pas encore ouvert au public sur Google Play.",
+          "alpha.target": "Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.",
+          "alpha.rules": "Voir les conditions",
+          "alpha.email": "Adresse e-mail de ton compte Google Play",
+          "alpha.request": "Cette adresse sert uniquement à traiter ta demande et à t’inviter au test, sans inscription automatique.",
+          "alpha.requestCta": "Envoyer ma demande",
+          "alpha.access": "Déjà ajouté à la liste ? Ouvre Google Play avec le même compte pour accepter l’invitation.",
+          "alpha.join": "Rejoindre le test sur Google Play",
+          "hero.web": "Ouvrir l’app web gratuite",
+          "status.label": "Statut du projet",
           "nav.demo": "Demo", "nav.workflow": "Parcours", "nav.atlas": "Atlas", "nav.app": "App", "nav.privacy": "Confidentialite", "nav.tech": "Technique", "nav.cta": "Tester la demo",
           "hero.eyebrow": "TravelBudget · Démo publique, données fictives",
-          "hero.title": "Ton budget, tes documents et tes objectifs. Un seul cockpit.",
-          "hero.lead": "Une app modulaire pour relier cashflow, transactions, taux de change, documents, patrimoine, sport, alimentation, sommeil et charge de travail dans une lecture simple.",
+          "hero.title": "Ton budget de voyage, au même endroit.",
+          "hero.lead": "Suis ton budget par étape, garde un œil sur tes dépenses en plusieurs devises et partage les frais avec tes compagnons de voyage.",
           "hero.primary": "Ouvrir la démo", "hero.secondary": "Telecharger l'APK", "hero.apk": "App Android",
           "hero.note": "La page ci-dessous ne charge aucune donnee personnelle : elle montre le produit, les modules et la logique technique.",
           "auth.title": "Accéder à l’app complète", "auth.body": "Les démos sont publiques. Pour synchroniser tes données, crée un compte ou connecte-toi.", "auth.signup": "Creer un compte", "auth.login": "Se connecter",
-          "status.release": "Version web", "status.mobile": "Android", "status.mobile.value": "APK de test", "status.owner": "Projet par",
+          "status.release": "Version web", "status.mobile": "Android", "status.mobile.value": "Alpha fermée", "status.owner": "Projet par",
           "mock.cashflow": "Cashflow estime", "mock.signal": "Signal du jour", "mock.projection": "Projection", "mock.feed": "Flux recent",
           "demo.hub.step": "Choisis une démo",
           "demo.video.trip": "Partager une dépense",
@@ -2392,28 +2408,39 @@
           "tech.data.title": "Donnees et securite", "tech.auth": "Supabase Auth gere email, mot de passe, Google OAuth et redirections mobile/web.", "tech.rls": "Les tables exposees restent filtrees par utilisateur ou membership Trip.", "tech.rpc": "Les actions sensibles passent par des fonctions controlees : invitations, acceptations, validations.", "tech.storage": "Documents, preuves et APK versionnees sont stockes dans des buckets dedies.",
           "tech.delivery.title": "Build, mobile et fiabilite", "tech.vite": "Build statique rapide, page projet autonome et assets synchronises vers Android.", "tech.apkflow": "Le script nettoie les APK locaux avant sync, verifie les assets puis upload la release.", "tech.offline": "Lecture locale et actions en attente reduisent les blocages terrain.", "tech.tests": "Vitest couvre les regles metier : transactions, documents, Trip, FX, inbox et wallet.",
           "cta.title": "À toi de jouer.", "cta.body": "Les démos publiques fonctionnent sans compte et utilisent uniquement des données fictives.", "cta.button": "Rejouer la demo",
-          "footer": "TravelBudget · Démo publique interactive", "footer.privacy": "Confidentialite", "footer.owner": "Projet de"
+          "footer": "TravelBudget · Démo publique interactive", "footer.privacy": "Confidentialité", "footer.owner": "Projet de"
         },
         en: {
           "alpha.link": "Closed alpha test",
           "alpha.title": "Google Play closed alpha test",
           "alpha.intro": "Help test TravelBudget on Android before launch. This first phase is running in France.",
-          "alpha.eligibility": "Who can join",
-          "alpha.device": "Use an Android phone with Google Play.",
-          "alpha.country": "Your Google Play account country must be set to France.",
-          "alpha.status": "Alpha test active",
-          "alpha.request": "Send the email address for your Google Play account so I can add it to the tester list.",
-          "alpha.requestCta": "Send my Google Play email",
-          "alpha.access": "Once your Google account has access, sign in with that same email address and open the Google Play link. The link does not add your account to the tester list.",
-          "alpha.join": "Already approved? Join on Google Play",
+          "alpha.eligibility": "Request access to the alpha",
+          "alpha.device": "You need an Android phone and a Google Play account with France as its country.",
+          "alpha.status": "Active alpha · Android",
+          "alpha.progress": "Testing progress",
+          "alpha.version": "Version verified on Google Play",
+          "alpha.testers": "Testers opted in on Google Play",
+          "alpha.days": "Days of continuous opt-in",
+          "alpha.checked": "Snapshot from",
+          "alpha.date": "3 December 2026",
+          "alpha.milestone": "The 12-tester threshold has been reached. Eight days remain if testers stay enrolled. The Android app is not yet public on Google Play.",
+          "alpha.target": "Google Play requirement: at least 12 testers opted in continuously for 14 days.",
+          "alpha.rules": "View the requirements",
+          "alpha.email": "Email address for your Google Play account",
+          "alpha.request": "This address is only used to process your request and invite you to the test. Submitting doesn’t automatically enroll you.",
+          "alpha.requestCta": "Send my request",
+          "alpha.access": "Already on the list? Open Google Play with the same account to accept the invitation.",
+          "alpha.join": "Join the test on Google Play",
+          "hero.web": "Open the free web app",
+          "status.label": "Project status",
           "nav.demo": "Demo", "nav.workflow": "Journeys", "nav.atlas": "Atlas", "nav.app": "App", "nav.privacy": "Privacy", "nav.tech": "Tech", "nav.cta": "Try the demo",
-          "hero.eyebrow": "TravelBudget · Public demo, fictional data",
-          "hero.title": "Your budget, documents and goals. One cockpit.",
-          "hero.lead": "A modular app connecting cashflow, transactions, exchange-rate analysis, conversions, documents, assets, sport, nutrition, sleep and work load.",
+          "hero.eyebrow": "Free web app · Available now",
+          "hero.title": "Your travel budget, all in one place.",
+          "hero.lead": "Track your budget for each leg, see spending across currencies, and split expenses with the people you travel with.",
           "hero.primary": "Open the demo", "hero.secondary": "Download APK", "hero.apk": "Android app",
           "hero.note": "This page loads no personal data: it presents the product, modules and technical logic.",
           "auth.title": "Open the full app", "auth.body": "The demo is public. To sync your own data, create an account or sign in.", "auth.signup": "Create account", "auth.login": "Sign in",
-          "status.release": "Web version", "status.mobile": "Android", "status.mobile.value": "Test APK", "status.owner": "A project by",
+          "status.release": "Web version", "status.mobile": "Android", "status.mobile.value": "Closed alpha", "status.owner": "A project by",
           "mock.cashflow": "Estimated cashflow", "mock.signal": "Today's signal", "mock.projection": "Projection", "mock.feed": "Recent feed",
           "demo.hub.step": "Choose a demo",
           "demo.video.trip": "Split an expense",
@@ -2679,6 +2706,7 @@
       }[char]));
 
       function applyLang(lang) {
+        if (lang !== "fr" && lang !== "en") return;
         state.lang = lang;
         document.documentElement.lang = lang;
         document.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -2690,7 +2718,16 @@
             el.textContent = t(key);
           }
         });
-        document.querySelectorAll("[data-lang]").forEach((btn) => btn.classList.toggle("active", btn.dataset.lang === lang));
+        document.querySelectorAll("[data-lang]").forEach((btn) => {
+          const selected = btn.dataset.lang === lang;
+          btn.classList.toggle("active", selected);
+          btn.setAttribute("aria-pressed", String(selected));
+        });
+        document.querySelectorAll("[data-i18n-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
+        const alphaForm = document.forms.namedItem("travelbudget-alpha");
+        alphaForm.elements.namedItem("language").value = lang;
+        alphaForm.action = lang === "en" ? "/alpha-request-received" : "/alpha-demande-recue";
+        document.querySelector("[data-alpha-privacy]").href = "/privacy.html#" + lang + "-alpha";
         renderAtlas();
         renderReleaseTimeline();
       }
@@ -3088,8 +3125,13 @@
         };
       }
 
-      document.querySelectorAll("[data-lang]").forEach((btn) => btn.addEventListener("click", () => applyLang(btn.dataset.lang)));
-      applyLang("fr");
+      document.querySelectorAll("[data-lang]").forEach((btn) => btn.addEventListener("click", () => {
+        applyLang(btn.dataset.lang);
+        const url = new URL(window.location.href);
+        url.searchParams.set("lang", state.lang);
+        window.history.replaceState(null, "", url);
+      }));
+      applyLang(new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "fr");
       loadPublicAtlasMeta();
     })();
 </script>

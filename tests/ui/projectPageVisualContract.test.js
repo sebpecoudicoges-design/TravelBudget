@@ -54,9 +54,14 @@ describe('public project page visual contract', () => {
     const page = read('public/projet.html');
     const styles = read('public/project-enhancements.css');
 
-    expect(page).toContain('Ton budget, tes documents et tes objectifs. Un seul cockpit.');
-    expect(page).toContain('Your budget, documents and goals. One cockpit.');
+    expect(page).toContain('Ton budget de voyage, au même endroit.');
+    expect(page).toContain('Your travel budget, all in one place.');
     expect(page).toContain('class="hero-status"');
+    expect(page).toContain('class="btn primary web-cta" href="/"');
+    expect(page).toContain('href="/" data-i18n="hero.web"');
+    expect(page).toContain('src="/flag-fr.svg"');
+    expect(page).toContain('src="/flag-en.svg"');
+    expect(read('public/project-alpha.css')).toContain('.nav-actions > .web-cta');
     expect(page).toContain('data-i18n="status.release"');
     expect(page).toContain('data-i18n="status.mobile"');
     expect(page).toContain('class="hero-status-item owner"');
