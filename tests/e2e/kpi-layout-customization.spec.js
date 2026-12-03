@@ -17,9 +17,15 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
         budgetSegments: [{ id: 'segment', periodId: 'demo', start: '2026-12-01', end: '2026-12-12', baseCurrency: 'EUR', dailyBudgetBase: 60 }],
         wallets: [{ id: 'demo-cash', currency: 'EUR', balance: 1000 }],
         transactions: [
-          { id: 'rent', label: 'Logement test', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 90,
+          { id: 'rent', label: 'Logement test', category: 'Logement', subcategory: 'Hôtel', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 90,
             dateStart: '2026-12-08', dateEnd: '2026-12-08', budgetDateStart: '2026-12-07', budgetDateEnd: '2026-12-09', payNow: false },
-          { id: 'outside', label: 'Hors budget', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 800,
+          { id: 'camp', label: 'Camping test', category: 'Logement', subcategory: 'Camping', type: 'expense',
+            walletId: 'demo-cash', currency: 'EUR', amount: 15, dateStart: '2026-12-08', dateEnd: '2026-12-08', payNow: true },
+          { id: 'bus', label: 'Bus test', category: 'Transport', type: 'expense',
+            walletId: 'demo-cash', currency: 'EUR', amount: 5, dateStart: '2026-12-08', dateEnd: '2026-12-08', payNow: true },
+          { id: 'food', label: 'Repas test', category: 'Alimentation', subcategory: 'Restaurant', type: 'expense',
+            walletId: 'demo-cash', currency: 'EUR', amount: 18, dateStart: '2026-12-02', dateEnd: '2026-12-02', payNow: true },
+          { id: 'outside', label: 'Hors budget', category: 'Exclue', type: 'expense', walletId: 'demo-cash', currency: 'EUR', amount: 800,
             dateStart: '2026-12-08', dateEnd: '2026-12-08', payNow: true, outOfBudget: true },
         ],
       });
@@ -34,12 +40,22 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     const root = page.locator('#kpi');
     const p = id => root.locator('.tb-kpi-budget-period[data-tb-kpi-id="' + id + '"]');
     const visible = () => root.locator('.tb-kpi-budget-period:not([hidden]) h4').allTextContents();
-    await expect(p('today').locator('.tb-kpi-available strong')).toHaveText('30 EUR');
-    await expect(p('week').locator('.tb-kpi-available strong')).toHaveText('270 EUR');
-    await expect(p('month').locator('.tb-kpi-available strong')).toHaveText('630 EUR');
-    await expect(p('week')).toContainText('90 EUR');
-    await p('week').locator('summary').click();
-    await expect(p('week').locator('.tb-kpi-spend-row')).toHaveCount(3);
+    await expect(p('today').locator('.tb-kpi-available strong')).toHaveText('10 EUR');
+    await expect(p('week').locator('.tb-kpi-available strong')).toHaveText('250 EUR');
+    await expect(p('month').locator('.tb-kpi-available strong')).toHaveText('592 EUR');
+    await expect(p('week')).toContainText('110 EUR');
+    await p('week').locator('.tb-kpi-spend-detail > summary').click();
+    const lodging = p('week').locator('.tb-kpi-category').filter({ hasText: 'Logement' });
+    await expect(lodging.locator(':scope > summary')).toContainText('105 EUR');
+    await expect(lodging.getByText('Camping')).toBeHidden();
+    await lodging.locator(':scope > summary').click();
+    await expect(lodging.getByText('Camping')).toBeVisible();
+    await expect(lodging.getByText('90 EUR')).toBeVisible();
+    await expect(lodging.getByText('15 EUR')).toBeVisible();
+    await expect(p('week')).not.toContainText('Alimentation');
+    await expect(p('month')).not.toContainText('Exclue');
+    await p('month').locator('.tb-kpi-spend-detail > summary').click();
+    await expect(p('month').locator('.tb-kpi-category').filter({ hasText: 'Alimentation' })).toBeVisible();
     await expect(root.locator('[data-kpi-steering]')).toBeVisible();
     expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
     expect(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

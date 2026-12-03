@@ -274,12 +274,19 @@ export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDet
   const t = kpiLayoutLabels(language);
   const f = new Intl.NumberFormat({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR', { maximumFractionDigits: 2 });
   const amount = (value, currency) => value == null ? '—' : f.format(value) + ' ' + defaultEsc(currency);
+  const [uncategorized, noSubcategory, assets] = {
+    fr: ['Sans catégorie', 'Sans sous-catégorie', 'Patrimoine'],
+    en: ['Uncategorized', 'No subcategory', 'Assets'],
+    es: ['Sin categoría', 'Sin subcategoría', 'Patrimonio'],
+  }[language] || ['Sans catégorie', 'Sans sous-catégorie', 'Patrimoine'];
   return periods.map(period => {
-    const { id, label, range, budget, used, remaining, currency, days, missing } = period;
-    const byDay = days.filter(day => day.used !== 0).map(day =>
-      `<div class="tb-kpi-spend-row"><span>${defaultEsc(day.label)}</span><b>${amount(day.used, day.currency)}</b></div>`
-    ).join('');
-    const detail = id === 'today' ? (todayDetailsHtml || t.noSpending) : (byDay || t.noSpending);
+    const { id, label, range, budget, used, remaining, currency, categories, missing } = period;
+    const breakdown = categories.map(group => {
+      const name = group.label === true ? assets : group.label || uncategorized;
+      const line = (label, value) => `<span>${defaultEsc(label)}</span><b>${amount(value, group.currency)}</b>`;
+      return `<details class="tb-kpi-category"><summary>${line(name, group.amount)}</summary>${group.children.map(sub => `<div class="tb-kpi-spend-row">${line(sub.label || noSubcategory, sub.amount)}</div>`).join('')}</details>`;
+    }).join('');
+    const detail = id === 'today' ? (todayDetailsHtml || t.noSpending) : (breakdown || t.noSpending);
     const pct = budget > 0 ? Math.min(100, Math.max(0, 100 * used / budget)) : 0;
     return `<article class="tb-kpi-budget-period"${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong${remaining < 0 ? ' class="tb-kpi-over-budget"' : ''}>${amount(remaining, currency)}</strong><span class="muted">${t.available}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
   }).join('');

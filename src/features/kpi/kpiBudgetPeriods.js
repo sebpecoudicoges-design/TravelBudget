@@ -14,8 +14,34 @@ function shiftDays(date, days) {
   return next;
 }
 
+// Round at the display boundary, carrying fractions within each currency.
+function roundedCategories(buckets) {
+  const cents = value => Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100);
+  return [...buckets].flatMap(([currency, categories]) => {
+    let total = 0;
+    return [...categories].map(([label, values]) => {
+      const before = cents(total);
+      const children = [...values].map(([name, raw]) => {
+        const prior = cents(total);
+        total += raw;
+        return { label: name, amount: (cents(total) - prior) / 100 };
+      });
+      return { label, currency, amount: (cents(total) - before) / 100, children };
+    });
+  });
+}
+
+function addCategory(buckets, currency, category, subcategory, amount) {
+  if (!amount) return;
+  if (!buckets.has(currency)) buckets.set(currency, new Map());
+  const categories = buckets.get(currency);
+  if (!categories.has(category)) categories.set(category, new Map());
+  const children = categories.get(category);
+  children.set(subcategory, (children.get(subcategory) || 0) + amount);
+}
+
 export function kpiBudgetPeriods({
-  dateISO, language = 'fr', currency, getDaily, includesDate, convert,
+  dateISO, language = 'fr', currency, getDaily, includesDate, convert, transactions = [],
 } = {}) {
   const anchor = new Date(dateISO + 'T00:00:00Z');
   if (!Number.isFinite(anchor.getTime()) || isoDate(anchor) !== dateISO || !getDaily || !includesDate) return [];
@@ -28,14 +54,16 @@ export function kpiBudgetPeriods({
   const locale = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR';
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const dayRows = new Map();
+  const byId = new Map(transactions.filter(tx => tx?.id != null).map(tx => [String(tx.id), tx]));
   return defs.map(([id, labels], index) => {
     const [start, end] = ranges[index];
     const result = {
       id, label: labels[language] || labels.fr, currency,
       range: index === 0 ? dateFormat.format(start) : (dateFormat.formatRange?.(start, end) || dateFormat.format(start) + ' – ' + dateFormat.format(end)),
-      budget: 0, used: 0, remaining: 0, days: [], missing: [], dayDetails: [],
+      budget: 0, used: 0, remaining: 0, categories: [], missing: [],
     };
-    const missing = new Set();
+    const missing = new Set(), buckets = new Map();
+    let includedDays = 0;
     for (let d = start; d <= end; d = shiftDays(d, 1)) {
       const day = isoDate(d);
       if (!dayRows.has(day)) {
@@ -48,7 +76,7 @@ export function kpiBudgetPeriods({
       }
       const { info, from, fx } = dayRows.get(day);
       if (!info) continue;
-      if (index === 0) result.dayDetails = Array.isArray(info.rows) ? info.rows : [];
+      includedDays++;
       const valid = Number.isFinite(fx) && fx > 0;
       if (!valid && (info.daily !== 0 || info.used !== 0)) missing.add(from);
       const used = valid ? (Number(info.used) || 0) * fx : Number(info.used) || 0;
@@ -56,10 +84,25 @@ export function kpiBudgetPeriods({
         result.budget += (Number(info.daily) || 0) * fx;
         result.used += used;
       }
-      result.days.push({ label: dateFormat.format(d), used, currency: valid ? currency : from });
+      if (index === 0) continue; // The daily card keeps its transaction-by-transaction detail.
+      const displayCurrency = valid ? currency : from;
+      const factor = valid ? fx : 1;
+      let classified = 0;
+      for (const row of info.rows || []) {
+        const tx = row.txId == null ? null : byId.get(String(row.txId));
+        const amount = (Number(row.amountBase) || 0) * factor;
+        classified += amount;
+        addCategory(buckets, displayCurrency,
+          row.assetBudget ? true : String(tx?.category || '').trim(),
+          String(tx?.subcategory || '').trim(), amount);
+      }
+      if (Math.abs(used - classified) > 1e-9) {
+        addCategory(buckets, displayCurrency, '', '', used - classified);
+      }
     }
     result.missing = [...missing];
-    if (result.missing.length || !result.days.length) {
+    result.categories = roundedCategories(buckets);
+    if (result.missing.length || !includedDays) {
       result.budget = result.used = result.remaining = null;
     } else {
       result.remaining = result.budget - result.used;
