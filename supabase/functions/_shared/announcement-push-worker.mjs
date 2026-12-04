@@ -10,7 +10,7 @@ export async function runAnnouncementPushBatch({ claim, send, finish }) {
         const out = await send({
           user_id: row.user_id,
           title: "TravelBudget",
-          body: "Une nouvelle annonce est disponible. Ouvre Notifications pour la lire.",
+          body: "Une nouvelle annonce est disponible. Consulte les annonces dans TravelBudget.",
           source: "admin_announcement",
           view: "notifications",
           notification_key: `announcement:${row.campaign_id}`,

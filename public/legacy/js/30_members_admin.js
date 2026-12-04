@@ -67,7 +67,7 @@ function _ensureMembersAdminDOM() {
 
       <div class="card" style="margin-top:12px;">
         <h3>Annonces TravelBudget</h3>
-        <p class="muted">Annonce dans Notifications, avec alerte Android facultative pour les comptes qui l’ont activée.</p>
+        <p class="muted">Annonce dans le tableau de bord, avec alerte Android facultative pour les comptes qui l’ont activée.</p>
         <form id="admin-announcement" class="form-row">
           <div class="field"><label for="aa-target">Destinataires</label><select id="aa-target" name="target">
             <option value="test">Test : mon compte</option><option value="admins">Administrateurs</option><option value="all">Tous les comptes (web et Android)</option>
@@ -77,7 +77,7 @@ function _ensureMembersAdminDOM() {
           <div class="field"><label for="aa-body">Message</label><textarea id="aa-body" name="body" rows="3" maxlength="500" required></textarea></div>
           <div class="field"><label for="aa-url">Lien HTTPS facultatif</label><input id="aa-url" type="url" name="url" maxlength="2048"></div>
           <div class="field"><label for="aa-label">Texte du lien</label><input id="aa-label" name="linkLabel" maxlength="60" placeholder="Cliquer ici"></div>
-          <label><input type="checkbox" name="android"> Ajouter une alerte système Android (message neutre, ouvre Notifications)</label>
+          <label><input type="checkbox" name="android"> Ajouter une alerte système Android (message neutre, ouvre Annonces)</label>
           <p><button class="btn" type="submit">Vérifier et prévisualiser</button></p>
           <div data-aa-preview hidden class="field" style="overflow-wrap:anywhere">
             <strong data-aa-title></strong><p data-aa-body></p><small data-aa-link></small>
@@ -202,7 +202,7 @@ function bindAdminAnnouncement(form) {
       form.reset();
       resetPreview();
       status.textContent = data.status === "archived" ? "Cette annonce a déjà été publiée puis archivée."
-        : `Publié dans Notifications pour ${data.in_app} compte(s). ${data.android_queued} alerte(s) Android en file pour le prochain passage horaire (ou les suivants si nécessaire).`;
+        : `Publié dans Annonces pour ${data.in_app} compte(s). ${data.android_queued} alerte(s) Android en file pour le prochain passage horaire (ou les suivants si nécessaire).`;
       void adminRefreshMobileNotifications();
     } catch (_) {
       status.textContent = "Publication non confirmée. Réutilise le même bouton pour vérifier sans doublon.";

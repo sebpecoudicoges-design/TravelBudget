@@ -93,7 +93,7 @@ try {
 
   Push-Location "android"
   try {
-    Invoke-CheckedAndroidCommand -Command ".\gradlew.bat" -Arguments @("clean", "bundleRelease")
+    Invoke-CheckedAndroidCommand -Command ".\gradlew.bat" -Arguments @("clean", "bundleRelease", "-PtbEnableR8=true")
   } finally {
     Pop-Location
   }
@@ -106,6 +106,22 @@ try {
     throw "AAB genere introuvable: $SourceBundle"
   }
 
+  $MappingPath = Join-Path $ProjectRoot "android\app\build\outputs\mapping\release\mapping.txt"
+  if (!(Test-Path -LiteralPath $MappingPath) -or !(Select-String -LiteralPath $MappingPath -Pattern '^(.+) -> (?!\1:)[^ :]+:$' -Quiet)) {
+    throw "R8: aucune classe obfusquee detectee. L'AAB n'est pas pret a etre distribue."
+  }
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $Archive = [System.IO.Compression.ZipFile]::OpenRead($SourceBundle)
+  try {
+    $Metadata = @($Archive.Entries | Where-Object { $_.FullName -like 'BUNDLE-METADATA/*' })
+    if (!($Metadata | Where-Object { $_.Name -in @('proguard.map', 'mapping.txt') })) {
+      throw "R8: table de correspondance absente des metadonnees AAB."
+    }
+    $HasR8Stats = [bool]($Metadata | Where-Object { $_.Name -eq 'r8.json' })
+    Write-Host "Mapping R8 integre a l'AAB ; statistiques r8.json presentes : $HasR8Stats"
+  } finally {
+    $Archive.Dispose()
+  }
   Copy-Item -LiteralPath $SourceBundle -Destination $TargetBundle -Force
   Write-Host "AAB pret: $TargetBundle"
 

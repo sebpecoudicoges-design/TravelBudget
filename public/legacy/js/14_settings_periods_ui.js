@@ -2669,7 +2669,7 @@ async function tbOpenGuidedAccountSetup() {
         try { window.tbSaveOfflineSnapshot?.('settings:guided_account'); } catch (_) {}
         renderSettings();
       },
-      canOpenTravels: () => !document.body.classList.contains('tb-role-restricted'),
+      canOpenTravels: () => true,
       openTravels() {
         window.showView?.('settings');
         document.getElementById('tb-travel-card')?.scrollIntoView({ block: 'start' });

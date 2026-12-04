@@ -221,7 +221,7 @@
     catch(_) { return normalizeNotificationPrefs({}); }
   }
 
-  function rememberNotificationPrefs(prefs){
+  function rememberNotificationPrefs(prefs, { registerPush = true } = {}){
     const normalized = normalizeNotificationPrefs(prefs);
     try { localStorage.setItem(notificationPrefKey(), JSON.stringify(normalized)); } catch(_) {}
     try {
@@ -231,21 +231,27 @@
     } catch(_) {}
     syncPreferenceDrivenNotifications();
     try { if (normalized.localDevice) initLocalNotifications(); } catch(_) {}
-    try { if (normalized.localDevice || normalized.announcementAndroid) initMobilePushNotifications(); } catch(_) {}
+    try { if (registerPush && (normalized.localDevice || normalized.announcementAndroid)) initMobilePushNotifications(); } catch(_) {}
     return normalized;
   }
 
-  async function saveNotificationPrefs(prefs){
-    const normalized = rememberNotificationPrefs(prefs);
+  async function saveNotificationPrefs(prefs, expectedUid){
+    const normalized = expectedUid ? normalizeNotificationPrefs(prefs) : rememberNotificationPrefs(prefs);
     const c = client();
+    if (expectedUid && (!c?.auth?.getUser || !c?.from || navigator.onLine === false)) throw new Error("announcement_preferences_offline");
     if (c?.auth?.getUser && c?.from && navigator.onLine !== false) {
       const user = (await c.auth.getUser())?.data?.user;
+      if (expectedUid && (user?.id !== expectedUid || window.sbUser?.id !== expectedUid)) throw new Error("announcement_session_changed");
       if (user?.id) {
         const { error } = await c
           .from(window.TB_CONST?.TABLES?.settings || 'settings')
           .upsert({ user_id: user.id, notification_prefs: normalized, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
         if (error) throw error;
       }
+    }
+    if (expectedUid) {
+      if (window.sbUser?.id !== expectedUid) throw new Error("announcement_session_changed");
+      rememberNotificationPrefs(normalized, { registerPush: false });
     }
     return normalized;
   }
@@ -332,6 +338,8 @@
         PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
           try {
             const data = event?.notification?.data || {};
+            // The eagerly loaded Dashboard listener handles retained announcement taps.
+            if (data.source === 'admin_announcement') return;
             markNotificationRead({
               notificationKey: data.notificationKey || data.notification_key || (data.source && data.id ? `${data.source}:${data.id}` : ''),
               source: data.source,
@@ -339,8 +347,7 @@
               view: data.view,
             });
             syncNotificationCenter();
-            const view = data.source === 'admin_announcement' ? 'notifications' : data.view;
-            if (view && typeof window.showView === 'function') window.showView(view);
+            if (data.view && typeof window.showView === 'function') window.showView(data.view);
           } catch(_) {}
         });
       }
@@ -791,6 +798,115 @@
     return json;
   }
 
+  async function openRecipientAnnouncementDialog() {
+    const actor = window.sbUser?.id;
+    const c = client();
+    if (!actor || !c?.rpc || document.body.classList.contains("tb-auth-visible")) return;
+    if (document.getElementById("tb-recipient-announcements")) return;
+    const language = inboxLang().slice(0, 2);
+    const t = (fr, en, es) => ({ fr, en, es }[language] || fr);
+    const dialog = document.createElement("dialog");
+    dialog.id = "tb-recipient-announcements";
+    dialog.className = "tb-support-draft";
+    dialog.setAttribute("aria-labelledby", "tb-recipient-announcements-title");
+    dialog.innerHTML = `
+      <h3 id="tb-recipient-announcements-title">${esc(t("Annonces TravelBudget", "TravelBudget announcements", "Avisos de TravelBudget"))}</h3>
+      <div data-recipient-announcement-list role="status"></div>
+      <div data-recipient-announcement-android hidden>
+        <label class="tb-support-optin"><input type="checkbox"><span>${esc(t("Recevoir les annonces en alerte Android", "Receive announcements as Android alerts", "Recibir avisos como alertas de Android"))}</span></label>
+        <p role="status"></p>
+      </div>
+      <div class="tb-support-actions"><button type="button" class="btn" data-recipient-announcement-close>${esc(t("Fermer", "Close", "Cerrar"))}</button></div>`;
+    const list = dialog.querySelector("[data-recipient-announcement-list]");
+    const close = () => { if (dialog.open) dialog.close(); };
+    const active = () => dialog.open && window.sbUser?.id === actor && !document.body.classList.contains("tb-auth-visible");
+    dialog.querySelector("[data-recipient-announcement-close]").addEventListener("click", close);
+    let auth;
+    try {
+      auth = c.auth?.onAuthStateChange?.((_event, session) => { if (session?.user?.id !== actor) close(); });
+    } catch (_) {}
+    dialog.addEventListener("close", () => {
+      list.replaceChildren();
+      dialog.remove();
+      window.removeEventListener("tb:nav-suspend", close);
+      auth?.data?.subscription?.unsubscribe?.();
+    }, { once: true });
+    window.addEventListener("tb:nav-suspend", close);
+    document.body.append(dialog);
+    dialog.showModal();
+    list.textContent = t("Chargement…", "Loading…", "Cargando…");
+
+    const settings = dialog.querySelector("[data-recipient-announcement-android]");
+    if (window.Capacitor?.getPlatform?.() === "android") {
+      const checkbox = settings.querySelector("input");
+      const status = settings.querySelector("[role=status]");
+      checkbox.checked = getNotificationPrefs().announcementAndroid === true;
+      settings.hidden = false;
+      checkbox.addEventListener("change", async () => {
+        const original = getNotificationPrefs();
+        const wanted = checkbox.checked;
+        checkbox.disabled = true;
+        try {
+          if (!active()) return;
+          await saveNotificationPrefs({ ...original, announcementAndroid: wanted }, actor);
+          if (!active()) return;
+          const permission = wanted && original.serverPush ? await initMobilePushNotifications() : false;
+          let granted = false;
+          if (permission) {
+            try { granted = (await pushPlugin()?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
+          }
+          if (!active()) return;
+          status.textContent = !wanted ? t("Alertes désactivées.", "Alerts disabled.", "Alertas desactivadas.")
+            : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans TravelBudget.", "Saved, but system alerts are turned off in TravelBudget.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
+            : granted ? t("Préférence enregistrée et autorisation Android accordée.", "Saved. Android permission granted.", "Guardado. Permiso de Android concedido.")
+            : t("Préférence enregistrée, autorisation Android non confirmée. Vérifie les réglages Android.", "Saved, but Android permission is not confirmed. Check Android settings.", "Guardado, pero el permiso de Android no se ha confirmado. Revisa los ajustes de Android.");
+        } catch (_) {
+          if (!active()) return;
+          checkbox.checked = original.announcementAndroid === true;
+          status.textContent = t("Enregistrement non confirmé. Réessaie en ligne.", "Save not confirmed. Try again online.", "Guardado no confirmado. Vuelve a intentarlo con conexión.");
+        } finally { if (active()) checkbox.disabled = false; }
+      });
+    }
+
+    try {
+      const { data, error } = await c.rpc("list_my_announcements");
+      if (!active()) return close();
+      if (error) throw error;
+      list.textContent = "";
+      if (!Array.isArray(data) || !data.length) {
+        list.textContent = t("Aucune annonce pour ton compte.", "No announcements for your account.", "No hay avisos para tu cuenta.");
+        return;
+      }
+      for (const row of data.slice(0,40)) {
+        const card = document.createElement("article");
+        card.className = "card";
+        const heading = document.createElement("h4");
+        heading.textContent = [row.emoji, row.title].filter(Boolean).join(" ");
+        const body = document.createElement("p");
+        body.textContent = row.body || "";
+        card.append(heading, body);
+        if (row.link_url) {
+          try {
+            const url = new URL(row.link_url);
+            if (url.protocol === "https:" && !url.username && !url.password) {
+              const link = document.createElement("a");
+              link.href = url.href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.className = "btn";
+              link.textContent = row.link_label || t("Cliquer ici", "Open link", "Abrir enlace");
+              card.append(link);
+            }
+          } catch (_) {}
+        }
+        list.append(card);
+      }
+    } catch (_) {
+      if (active()) list.textContent = t("Annonces indisponibles. Réessaie en ligne.", "Announcements are unavailable. Try again online.", "Avisos no disponibles. Vuelve a intentarlo con conexión.");
+    }
+  }
+
+  window.tbOpenRecipientAnnouncementDialog = openRecipientAnnouncementDialog;
   window.tbGetNotificationPrefs = getNotificationPrefs;
   window.tbNormalizeNotificationPrefs = normalizeNotificationPrefs;
   window.tbRememberNotificationPrefs = rememberNotificationPrefs;

@@ -223,7 +223,7 @@ Deno.serve(async (req: Request) => {
       if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) return json({ error: "Invalid announcement" }, 400);
       // Never forward arbitrary links, views or caller-supplied extra data from announcement pushes.
       payload.title = "TravelBudget";
-      payload.body = "Une nouvelle annonce est disponible. Ouvre Notifications pour la lire.";
+      payload.body = "Une nouvelle annonce est disponible. Consulte les annonces dans TravelBudget.";
       payload.source = "admin_announcement";
       payload.view = "notifications";
       payload.notification_key = `announcement:${id}`;

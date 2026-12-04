@@ -48,26 +48,84 @@ test('optional Android audience is verified, counted and distinguished from deli
   expect(call.payload).toMatchObject({p_target:'test',p_android:true,p_expected_in_app:1,p_expected_android:1});
 });
 
-test('Android opt-in does not claim that denied system permission is granted', async ({ page }) => {
-  await shell(page, 390, '<section id="view-notifications"><div id="notifications-root"></div></section>');
+test('recipient owns the Android opt-in without access to admin Notifications', async ({ page }) => {
+  await shell(page, 390, '<div id="app-root" data-tb-nav-ready><div id="wallets-container"></div><div id="notifications-root"></div></div>');
   await page.evaluate(() => {
     document.body.classList.add('theme-dark');
-    window.Capacitor = {getPlatform: () => 'android', Plugins: { PushNotifications: {checkPermissions: async () => ({receive:'denied'})} }};
-    window.state = { user: { id: 'test-member' } };
-    const query = { select: () => query, eq: () => query, order: () => query, limit: () => query, then: resolve => resolve({data:[]}) };
-    window.sb = { from: () => query, auth:{getUser:async()=>({data:{user:{id:'test-member'}}})}, rpc:async()=>({data:[{title:'Annonce',body:'Message',link_url:'https://example.test/',link_label:'Ouvrir'}]}) };
-    window.tbGetNotificationPrefs = () => ({serverPush:true,localDevice:false,announcementAndroid:false});
-    window.tbSaveNotificationPrefs = async prefs => {window.saved = prefs;};
-    window.tbInitMobilePushNotifications = async () => {window.registrationAttempted=true;return false;};
+    window.Capacitor = {getPlatform: () => 'android', Plugins: { PushNotifications: {
+      addListener: async (event, callback) => { if (event === 'pushNotificationActionPerformed') window.announcementTap=callback; },
+      requestPermissions: async () => {window.registrationAttempted=true;return {receive:'denied'};}, register: () => {},
+      checkPermissions: async () => ({receive:'denied'}),
+    } }};
+    window.sbRole = 'user';
+    window.tbGetLang = () => 'fr';
+    window.sbUser = { id:'test-member' };
+    window.state = { wallets: [], user: { id:'test-member', notificationPrefs:{serverPush:true,localDevice:false,announcementAndroid:false} } };
+    window.toLocalISODate = () => '2026-12-04';
+    window.getDailyBudgetInfoForDate = () => ({remaining:100,daily:100,baseCurrency:'EUR'});
+    window.sb = {from: () => ({upsert:async row=>{window.saved=row;return {error:null};}}),
+      auth:{getUser:async()=>({data:{user:{id:'test-member'}}})},
+      rpc:async (...args)=>{
+        window.feedArgs=args;
+        return {data:[{title:'Annonce',body:'Message',link_url:'https://example.test/',link_label:'Ouvrir'},{title:'Ancien avis',link_url:'http://unsecured.example/',link_label:'Lien refusé'}]};
+      }
+    };
   });
+  await page.addScriptTag({ url:'/legacy/js/12_dashboard_render.js' });
+  await page.addScriptTag({ url:'/legacy/js/44_inbox_ui.js' });
   await page.addScriptTag({ url:'/legacy/js/49_notifications_ui.js' });
-  await page.evaluate(() => window.renderNotifications('navigation'));
-  const box = page.locator('[data-announcement-android]');
+  await page.evaluate(() => {window.renderWallets();window.renderNotifications('navigation');});
+  await expect(page.locator('#notifications-root')).toBeEmpty();
+  await page.getByRole('button',{name:'Annonces',exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Annonces TravelBudget'});
+  await expect(dialog.getByText('Message', {exact:true})).toBeVisible();
+  expect(await page.evaluate(() => window.feedArgs)).toEqual(['list_my_announcements']);
+  const box = dialog.locator('[data-recipient-announcement-android]');
   await box.getByRole('checkbox').check();
   await expect(box.getByRole('status')).toContainText('autorisation Android non confirmée');
-  expect(await page.evaluate(() => ({saved:window.saved,attempted:window.registrationAttempted}))).toEqual({
-    saved:{serverPush:true,localDevice:false,announcementAndroid:true},attempted:true,
+  expect(await page.evaluate(() => ({userId:window.saved.user_id,prefs:window.saved.notification_prefs,attempted:window.registrationAttempted}))).toMatchObject({
+    userId:'test-member',prefs:{serverPush:true,localDevice:false,announcementAndroid:true},attempted:true,
   });
-  await expect(page.locator('[data-announcement-feed]').getByRole('link',{name:'Ouvrir'})).toHaveAttribute('rel','noopener noreferrer');
-  await expect(page.locator('#admin-announcement')).toHaveCount(0);
+  await expect(dialog.getByRole('link',{name:'Ouvrir'})).toHaveAttribute('rel','noopener noreferrer');
+  await expect(dialog.getByRole('link',{name:'Lien refusé'})).toHaveCount(0);
+  await expect(dialog.locator('form')).toHaveCount(0);
+});
+
+test('a cold Android tap waits for auth, then opens Dashboard and discards changed-session results', async ({ page }) => {
+  await shell(page, 390, '<div id="app-root"><div id="wallets-container"></div><div id="notifications-root"></div></div>');
+  await page.evaluate(() => {
+    document.body.classList.add('tb-auth-visible');
+    window.Capacitor = {getPlatform: () => 'android', Plugins: { PushNotifications: {
+      addListener: async (event, callback) => { if (event === 'pushNotificationActionPerformed') window.announcementTap=callback; }
+    } }};
+    window.views = [];
+    window.showView = index => window.views.push(index);
+    window.state = { wallets: [], user: {} };
+    window.sb = {from:()=>({}), rpc: name => new Promise(resolve => {window.pendingName=name;window.resolveFeed=resolve;})};
+    window.tbLoadLegacyDomain = async key => {
+      window.loadedDomain = key;
+      const node = document.createElement('script');
+      node.src = '/legacy/js/44_inbox_ui.js';
+      await new Promise(resolve => {node.onload=resolve;document.head.append(node);});
+    };
+  });
+  await page.addScriptTag({ url:'/legacy/js/12_dashboard_render.js' });
+  await page.evaluate(() => window.announcementTap({notification:{data:{source:'admin_announcement',view:'members',url:'https://example.test'}}}));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => window.views)).toEqual([]);
+  await page.evaluate(() => {
+    window.sbUser={id:'test-member'};
+    document.body.classList.remove('tb-auth-visible');
+    document.getElementById('app-root').setAttribute('data-tb-nav-ready','');
+  });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await page.evaluate(() => ({views:window.views,domain:window.loadedDomain,name:window.pendingName}))).toEqual({
+    views:['dashboard'],domain:'inbox',name:'list_my_announcements',
+  });
+  await page.evaluate(() => {
+    window.sbUser={id:'new-member'};
+    window.resolveFeed({data:[{title:'Ancien compte : privé'}]});
+  });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Ancien compte : privé')).toHaveCount(0);
 });

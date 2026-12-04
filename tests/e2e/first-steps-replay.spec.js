@@ -147,7 +147,7 @@ test('guided settings reopen in English without saving anything on cancel', asyn
     if (['PATCH', 'POST', 'DELETE'].includes(request.method()) && /\/rest\/v1\/(settings|profiles|wallets|travels|transactions)/.test(request.url())) writes.push(request.url());
   });
   await page.goto('/index.html?premiers-pas=configuration');
-  const dialog = page.getByRole('dialog', { name: 'Your account', exact: true });
+  const dialog = page.getByRole('dialog', { name: '1 of 2 · Your account', exact: true });
   await expect(dialog.getByLabel('Sign-in email')).toHaveValue('startup@example.invalid', { timeout: 20_000 });
   await expect(dialog.getByLabel('Account base currency')).toHaveValue('EUR');
   const search = dialog.getByRole('searchbox', { name: 'Search for a currency' });
@@ -174,7 +174,7 @@ test('guided settings reopen in Spanish without saving anything on cancel', asyn
     if (['PATCH', 'POST', 'DELETE'].includes(request.method()) && /\/rest\/v1\/(settings|profiles|wallets|travels|transactions)/.test(request.url())) writes.push(request.url());
   });
   await page.goto('/index.html?premiers-pas=configuration');
-  const dialog = page.getByRole('dialog', { name: 'Tu cuenta', exact: true });
+  const dialog = page.getByRole('dialog', { name: '1 de 2 · Tu cuenta', exact: true });
   await expect(dialog.getByLabel('Correo electrónico de acceso')).toHaveValue('startup@example.invalid', { timeout: 20_000 });
   await expect(dialog.getByLabel('Moneda base de la cuenta')).toHaveValue('EUR');
   const search = dialog.getByRole('searchbox', { name: 'Buscar una moneda' });

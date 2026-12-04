@@ -3885,7 +3885,7 @@
         <div class="tab-group-label" data-t="nav.resources">Ressources</div>
         <button type="button" id="tab-documents" class="tab" data-icon="📁" onclick="showView('documents')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-documents"></use></svg><span class="tab-label" data-t="nav.documents">Documents</span></button>
         <button type="button" id="tab-inbox" class="tab" data-icon="📥" onclick="showView('inbox')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-inbox"></use></svg><span class="tab-label tb-inbox-tab-label" data-t="nav.inbox">À traiter</span></button>
-        <button type="button" id="tab-notifications" class="tab" data-icon="🔔" onclick="showView('notifications')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-notifications"></use></svg><span class="tab-label" data-t="nav.notifications">Notifications</span></button>
+        <button type="button" id="tab-notifications" class="tab" style="display:none" data-icon="🔔" onclick="showView('notifications')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-notifications"></use></svg><span class="tab-label" data-t="nav.notifications">Notifications</span></button>
         <button type="button" id="tab-help" class="tab" data-icon="❓" onclick="showView('help')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-help"></use></svg><span class="tab-label" data-t="nav.help">Aide</span></button>
         <button type="button" id="tab-trip" class="tab" data-icon="✈️" onclick="showView('trip')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-trip"></use></svg><span class="tab-label" data-t="nav.trip">Partage</span></button>
         <button type="button" id="tab-settings" class="tab" data-icon="⚙️" onclick="showView('settings')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-settings"></use></svg><span class="tab-label" data-t="nav.settings">Settings</span></button>
@@ -3921,12 +3921,12 @@
 
       <div id="view-validation" class="hidden">
         <section class="card tb-validation-shell" role="status">
-          <span class="tb-test-kicker">Stabilisation en cours</span>
-          <h2>TravelBudget est en campagne de validation</h2>
-          <p>Les modules sont temporairement reserves aux administrateurs et aux testeurs pendant leur verification module par module. Ton compte et l aide restent accessibles.</p>
+          <span class="tb-test-kicker" data-t="access.label">Accès au module</span>
+          <h2 data-t="access.title">Module non accessible</h2>
+          <p data-t="access.description">Ce module n’est pas disponible avec ton rôle. Les modules de suivi de ton compte restent accessibles.</p>
           <div class="row" style="justify-content:center;gap:10px;">
-            <button class="btn primary" type="button" onclick="showView('settings')">Ouvrir mon compte</button>
-            <button class="btn" type="button" onclick="showView('help')">Ouvrir l aide</button>
+            <button class="btn primary" type="button" onclick="showView('settings')" data-t="access.settings">Ouvrir mes réglages</button>
+            <button class="btn" type="button" onclick="showView('help')" data-t="access.help">Ouvrir l’aide</button>
           </div>
         </section>
       </div>

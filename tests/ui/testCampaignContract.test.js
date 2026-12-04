@@ -11,7 +11,7 @@ describe('tester campaign contract', () => {
     expect(index).toContain('id="view-testing"');
     expect(index).toContain('id="testing-root"');
     expect(index).toContain('id="view-validation"');
-    expect(navigation).toContain('access.resolveAppView(view, window.sbRole)');
+    expect(navigation).toContain('window.TBModuleAccess?.resolveAppView?.(view, role)');
     expect(navigation).toContain('window.renderTestCampaignApp("navigation")');
     expect(navigation).toContain('document.body.classList.toggle("tb-role-test"');
   });

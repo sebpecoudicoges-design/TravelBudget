@@ -37,12 +37,17 @@ function setActiveTab(view) {
     if (viewEl) viewEl.classList.toggle("hidden", name !== view);
   }
 }
+function tbCanNavigateTo(view, role) {
+  if (window.TBModuleAccess?.canAccessAppView) return window.TBModuleAccess.canAccessAppView(view, role);
+  if (view === "members" || view === "notifications") return role === "admin";
+  if (view === "testing") return role === "admin" || role === "test";
+  return !!document.getElementById(`view-${view}`);
+}
 function showView(view) {
   try { if (typeof window.tbApplyUiModeToDocument === "function") window.tbApplyUiModeToDocument(); } catch (_) {}
   if (view === "health") view = "nutrition";
-  const access = window.TBModuleAccess;
-  if (access && typeof access.resolveAppView === "function") view = access.resolveAppView(view, window.sbRole);
-  if (view === "members" && String(window.sbRole || "").trim().toLowerCase() !== "admin") view = "validation";
+  const role = String(window.sbRole || "").trim().toLowerCase();
+  view = window.TBModuleAccess?.resolveAppView?.(view, role) || (tbCanNavigateTo(view, role) ? view : "validation");
   activeView = view;
   try { if (typeof window !== "undefined") window.activeView = view; } catch (_) {}
   try { if (window.tbBus && typeof window.tbBus.emit === "function") window.tbBus.emit("view:changed", { view }); } catch (_) {}
@@ -248,30 +253,17 @@ function showView(view) {
 
 function syncTabsForRole() {
   const role = String(window.sbRole || "").trim().toLowerCase();
-  const roleState = window.TBModuleAccess?.roleUiState
-    ? window.TBModuleAccess.roleUiState(role)
-    : { isAdmin: role === "admin", isTester: role === "test", canPreviewModules: role === "admin" || role === "test", canUseTestCampaign: role === "admin" || role === "test", isRestricted: role !== "admin" && role !== "test" };
-  const moduleTabs = [
-    'dashboard','transactions','subscriptions','analysis','accounting','assets','sport','nutrition','work','documents','inbox','notifications','trip'
-  ];
-  const canAccessView = (name) => window.TBModuleAccess?.canAccessAppView
-    ? window.TBModuleAccess.canAccessAppView(name, role)
-    : (roleState.canPreviewModules || ['dashboard', 'transactions', 'subscriptions', 'analysis', 'settings', 'help', 'validation'].includes(name));
+  const roleState = window.TBModuleAccess?.roleUiState?.(role)
+    || { role: role === "admin" || role === "test" ? role : "user", isAdmin: role === "admin", isTester: role === "test" };
+  const guarded = ['notifications', 'members', 'testing'];
   try {
     document.body.classList.toggle("tb-role-admin", roleState.isAdmin);
     document.body.classList.toggle("tb-role-test", roleState.isTester);
-    document.body.classList.toggle("tb-role-restricted", roleState.isRestricted);
-    document.body.dataset.tbRole = roleState.role || role || 'user';
+    document.body.dataset.tbRole = roleState.role;
   } catch (_) {}
-  moduleTabs.forEach((name) => {
+  for (const name of guarded) {
     const tab = document.getElementById(`tab-${name}`);
-    if (tab) tab.style.display = canAccessView(name) ? 'flex' : 'none';
-  });
-  const testingTab = document.getElementById('tab-testing');
-  if (testingTab) testingTab.style.display = roleState.canUseTestCampaign ? 'flex' : 'none';
-  const membersTab = document.getElementById('tab-members');
-  if (membersTab) membersTab.style.display = roleState.isAdmin ? 'flex' : 'none';
-  if (typeof activeView !== 'undefined' && !canAccessView(activeView)) {
-    showView('validation');
+    if (tab) tab.style.display = tbCanNavigateTo(name, role) ? 'flex' : 'none';
   }
+  if (typeof activeView !== 'undefined' && !tbCanNavigateTo(activeView, role)) showView('validation');
 }
