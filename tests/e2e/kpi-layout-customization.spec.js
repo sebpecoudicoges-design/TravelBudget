@@ -47,6 +47,39 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(p('week')).toHaveAttribute('data-budget-tone', 'healthy');
     await expect(p('month')).toHaveAttribute('data-budget-tone', 'healthy');
     await expect(p('today').locator('.tb-kpi-available')).toContainText('16,7');
+    const available = root.locator('[data-tb-kpi-id=available]');
+    await expect(available.locator('.kpi-mini-title')).toHaveText('Budget dispo');
+    await expect(available).toHaveAttribute('data-budget-tone', 'low');
+    expect(await available.evaluate(el => getComputedStyle(el).boxShadow)).toMatch(/inset/);
+    await expect(available.locator('.kpi-mini-value')).toHaveText('10 EUR');
+    await expect(root.locator('[data-tb-kpi-id=wallet]')).not.toHaveAttribute('data-budget-tone');
+    // Verify the rendered foreground against the actual tinted card surfaces.
+    for (const [card, value] of [[available, '.kpi-mini-value'], [p('today'), '.tb-kpi-available strong'], [p('week'), '.tb-kpi-available strong']]) {
+      const contrasts = await card.evaluate((el, selector) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        const luminance = color => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => {
+            const level = n / 255;
+            return level <= .04045 ? level / 12.92 : ((level + .055) / 1.055) ** 2.4;
+          }).reduce((sum, channel, i) => sum + channel * [.2126, .7152, .0722][i], 0);
+        };
+        const original = el.dataset.budgetTone;
+        const results = ['healthy', 'watch', 'low', 'critical'].map(tone => {
+          el.dataset.budgetTone = tone;
+          const values = [luminance(getComputedStyle(el).backgroundColor), luminance(getComputedStyle(el.querySelector(selector)).color)];
+          return (Math.max(...values) + .05) / (Math.min(...values) + .05);
+        });
+        el.dataset.budgetTone = original;
+        return results;
+      }, value);
+      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5);
+    }
+
     const dailyColor = await p('today').locator('.tb-kpi-available strong').evaluate(el => getComputedStyle(el).color);
     const weeklyColor = await p('week').locator('.tb-kpi-available strong').evaluate(el => getComputedStyle(el).color);
     expect(dailyColor).not.toBe(weeklyColor);

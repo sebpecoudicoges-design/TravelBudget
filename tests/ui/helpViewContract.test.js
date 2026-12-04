@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const help = fs.readFileSync('public/legacy/js/31_help_faq.js', 'utf8');
+const support = fs.readFileSync('public/__forms.html', 'utf8');
+const receipt = fs.readFileSync('public/support-received.html', 'utf8');
 const theme = fs.readFileSync('src/ui/premium-theme.css', 'utf8');
 
 describe('Help view contract', () => {
@@ -18,7 +20,19 @@ describe('Help view contract', () => {
     expect(help).toContain('Contacter le support');
     expect(help).toContain('seb.pecoud.icoges@gmail.com');
     expect(help).toContain('À quoi sert ce diagnostic ?');
-    expect(help).toContain('exporte les logs puis joins-les');
+    expect(help).toContain('data-diag-export');
+    expect(help).toContain('data-diag-support');
+    expect(help).toContain('Ouvrir le brouillon e-mail');
+  });
+
+  it('registers a separate web support form and requires its POST receipt', () => {
+    expect(support).toContain('name="travelbudget-support"');
+    expect(support).toContain('data-netlify="true" netlify-honeypot="bot-field"');
+    expect(support).toContain('<textarea name="message">');
+    expect(receipt).toContain('name="travelbudget-support-receipt"');
+    expect(help).toContain('credentials: "omit"');
+    expect(help).toContain('data-support-send');
+    expect(help).toContain('form.reportValidity()');
   });
 
   it('links to the Analyse summary without advertising the disabled FX widget', () => {

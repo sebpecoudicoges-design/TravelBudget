@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kpiBudgetPeriods } from '../../../src/features/kpi/kpiBudgetPeriods.js';
 import { normalizeKpiLayout } from '../../../src/features/kpi/kpiLayoutPreferences.js';
-import { renderKpiBudgetPeriods, renderKpiTodayPanel } from '../../../src/features/kpi/kpiView.js';
+import { renderKpiBudgetPeriods, renderKpiMiniCard, renderKpiTodayPanel } from '../../../src/features/kpi/kpiView.js';
 
 describe('KPI budget periods', () => {
   it('uses a Monday–Sunday calendar week across months, includes signed amounts, and reads each day once', () => {
@@ -109,11 +109,14 @@ describe('KPI budget periods', () => {
   ])('styles %s percent remaining as %s', (remaining, tone) => {
     const period = { id: 'week', label: 'Cette semaine', currency: 'EUR', budget: 100, remaining, used: 100 - remaining, categories: [], missing: [] };
     expect(renderKpiBudgetPeriods([period])).toContain(`data-budget-tone="${tone}"`);
+    expect(renderKpiMiniCard({ id: "available", budgetStatus: period })).toContain(`data-budget-tone="${tone}"`);
   });
 
   it('keeps zero goals neutral unless spending has already caused an overrun', () => {
     const period = { id: 'week', label: 'Cette semaine', currency: 'EUR', budget: 0, remaining: 0, used: 0, categories: [], missing: [] };
     expect(renderKpiBudgetPeriods([period])).not.toContain('data-budget-tone');
+    expect(renderKpiMiniCard({ id: 'available', budgetStatus: period })).not.toContain('data-budget-tone');
+    expect(renderKpiMiniCard({ id: 'wallet' })).not.toContain('data-budget-tone');
     expect(renderKpiBudgetPeriods([{ ...period, remaining: -5, used: 5 }])).toContain('data-budget-tone="critical"');
   });
 

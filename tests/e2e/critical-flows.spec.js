@@ -257,10 +257,9 @@ for (const built of [false, true]) test(`retries bridge ${entry} after a network
   expect(await page.evaluate(() => window.__bridgeTestCalls)).toBe(entry === 'assistantAiClient' ? 2 : 0);
 });
 
-test('opens validated modules to standard accounts while testers keep full campaign access', async ({ page }) => {
+test('opens standard modules but keeps administration and test tools role-gated', async ({ page }) => {
   await page.goto('/?freeze=1');
   await expectBootShell(page);
-
   await page.evaluate(() => {
     document.getElementById('auth-overlay').style.display = 'none';
     document.getElementById('app-root').style.display = 'block';
@@ -269,19 +268,34 @@ test('opens validated modules to standard accounts while testers keep full campa
     window.showView('dashboard');
   });
   await expect(page.locator('#view-dashboard')).not.toHaveClass(/hidden/);
-  await expect(page.locator('#tab-dashboard')).toBeVisible();
-  await expect(page.locator('#tab-transactions')).toBeVisible();
-  await expect(page.locator('#tab-analysis')).toBeVisible();
-  await expect(page.locator('#tab-sport')).toBeHidden();
-  await expect(page.locator('#tab-settings')).toBeVisible();
-
+  for (const name of ['dashboard', 'transactions', 'subscriptions', 'analysis', 'accounting', 'assets', 'sport', 'nutrition', 'work', 'documents', 'inbox', 'trip', 'settings', 'help']) {
+    await expect(page.locator('#tab-' + name)).toBeVisible();
+  }
   await page.evaluate(() => {
-    window.sbRole = 'test';
-    window.syncTabsForRole();
+    window.renderNotifications = () => { throw new Error('Admin notification UI must not be invoked'); };
+    window.renderMembersAdmin = () => { throw new Error('Member admin UI must not be invoked'); };
   });
-  await expect(page.locator('#tab-dashboard')).toBeVisible();
-  await expect(page.locator('#tab-testing')).toBeVisible();
-  await expect(page.locator('#tab-members')).toBeHidden();
+  for (const role of ['user', 'test']) {
+    await page.evaluate(role => { window.sbRole = role; window.syncTabsForRole(); }, role);
+    for (const name of ['members', 'notifications']) {
+      await expect(page.locator('#tab-' + name)).toBeHidden();
+      await page.evaluate(name => window.showView(name), name);
+      await expect(page.locator('#view-validation')).not.toHaveClass(/hidden/);
+      expect(await page.evaluate(() => window.activeView)).toBe('validation');
+    }
+    if (role === 'test') await expect(page.locator('#tab-testing')).toBeVisible();
+    else {
+      await expect(page.locator('#tab-testing')).toBeHidden();
+      await page.evaluate(() => window.showView('testing'));
+      expect(await page.evaluate(() => window.activeView)).toBe('validation');
+    }
+  }
+  await page.evaluate(() => { window.sbRole = 'admin'; window.syncTabsForRole(); });
+  for (const name of ['members', 'notifications', 'testing']) await expect(page.locator('#tab-' + name)).toBeVisible();
+  // The direct-route check also fails closed before the access bridge is available.
+  await page.evaluate(() => { window.sbRole = 'user'; window.TBModuleAccess = null; window.syncTabsForRole(); window.showView('notifications'); });
+  await expect(page.locator('#tab-notifications')).toBeHidden();
+  expect(await page.evaluate(() => window.activeView)).toBe('validation');
 });
 
 test('keeps the public Project page premium and uncluttered at 1440px and 390px', async ({ page }) => {

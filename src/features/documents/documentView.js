@@ -323,12 +323,12 @@ export function renderDocumentPreviewModal({
   esc = defaultEsc,
   tr = defaultText,
 }) {
-  return `<div class="tb-doc-preview">
+  return `<div class="tb-doc-preview" role="dialog" aria-modal="true" aria-labelledby="tb-doc-preview-title">
     <div class="tb-doc-preview-head">
-      <strong>${esc(name)}</strong>
-      <div style="display:flex;gap:8px;">
-        <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${esc(tr('documents.action.new_tab'))}</a>
-        <button class="btn" type="button" onclick="this.closest('.tb-doc-preview-backdrop').remove()">${esc(tr('documents.action.close'))}</button>
+      <strong id="tb-doc-preview-title">${esc(name)}</strong>
+      <div class="tb-doc-preview-actions">
+        <a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(tr('documents.preview.original'))}</a>
+        <button class="btn" type="button" data-doc-preview-close>${esc(tr('documents.action.close'))}</button>
       </div>
     </div>
     <div class="tb-doc-preview-body">${body}</div>

@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `e390c4e726687e928fa50594b0d21d99381dba34`
-> Empreinte du snapshot : `0a78caf3390465eced7723769f794876db417862b45c70ce68f70448a3581c24`
-> Généré le : `2026-12-04T00:50:36.161Z`
+> Commit analysé : `4e3dc3ff282ffe76abe20527a5054b955c0e678d`
+> Empreinte du snapshot : `f4f7699cc7e7468204d2ae871dd10eaea6260d680043ecc4914c9a9499dce78f`
+> Généré le : `2026-12-04T02:17:39.354Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,14 +11,14 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.403` |
+| Version | `10.5.406` |
 | Écrans déclarés | 18 |
 | Scripts legacy référencés | 55 |
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 233 |
-| Migrations Supabase | 179 |
+| Fichiers de tests | 240 |
+| Migrations Supabase | 180 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -382,6 +382,7 @@ Modules :
 ### Parcours Playwright
 
 - `tests/e2e/accounting.spec.js`
+- `tests/e2e/admin-announcement-push.spec.js`
 - `tests/e2e/analysis-audit.spec.js`
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
@@ -393,16 +394,20 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/help-support-direct.spec.js`
+- `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`
@@ -411,6 +416,7 @@ Modules :
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
@@ -486,6 +492,7 @@ Modules :
 - `tests/data/testCampaignRepository.test.js`
 - `tests/data/tripRepository.test.js`
 - `tests/e2e/accounting.spec.js`
+- `tests/e2e/admin-announcement-push.spec.js`
 - `tests/e2e/analysis-audit.spec.js`
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
@@ -497,16 +504,20 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/help-support-direct.spec.js`
+- `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`
@@ -515,6 +526,7 @@ Modules :
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
@@ -541,6 +553,7 @@ Modules :
 - `tests/features/analysis/analysisModelCharts.test.js`
 - `tests/features/analysis/analysisPeriodRules.test.js`
 - `tests/features/analysis/analysisView.test.js`
+- `tests/features/announcements/announcementPushWorker.test.js`
 - `tests/features/assets/assetBudgetData.test.js`
 - `tests/features/assets/assetView.test.js`
 - `tests/features/assistant/assistantAi.test.js`
@@ -858,6 +871,7 @@ Modules :
 - `supabase/migrations/20261129042535_financial_portfolio.sql`
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
+- `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
 
 ## Android et budgets de modules
 

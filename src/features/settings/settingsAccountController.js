@@ -428,22 +428,41 @@ export function bindSettingsAccountPanel({
     });
   }
 
-  const saveCashflowThreshold = async ({ shouldRender = true } = {}) => {
-    const value = Number(getValue(box, '#tb-user-cfthr'));
+  const threshold = box.querySelector('#tb-user-cfthr');
+  const base = box.querySelector('#tb-user-basecur');
+  const convert = (amount, from, to) => from === to ? amount
+    : windowRef?.safeFxConvert?.(amount, from, to, null) ?? null;
+  const unit = box.querySelector('#tb-user-cfthr-unit');
+  const format = value => Number.isFinite(value) && value > 0 ? String(Math.max(1, Math.round(value))) : '';
+  let shownThreshold = threshold?.value || '';
+  const thresholdChanged = () => (threshold?.value || '') !== shownThreshold;
+  base?.addEventListener?.('change', () => {
+    if (!threshold || !unit) return;
+    let eur = 500;
+    try { eur = Number(LS?.getItem?.(thresholdStorageKey)) || 500; } catch (_) {}
+    const changed = thresholdChanged();
+    const next = changed ? format(convert(Number(threshold.value), unit.textContent, base.value)) : '';
+    if (changed && !next) return; // Keep both the original amount and its currency.
+    unit.textContent = base.value;
+    shownThreshold = format(convert(eur, 'EUR', base.value));
+    threshold.value = changed ? next : shownThreshold;
+  });
+  const thresholdInEur = () => {
+    const value = Number(threshold?.value);
     if (!Number.isFinite(value) || value <= 0) throw new Error('Seuil invalide');
-    const eur = (typeof windowRef?.safeFxConvert === 'function')
-      ? windowRef.safeFxConvert(value, currency, 'EUR', null)
-      : (typeof windowRef?.fxConvert === 'function' ? windowRef.fxConvert(value, currency, 'EUR') : null);
-    if (eur === null || !Number.isFinite(eur) || eur <= 0) throw new Error('Conversion FX impossible');
-    try { LS?.setItem?.(thresholdStorageKey, String(Math.round(eur))); } catch (_) {}
-    if (shouldRender) render('settings:cashflow_threshold');
+    const eur = convert(value, unit?.textContent || base?.value || currency, 'EUR');
+    if (!Number.isFinite(eur) || eur <= 0) throw new Error('Conversion FX impossible');
+    return String(Math.max(1, Math.round(eur)));
   };
   const btnThreshold = box.querySelector('#tb-user-cfthr-save');
-  if (btnThreshold) btnThreshold.onclick = () => safeCall('Enregistrer seuil trésorerie', () => saveCashflowThreshold());
+  if (btnThreshold) btnThreshold.onclick = () => safeCall('Enregistrer seuil trésorerie', () => {
+    LS?.setItem?.(thresholdStorageKey, thresholdInEur());
+    render('settings:cashflow_threshold');
+  });
 
   const btnAccountSave = box.querySelector('#tb-user-account-save');
   if (btnAccountSave) {
-    btnAccountSave.onclick = () => safeCall('Tout enregistrer', async () => {
+    btnAccountSave.onclick = () => safeCall('Enregistrer le compte', async () => {
       const draft = validateSettingsAccountDraft({
         whatsapp: getValue(box, '#tb-account-whatsapp'),
         birthDate: getValue(box, '#tb-account-birthdate'),
@@ -451,16 +470,17 @@ export function bindSettingsAccountPanel({
         heightCm: getValue(box, '#tb-account-body-height'),
         baseCurrency: getValue(box, '#tb-user-basecur'),
         uiMode: getValue(box, '#tb-user-uimode'),
-        cashflowThreshold: getValue(box, '#tb-user-cfthr'),
+        cashflowThreshold: thresholdChanged() ? threshold.value : '1',
       });
       if (!draft.ok) throw new Error(draft.reason || 'Compte invalide.');
+      const nextThreshold = thresholdChanged() ? thresholdInEur() : null;
       btnAccountSave.disabled = true;
       try {
         await saveWhatsapp({ notify: false });
         await saveHealthProfile({ notify: false, shouldRender: false });
         await saveBaseCurrency({ shouldRender: false });
         await saveUiMode({ shouldRender: false });
-        await saveCashflowThreshold({ shouldRender: false });
+        if (nextThreshold !== null) LS?.setItem?.(thresholdStorageKey, nextThreshold);
         render('settings:account_all');
         alertFn('Compte et préférences enregistrés.');
       } finally {

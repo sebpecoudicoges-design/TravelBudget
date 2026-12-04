@@ -59,7 +59,7 @@ try {
 
   Push-Location "android"
   try {
-    Invoke-CheckedAndroidCommand -Command ".\gradlew.bat" -Arguments @("clean", "assembleDebug")
+    Invoke-CheckedAndroidCommand -Command ".\gradlew.bat" -Arguments @("clean", "assembleDebug", "-PtbEnableDirectApkR8=true")
   } finally {
     Pop-Location
   }
@@ -72,6 +72,11 @@ try {
     throw "APK genere introuvable: $SourceApk"
   }
 
+  $MappingPath = Join-Path $ProjectRoot "android\app\build\outputs\mapping\debug\mapping.txt"
+  if (!(Test-Path -LiteralPath $MappingPath) -or !(Select-String -LiteralPath $MappingPath -Pattern '^(.+) -> (?!\1:)[^ :]+:$' -Quiet)) {
+    throw "R8: aucune classe obfusquee detectee. L'APK n'est pas pret a etre distribue."
+  }
+  Write-Host "Mapping R8 verifie (local, non publie)."
   Copy-Item -LiteralPath $SourceApk -Destination $TargetApk -Force
   Write-Host "APK pret: $TargetApk"
 

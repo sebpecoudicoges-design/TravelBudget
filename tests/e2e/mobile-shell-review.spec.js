@@ -88,7 +88,7 @@ for (const { width, theme, native, buildId, initialTransactions } of cases) {
       expect(frames).toEqual(Array(7).fill(['grid', 'fixed', 2]));
       await expect(page.locator('#tab-dashboard')).toBeFocused();
       const colors = [];
-      for (const name of ['dashboard', 'transactions', 'subscriptions', 'analysis', 'assets', 'accounting', 'sport', 'nutrition', 'work', 'documents', 'inbox', 'notifications', 'help', 'trip', 'settings', 'testing']) {
+      for (const name of ['dashboard', 'transactions', 'subscriptions', 'analysis', 'assets', 'accounting', 'sport', 'nutrition', 'work', 'documents', 'inbox', 'help', 'trip', 'settings', 'testing']) {
         const icon = nav.locator('#tab-' + name + ' .tab-icon');
         await expect(icon).toBeVisible();
         await expect(icon.locator('use')).toHaveAttribute('href', '#tb-icon-' + name);
@@ -108,6 +108,7 @@ for (const { width, theme, native, buildId, initialTransactions } of cases) {
       }
       expect(new Set(colors).size).toBe(colors.length);
       await expect(page.locator('#tab-members')).toBeHidden();
+      await expect(page.locator('#tab-notifications')).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(menu).toBeFocused();
       await expect(nav).toBeHidden();

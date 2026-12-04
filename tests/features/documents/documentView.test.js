@@ -192,7 +192,9 @@ describe('document view', () => {
 
     expect(preview).toContain('Passeport &lt;scan&gt;');
     expect(preview).toContain('https://example.test/file?x=&lt;1&gt;');
-    expect(preview).toContain('documents.action.new_tab');
+    expect(preview).toContain('documents.preview.original');
+    expect(preview).toContain('referrerpolicy="no-referrer"');
+    expect(preview).toContain('aria-labelledby="tb-doc-preview-title"');
     expect(info).toContain('tb-doc-info-tags');
     expect(info).toContain('visa, &lt;scan&gt;');
     expect(info).toContain('value="2027-01-02"');

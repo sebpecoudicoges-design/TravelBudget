@@ -83,7 +83,7 @@ describe('Settings account controller', () => {
       '#tb-user-basecur-save': {},
       '#tb-user-uimode-save': {},
       '#tb-user-account-save': {},
-      '#tb-user-cfthr': { value: '820' },
+      '#tb-user-cfthr': { value: '1000' },
       '#tb-user-cfthr-save': {},
     });
     const sb = {
@@ -126,6 +126,7 @@ describe('Settings account controller', () => {
       consoleRef: { warn: () => {} },
     });
 
+    box.querySelector('#tb-user-cfthr').value = '820';
     await box.querySelector('#tb-user-account-save').onclick();
 
     expect(calls).toContainEqual(['update', 'profiles', { whatsapp_phone_e164: '+33612345678' }]);

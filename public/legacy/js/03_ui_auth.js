@@ -241,9 +241,9 @@ function tbEnsureAuthMarkup() {
       </section>
       <section class="auth-panel">
         <div class="tb-auth-language" role="group" aria-label="${tbAuthText("Langue", "Language", "Idioma")}">
-          <button type="button" data-auth-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
-          <button type="button" data-auth-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
-          <button type="button" data-auth-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+          <button type="button" data-auth-lang="fr" lang="fr" aria-label="Français" aria-pressed="false"><img class="tb-lang-flag" src="/flag-fr.svg" width="18" height="12" alt=""> FR</button>
+          <button type="button" data-auth-lang="en" lang="en" aria-label="English" aria-pressed="false"><img class="tb-lang-flag" src="/flag-en.svg" width="18" height="12" alt=""> EN</button>
+          <button type="button" data-auth-lang="es" lang="es" aria-label="Español" aria-pressed="false"><img class="tb-lang-flag" src="/flag-es.svg" width="18" height="12" alt=""> ES</button>
         </div>
         <div class="auth-tabs" role="tablist">
           <button id="auth-tab-signin" class="auth-tab" type="button" onclick="setAuthMode('signin')"></button>

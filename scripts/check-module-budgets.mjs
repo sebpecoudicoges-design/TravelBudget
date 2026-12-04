@@ -86,6 +86,7 @@ function measureDist(config = readConfig()) {
     mainJsGzipKiB: bytesToKiB(initial.reduce((sum, file) => sum + file.gzipBytes, 0)),
     initialFiles,
     vendorJsKiB: bytesToKiB(fs.readdirSync(path.join(root, 'dist/vendor')).filter(file => file.endsWith('.js')).reduce((sum, file) => sum + fs.statSync(path.join(root, 'dist/vendor', file)).size, 0)),
+    deferredPdfKiB: bytesToKiB(fs.readdirSync(path.join(root, 'dist/vendor')).filter(file => /^pdf(?:\.worker)?\.min\.mjs$/.test(file)).reduce((sum, file) => sum + fs.statSync(path.join(root, 'dist/vendor', file)).size, 0)),
     budgets: config.dist,
     files,
   };
@@ -107,6 +108,7 @@ function collectBudgetReport(config = readConfig()) {
     if (dist.totalJsKiB > dist.budgets.totalJsMaxKiB) failures.push(`dist js: ${dist.totalJsKiB} KiB > ${dist.budgets.totalJsMaxKiB} KiB`);
     if (dist.totalCssKiB > dist.budgets.totalCssMaxKiB) failures.push(`dist css: ${dist.totalCssKiB} KiB > ${dist.budgets.totalCssMaxKiB} KiB`);
     if (dist.mainJsGzipKiB > dist.budgets.mainJsGzipMaxKiB) failures.push(`main js gzip: ${dist.mainJsGzipKiB} KiB > ${dist.budgets.mainJsGzipMaxKiB} KiB`);
+    if (dist.deferredPdfKiB > dist.budgets.deferredPdfMaxKiB) failures.push(`deferred PDF: ${dist.deferredPdfKiB} KiB > ${dist.budgets.deferredPdfMaxKiB} KiB`);
     if (dist.vendorJsKiB > dist.budgets.vendorJsMaxKiB) failures.push(`vendor js: ${dist.vendorJsKiB} KiB > ${dist.budgets.vendorJsMaxKiB} KiB`);
   }
 
@@ -129,6 +131,7 @@ function formatReport(report) {
     lines.push(`Dist CSS: ${report.dist.totalCssKiB} / ${report.dist.budgets.totalCssMaxKiB} KiB`);
     lines.push(`Main JS gzip: ${report.dist.mainJsGzipKiB} / ${report.dist.budgets.mainJsGzipMaxKiB} KiB`);
     lines.push(`Vendor JS (separate, including deferred charts): ${report.dist.vendorJsKiB} / ${report.dist.budgets.vendorJsMaxKiB} KiB`);
+    lines.push(`PDF preview vendor (on demand): ${report.dist.deferredPdfKiB} / ${report.dist.budgets.deferredPdfMaxKiB} KiB`);
     lines.push('Startup also loads legacy scripts and runtime imports: run npm run perf:startup for the observed journey.');
   } else {
     lines.push(report.dist.reason);

@@ -1,36 +1,25 @@
-export const PRIVILEGED_MODULE_ROLES = Object.freeze(['admin', 'test']);
-
-export const ALWAYS_AVAILABLE_VIEWS = Object.freeze([
-  'dashboard',
-  'transactions',
-  'subscriptions',
-  'analysis',
-  'validation',
-  'settings',
-  'help',
+const STANDARD_VIEWS = Object.freeze([
+  'dashboard', 'transactions', 'subscriptions', 'analysis', 'accounting', 'assets',
+  'sport', 'nutrition', 'work', 'documents', 'inbox', 'trip', 'settings', 'help', 'validation',
 ]);
-
-export const TEST_CAMPAIGN_VIEW = 'testing';
+const ADMIN_VIEWS = Object.freeze(['members', 'notifications']);
+const TEST_CAMPAIGN_VIEW = 'testing';
 
 export function normalizeAppRole(role) {
   const value = String(role || '').trim().toLowerCase();
-  if (value === 'admin' || value === 'test') return value;
-  return 'user';
+  return value === 'admin' || value === 'test' ? value : 'user';
 }
 
-export function hasModulePreviewAccess(role) {
-  return PRIVILEGED_MODULE_ROLES.includes(normalizeAppRole(role));
+export function canAccessTestCampaign(role) {
+  const normalized = normalizeAppRole(role);
+  return normalized === 'admin' || normalized === 'test';
 }
 
 export function canAccessAppView(view, role) {
   const target = String(view || 'dashboard').trim().toLowerCase();
-  const normalizedRole = normalizeAppRole(role);
-  if (hasModulePreviewAccess(normalizedRole)) return true;
-  return ALWAYS_AVAILABLE_VIEWS.includes(target);
-}
-
-export function canAccessTestCampaign(role) {
-  return hasModulePreviewAccess(role);
+  if (ADMIN_VIEWS.includes(target)) return normalizeAppRole(role) === 'admin';
+  if (target === TEST_CAMPAIGN_VIEW) return canAccessTestCampaign(role);
+  return STANDARD_VIEWS.includes(target);
 }
 
 export function resolveAppView(view, role) {
@@ -39,13 +28,11 @@ export function resolveAppView(view, role) {
 }
 
 export function roleUiState(role) {
-  const normalizedRole = normalizeAppRole(role);
+  const normalized = normalizeAppRole(role);
   return {
-    role: normalizedRole,
-    isAdmin: normalizedRole === 'admin',
-    isTester: normalizedRole === 'test',
-    canPreviewModules: hasModulePreviewAccess(normalizedRole),
-    canUseTestCampaign: canAccessTestCampaign(normalizedRole),
-    isRestricted: !hasModulePreviewAccess(normalizedRole),
+    role: normalized,
+    isAdmin: normalized === 'admin',
+    isTester: normalized === 'test',
+    canUseTestCampaign: canAccessTestCampaign(normalized),
   };
 }

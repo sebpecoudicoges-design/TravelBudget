@@ -403,11 +403,20 @@ function setSelectedSort(v){
       .tb-doc-empty{border:1px dashed rgba(127,127,127,.30);border-radius:18px;padding:28px;text-align:center;color:var(--muted,#6b7280);}
       .tb-doc-preview-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;}
       .tb-doc-preview{width:min(980px,96vw);height:min(780px,92vh);border-radius:22px;background:var(--card,#fff);box-shadow:0 24px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;}
-      .dark .tb-doc-preview{background:#15151d;color:#f8fafc;}
+      .theme-dark .tb-doc-preview{background:var(--panel);color:var(--text);}
       .tb-doc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(127,127,127,.18);}
       .tb-doc-preview-body{flex:1;min-height:0;background:rgba(127,127,127,.08);display:flex;align-items:center;justify-content:center;}
       .tb-doc-preview-body iframe{width:100%;height:100%;border:0;background:white;}
       .tb-doc-preview-body img{max-width:100%;max-height:100%;object-fit:contain;}
+      .tb-doc-preview-head strong{min-width:0;overflow-wrap:anywhere;}
+      .tb-doc-preview-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+      .tb-doc-preview-status{padding:16px;text-align:center;}
+      .tb-doc-pdf{width:100%;height:100%;display:flex;flex-direction:column;}
+      .tb-doc-pdf-controls{display:flex;gap:8px;align-items:center;justify-content:center;padding:6px;}
+      .tb-doc-pdf-controls button{min-height:40px;min-width:40px;}
+      .tb-doc-pdf-page{flex:1;min-height:0;overflow:auto;text-align:center;}
+      .tb-doc-pdf-page canvas{max-width:100%;height:auto;vertical-align:top;}
+      @media(max-width:600px){.tb-doc-preview-backdrop{padding:8px;}.tb-doc-preview{height:min(780px,94dvh);}.tb-doc-preview-head{align-items:flex-start;}.tb-doc-preview-actions{flex-shrink:0;max-width:64%;}}
       .tb-doc-hidden-input{display:none!important;}
       .tb-doc-dropzone{border:1px dashed rgba(127,127,127,.34);border-radius:18px;padding:14px;margin-bottom:12px;background:rgba(127,127,127,.055);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
       .tb-doc-dropzone:hover{background:rgba(79,70,229,.08);border-color:rgba(79,70,229,.35);}
@@ -871,20 +880,72 @@ function setSelectedSort(v){
     return res.data && res.data.signedUrl;
   }
 
-  async function preview(id){
+  function ownsDocument(doc){
+    const uid = window.sbUser?.id;
+    return !!uid && uid === doc?.user_id;
+  }
+
+  async function documentForAction(id){
+    const find = () => (CACHE.documents || []).find(d => String(d.id) === String(id));
+    const cached = find();
+    // Rows may outlive an auth transition in this legacy module. Never use another
+    // account's cached metadata, even while the normal library refresh is pending.
+    if(cached) return ownsDocument(cached) ? cached : null;
+    if(!window.sbUser?.id) return null;
     await ensureLoaded();
-    const doc = (CACHE.documents||[]).find(d=>String(d.id)===String(id)); if(!doc) return;
+    const loaded = find();
+    return ownsDocument(loaded) ? loaded : null;
+  }
+
+  function useLocalPdfPreview(){
+    return window.Capacitor?.isNativePlatform?.() === true
+      || window.matchMedia?.('(max-width: 720px), (pointer: coarse)').matches === true;
+  }
+
+  async function preview(id){
+    const doc = await documentForAction(id); if(!ownsDocument(doc)) return;
     try{
       const url = await signedUrl(doc);
+      if(!ownsDocument(doc)) return;
+      if(!url) throw new Error(tr('documents.preview.unavailable'));
       const name = doc.name || doc.original_filename || 'Document';
-      const body = isImg(doc.mime_type) ? `<img src="${esc(url)}" alt="${esc(name)}" />` : (isPdf(doc.mime_type, doc.original_filename) ? `<iframe src="${esc(url)}" title="${esc(name)}"></iframe>` : `<div style="padding:24px;text-align:center;"><p>Aperçu non disponible pour ce type de fichier.</p><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir / télécharger</a></div>`);
+      const pdf = isPdf(doc.mime_type, doc.original_filename);
+      const local = pdf && useLocalPdfPreview();
+      const unsupported = `<p class="tb-doc-preview-status" role="status">${esc(tr('documents.preview.unavailable'))}</p>`;
+      const body = isImg(doc.mime_type) ? `<img src="${esc(url)}" alt="${esc(name)}" />`
+        : local ? `<p class="tb-doc-preview-status" role="status">${esc(tr('documents.preview.loading'))}</p>`
+        : pdf ? `<iframe src="${esc(url)}" title="${esc(name)}"></iframe>` : unsupported;
+      document.querySelector('.tb-doc-preview-backdrop')?.dispatchEvent(new Event('tb-preview-close'));
       const wrap = document.createElement('div');
+      const lifetime = new AbortController();
+      const previousFocus = document.activeElement;
+      let authSubscription;
+      const close = () => {
+        lifetime.abort();
+        authSubscription?.unsubscribe();
+        wrap.remove();
+        previousFocus?.focus();
+      };
       wrap.className = 'tb-doc-preview-backdrop';
-      wrap.onclick = (e)=>{ if(e.target === wrap) wrap.remove(); };
-      wrap.innerHTML = docView('renderDocumentPreviewModal', {
-        name, url, body, esc, tr
-      });
+      wrap.addEventListener('tb-preview-close', close, { once: true });
+      wrap.onclick = (e)=>{ if(e.target === wrap || e.target.closest('[data-doc-preview-close]')) close(); };
+      wrap.onkeydown = (e)=>{ if(e.key === 'Escape') close(); };
+      wrap.innerHTML = docView('renderDocumentPreviewModal', { name, url, body, esc, tr });
       document.body.appendChild(wrap);
+      authSubscription = client()?.auth?.onAuthStateChange?.((event, session) => {
+        if(event !== 'INITIAL_SESSION' && session?.user?.id !== doc.user_id) close();
+      })?.data?.subscription;
+      wrap.querySelector('[data-doc-preview-close]')?.focus();
+      const area = wrap.querySelector('.tb-doc-preview-body');
+      area?.querySelector('img')?.addEventListener('error', () => { area.innerHTML = unsupported; }, { once: true });
+      if(local){
+        try{
+          const { mountPdfPreview } = await import(new URL('document-pdf-preview.mjs', document.baseURI).href);
+          if(!lifetime.signal.aborted) await mountPdfPreview(area, { url, size: doc.size_bytes, tr, signal: lifetime.signal });
+        }catch(_){
+          if(!lifetime.signal.aborted) area.innerHTML = unsupported;
+        }
+      }
     }catch(e){ alert(e.message || String(e)); }
   }
 
@@ -1022,10 +1083,8 @@ function openInfoModal(doc){
 }
 
 async function editMeta(id){
-  await ensureLoaded();
-  const doc = (CACHE.documents||[]).find(d=>String(d.id)===String(id));
-  if(!doc) return;
-  openInfoModal(doc);
+  const doc = await documentForAction(id);
+  if(ownsDocument(doc)) openInfoModal(doc);
 }
 
 async function saveInfo(id){

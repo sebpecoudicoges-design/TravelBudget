@@ -169,9 +169,9 @@ test('scope isolation, persistence, invalid periods and refresh failure', async 
   await page.locator('.tb-accounting-tabs [data-ac-tab="settings"]').click();
   await expect(page.getByLabel('Autres dettes', { exact: true })).toHaveValue('');
   await page.evaluate(() => { window.sbRole = 'user'; window.syncTabsForRole(); window.showView('accounting'); });
-  await expect(page.locator('#tab-accounting')).toBeHidden();
-  await expect(page.locator('#view-validation')).not.toHaveClass(/hidden/);
-  expect(await page.evaluate(() => window.activeView)).toBe('validation');
+  await expect(page.locator('#tab-accounting')).toBeVisible();
+  await expect(page.locator('.tb-accounting-head')).toBeVisible();
+  expect(await page.evaluate(() => window.activeView)).toBe('accounting');
 });
 
 test('ignores in-flight data after account change and preserves explicitly dated offline snapshot', async ({ page }) => {
