@@ -13,7 +13,7 @@ describe('module access rules', () => {
   });
 
   it('reserves administration for admins and pauses the test campaign without changing stored roles', () => {
-    for (const view of ['notifications', 'members']) {
+    for (const view of ['notifications', 'members', 'support']) {
       expect(canAccessAppView(view, 'admin')).toBe(true);
       for (const role of ['user', 'test', 'tester', '']) expect(resolveAppView(view, role)).toBe('validation');
     }

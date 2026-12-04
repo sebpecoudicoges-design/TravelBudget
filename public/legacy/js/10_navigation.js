@@ -2,11 +2,12 @@
    Navigation
    ========================= */
 function setActiveTab(view) {
-  if (view === "testing" && !tbCanNavigateTo(view, window.sbRole)) view = "validation";
+  if ((view === "testing" || view === "support") && !tbCanNavigateTo(view, window.sbRole)) view = "validation";
   try {
     document.body.dataset.tbView = String(view || "dashboard");
     document.body.classList.toggle("tb-view-dashboard", view === "dashboard");
   } catch (_) {}
+  if (view !== "support") window.clearSupportAdmin?.();
   const tabs = [
     ["dashboard", "tab-dashboard", "view-dashboard"],
     ["transactions", "tab-transactions", "view-transactions"],
@@ -21,6 +22,7 @@ function setActiveTab(view) {
     ["work", "tab-work", "view-work"],
     ["nutrition", "tab-nutrition", "view-nutrition"],
     ["notifications", "tab-notifications", "view-notifications"],
+    ["support", "tab-support", "view-support"],
     ["trip", "tab-trip", "view-trip"],
     ["testing", "tab-testing", "view-testing"],
     ["members", "tab-members", "view-members"],
@@ -40,7 +42,7 @@ function setActiveTab(view) {
 }
 function tbCanNavigateTo(view, role) {
   if (window.TBModuleAccess?.canAccessAppView) return window.TBModuleAccess.canAccessAppView(view, role);
-  if (view === "members" || view === "notifications") return role === "admin";
+  if (view === "members" || view === "notifications" || view === "support") return role === "admin";
   if (view === "testing") return false;
   return !!document.getElementById(`view-${view}`);
 }
@@ -235,6 +237,19 @@ function showView(view) {
   if (view === "testing") {
     if (typeof window.renderTestCampaignApp === "function") window.renderTestCampaignApp("navigation");
   }
+  if (view === "support") {
+    const root = document.getElementById("support-admin-root");
+    const stillHere = () => (window.activeView || activeView) === "support" && tbCanNavigateTo("support", window.sbRole);
+    if (typeof window.renderSupportAdmin === "function") window.renderSupportAdmin();
+    else if (root && typeof window.tbLoadLegacyDomain === "function") {
+      root.textContent = window.tbT?.("support.loading") || "Chargement du support…";
+      window.tbLoadLegacyDomain("help").then(() => {
+        if (stillHere()) window.renderSupportAdmin?.();
+      }).catch(() => {
+        if (stillHere()) root.textContent = window.tbT?.("support.unavailable") || "Support indisponible. Rouvre cet onglet pour réessayer.";
+      });
+    }
+  }
   if (view === "help") {
     if (typeof renderHelpFaq === "function") renderHelpFaq();
     else if (typeof window.tbLoadLegacyDomain === "function") {
@@ -256,7 +271,7 @@ function syncTabsForRole() {
   const role = String(window.sbRole || "").trim().toLowerCase();
   const roleState = window.TBModuleAccess?.roleUiState?.(role)
     || { role: role === "admin" || role === "test" ? role : "user", isAdmin: role === "admin", isTester: role === "test" };
-  const guarded = ['notifications', 'members', 'testing'];
+  const guarded = ['notifications', 'members', 'testing', 'support'];
   try {
     document.body.classList.toggle("tb-role-admin", roleState.isAdmin);
     document.body.classList.toggle("tb-role-test", roleState.isTester);

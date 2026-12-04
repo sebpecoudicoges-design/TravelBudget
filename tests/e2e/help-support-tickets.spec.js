@@ -5,7 +5,7 @@ async function setup(page, role = 'user', width = 390) {
   await page.setViewportSize({width, height: 820});
   await page.route('**/support-ticket-test', route => route.fulfill({
     contentType: 'text/html',
-    body: '<!doctype html><meta charset="utf-8"><div id="view-help"><div id="help-root"><div class="form-row"></div></div></div>',
+    body: '<!doctype html><meta charset="utf-8"><style>.hidden{display:none}</style><nav><button id="tab-help" onclick="showView(\'help\')">Aide</button><button id="tab-support" style="display:none" onclick="showView(\'support\')">Support</button></nav><div id="view-help"><div id="help-root"><div class="form-row"></div></div></div><div id="view-support" class="hidden"><div id="support-admin-root" class="card"></div></div><div id="view-validation" class="hidden">Validation</div>',
   }));
   await page.goto('/support-ticket-test');
   await page.addStyleTag({url:'/src/ui/premium-theme.css'});
@@ -36,11 +36,17 @@ async function setup(page, role = 'user', width = 390) {
     }};
   }, role);
   await page.addScriptTag({url:'/legacy/js/31_help_faq.js'});
-  await page.evaluate(() => window.renderHelpFaq());
+  await page.addScriptTag({url:'/legacy/js/10_navigation.js'});
+  await page.evaluate(() => {window.activeView='help'; window.syncTabsForRole(); window.showView('help');});
 }
 test('user submits from Help, no diagnostic by default, sees their ticket and not the admin desk',async ({page})=>{
   await setup(page);
-  await expect(page.getByRole('button',{name:'Gestion du support'})).toHaveCount(0);
+  await expect(page.locator('#tab-support')).toBeHidden();
+  await page.evaluate(() => window.showView('support'));
+  await expect(page.locator('#view-validation')).toBeVisible();
+  await expect(page.locator('#view-support')).toBeHidden();
+  expect(await page.evaluate(()=>window.__calls)).toHaveLength(0);
+  await page.getByRole('button',{name:'Aide',exact:true}).click();
   await page.getByRole('button',{name:'Contacter le support',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await expect(dialog.getByRole('checkbox')).not.toBeChecked();
@@ -60,8 +66,12 @@ test('admin can reply, close and reopen; untrusted text stays plain',async ({pag
   await setup(page,'admin',1280);
   await page.evaluate(created=>window.__tickets.push({id:'00000000-0000-4000-8000-000000000001',status:'open',
     summary:'Une demande',updated_at:created,messages:[{side:'user',created_at:created,body:'<img src=x> Notes'}]}),created);
-  await page.getByRole('button',{name:'Gestion du support'}).click();
-  const dialog=page.getByRole('dialog');
+  await expect(page.getByRole('button',{name:'Gestion du support'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Support',exact:true}).click();
+  await expect(page.locator('#tab-support')).toHaveAttribute('aria-current','page');
+  const dialog=page.locator('#view-support');
+  await expect(dialog.getByRole('heading',{name:'Gestion du support'})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await dialog.getByRole('button',{name:'Une demande'}).click();
   await expect(dialog.getByText('<img src=x> Notes',{exact:true})).toBeVisible();
   await expect(dialog.locator('img')).toHaveCount(0);
@@ -73,6 +83,7 @@ test('admin can reply, close and reopen; untrusted text stays plain',async ({pag
   await expect(dialog.getByRole('button',{name:'Rouvrir'})).toBeVisible();
   await dialog.getByRole('button',{name:'Rouvrir'}).click();
   await expect(dialog.getByRole('button',{name:'Clôturer'})).toBeVisible();
-  await page.evaluate(()=>{window.sbRole='user';document.body.dataset.tbRole='user'});
+  await page.evaluate(()=>{window.sbRole='user';window.syncTabsForRole()});
   await expect(dialog).toBeHidden();
+  await expect(page.locator('#support-admin-root')).toBeEmpty();
 });

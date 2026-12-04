@@ -2,7 +2,7 @@ const STANDARD_VIEWS = Object.freeze([
   'dashboard', 'transactions', 'subscriptions', 'analysis', 'accounting', 'assets',
   'sport', 'nutrition', 'work', 'documents', 'inbox', 'trip', 'settings', 'help', 'validation',
 ]);
-const ADMIN_VIEWS = Object.freeze(['members', 'notifications']);
+const ADMIN_VIEWS = Object.freeze(['members', 'notifications', 'support']);
 const TEST_CAMPAIGN_VIEW = 'testing';
 // Pause the in-app campaign without changing anyone's stored role or campaign history.
 const TEST_CAMPAIGN_ENABLED = false;

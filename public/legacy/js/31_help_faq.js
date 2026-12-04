@@ -589,35 +589,40 @@
       const diag = root.querySelector("#help-diagnostics");
       if (diag) diag.before(area);
       else root.prepend(area);
-      new MutationObserver(() => {
-        if (area.isConnected) renderSupportEntrypoints(root);
-      }).observe(document.body,{attributes:true,attributeFilter:["data-tb-role"]});
     }
     const uid = supportActor();
     const l = _lang();
-    const adminVisible = String(window.sbRole || "").toLowerCase() === "admin";
-    const key = JSON.stringify([uid,l,adminVisible]);
+    const key = JSON.stringify([uid,l]);
     if (area.__supportScope === key) return;
     area.__supportScope = key;
     area.replaceChildren();
     area.hidden = !uid;
     if (!uid) return;
-    const names = l === "es" ? ["Mis solicitudes", "Gestión del soporte"] :
-      l === "en" ? ["My requests", "Support management"] : ["Mes demandes", "Gestion du support"];
-    for (const admin of [false, true]) {
-      if (admin && !adminVisible) continue;
-      const button = document.createElement("button");
-      button.className = "btn";
-      button.type = "button";
-      button.textContent = names[Number(admin)];
-      button.addEventListener("click", () => openSupportTickets(admin));
-      area.append(button);
-    }
+    const button = document.createElement("button");
+    button.className = "btn";
+    button.type = "button";
+    button.textContent = l === "es" ? "Mis solicitudes" : l === "en" ? "My requests" : "Mes demandes";
+    button.addEventListener("click", () => openSupportTickets());
+    area.append(button);
   }
 
-  function openSupportTickets(admin) {
+  let dismissSupportAdmin = null;
+  function clearSupportAdmin() {
+    dismissSupportAdmin?.();
+    document.getElementById("support-admin-root")?.replaceChildren();
+  }
+
+  function renderSupportAdmin() {
+    clearSupportAdmin();
+    const root = document.getElementById("support-admin-root");
+    if (root && window.activeView === "support") openSupportTickets(root);
+  }
+
+  function openSupportTickets(host = null) {
+    const admin = !!host;
     const uid = supportActor();
-    const entitled = () => !!uid && uid === supportActor() && (!admin || String(window.sbRole || "").toLowerCase() === "admin");
+    const entitled = () => !!uid && uid === supportActor() &&
+      (!admin || (window.activeView === "support" && String(window.sbRole || "").trim().toLowerCase() === "admin"));
     if (!entitled() || document.getElementById("tb-ticket-desk")) return;
     const l = _lang();
     const tx = (fr, en, es) => l === "en" ? en : l === "es" ? es : fr;
@@ -627,13 +632,16 @@
       closed: tx("Clôturée", "Closed", "Cerrada"),
     };
     const title = admin ? tx("Gestion du support", "Support management", "Gestión del soporte") : tx("Mes demandes", "My requests", "Mis solicitudes");
-    const dialog = document.createElement("dialog");
+    const dialog = document.createElement(admin ? "section" : "dialog");
     dialog.id = "tb-ticket-desk";
-    dialog.className = "tb-support-draft";
-    dialog.style.cssText = "width:min(42rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;overflow-wrap:anywhere";
+    if (admin) dialog.style.overflowWrap = "anywhere";
+    else {
+      dialog.className = "tb-support-draft";
+      dialog.style.cssText = "width:min(42rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;overflow-wrap:anywhere";
+    }
     dialog.setAttribute("aria-labelledby", "tb-ticket-title");
     dialog.innerHTML = `
-      <h3 id="tb-ticket-title">${_esc(title)}</h3>
+      <${admin ? "h2" : "h3"} id="tb-ticket-title">${_esc(title)}</${admin ? "h2" : "h3"}>
       <div data-ticket-filters class="tb-support-actions">
         <label for="tb-ticket-filter">${_esc(tx("Statut", "Status", "Estado"))}</label>
         <select id="tb-ticket-filter"><option value="">${_esc(tx("Tous", "All", "Todos"))}</option>
@@ -652,7 +660,7 @@
           <a href="https://www.tiktok.com/@whatsleftdaily" target="_blank" rel="noopener noreferrer">TikTok</a>
         </div>
       </details>` : ""}
-      <div class="tb-support-actions"><button class="btn" type="button" data-ticket-close>${_esc(tx("Fermer", "Close", "Cerrar"))}</button></div>`;
+      ${admin ? "" : `<div class="tb-support-actions"><button class="btn" type="button" data-ticket-close>${_esc(tx("Fermer", "Close", "Cerrar"))}</button></div>`}`;
     const area = dialog.querySelector("[data-ticket-content]");
     const status = dialog.querySelector("[data-ticket-status]");
     const filter = dialog.querySelector("#tb-ticket-filter");
@@ -678,22 +686,31 @@
       b.addEventListener("click", handler);
       return b;
     }
-    const onScopeChanged = event => { if (!entitled() || (event?.detail && (event.detail.uid || "") !== uid)) dialog.close(); };
-    const onRoleChanged = new MutationObserver(onScopeChanged);
-    window.addEventListener("tb:auth_scope_changed", onScopeChanged);
-    onRoleChanged.observe(document.body, { attributes: true, attributeFilter: ["data-tb-role"] });
-    dialog.addEventListener("close", () => {
-      window.removeEventListener("tb:auth_scope_changed", onScopeChanged);
+    const dispose = () => {
+      generation++;
       onRoleChanged.disconnect();
+      window.removeEventListener("tb:auth_scope_changed", onScopeChanged);
+      if (dismissSupportAdmin === dispose) dismissSupportAdmin = null;
       dialog.remove();
-    }, { once: true });
-    dialog.addEventListener("cancel", event => { if (writing) event.preventDefault(); });
+    };
+    const hide = () => admin ? dispose() : dialog.close();
+    const onScopeChanged = event => { if (!entitled() || (event?.detail && (event.detail.uid || "") !== uid)) hide(); };
+    const onRoleChanged = new MutationObserver(() => onScopeChanged());
+    window.addEventListener("tb:auth_scope_changed", onScopeChanged);
+    onRoleChanged.observe(document.body, { attributes: true, attributeFilter: ["data-tb-role","data-tb-view"] });
     const close = dialog.querySelector("[data-ticket-close]");
-    close.addEventListener("click", () => dialog.close());
+    close?.addEventListener("click", hide);
     filter.addEventListener("change", () => list());
     dialog.querySelector("[data-ticket-refresh]").addEventListener("click", () => list());
-    document.body.append(dialog);
-    dialog.showModal();
+    if (admin) {
+      dismissSupportAdmin = dispose;
+      host.replaceChildren(dialog);
+    } else {
+      dialog.addEventListener("close", dispose, { once: true });
+      dialog.addEventListener("cancel", event => { if (writing) event.preventDefault(); });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
     list();
 
     function active(turn) { return turn === generation && dialog.isConnected && entitled(); }
@@ -1098,6 +1115,8 @@
   }
 
   window.renderHelpFaq = renderHelpFaq;
+  window.renderSupportAdmin = renderSupportAdmin;
+  window.clearSupportAdmin = clearSupportAdmin;
   try {
     window.tbOnLangChange = window.tbOnLangChange || [];
     if (!window.__tbHelpLangBound) {
@@ -1106,6 +1125,7 @@
         try {
           const view = document.getElementById("view-help");
           if (view && !view.classList.contains("hidden")) renderHelpFaq();
+          if (window.activeView === "support" && !document.querySelector("#support-admin-root textarea")?.value.trim()) renderSupportAdmin();
         } catch (_) {}
       });
     }

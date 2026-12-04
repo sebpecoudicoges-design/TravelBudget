@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "100bdd68d1a378806682dbda3e956867631aba83",
-  "snapshotFingerprint": "5dfdd6842f2e73bf9882656b9337780d9b48f761a46a7500e97eee3ef598b47c",
-  "generatedAt": "2026-12-04T23:51:42.236Z",
+  "commit": "9612f78f48f18bedb478c29754f58b5ee2c8de35",
+  "snapshotFingerprint": "322c193fece08f790b4373283c256921c1fe3ed1ecbb3da9e1b990c0575563be",
+  "generatedAt": "2026-12-04T23:57:31.833Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.406"
@@ -57,6 +57,7 @@
     "settings",
     "sport",
     "subscriptions",
+    "support",
     "testing",
     "transactions",
     "trip",
@@ -77,6 +78,7 @@
     "settings",
     "sport",
     "subscriptions",
+    "support",
     "testing",
     "transactions",
     "trip",
