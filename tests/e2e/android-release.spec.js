@@ -13,6 +13,11 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     const download = page.locator('[data-latest-apk]');
     await expect(download).toHaveAttribute('href', /\/app-downloads\/apk\/travelbudget-\d+\.\d+\.\d+-\d{8}-\d{6}-debug\.apk$/);
     await expect(download).toContainText(`APK ${apkVersion}`);
+    await expect(page.locator('.hero-actions [data-latest-apk]')).toBeInViewport();
+    await expect(page.locator('.hero-actions a[href="/"]')).toBeVisible();
+    const direct = await download.getAttribute('href');
+    await expect(page.locator('#app [data-apk-shortcut]')).toHaveAttribute('href', direct);
+
     const journal = page.locator('#project-journal');
     await expect(journal).not.toHaveAttribute('open', '');
     await journal.locator(':scope > summary').click();

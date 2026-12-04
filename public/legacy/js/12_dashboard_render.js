@@ -348,6 +348,18 @@ if (!wallets.length) {
   try { if (window.tbBus && typeof tbBus.emit === "function") tbBus.emit("wallets:rendered", null); } catch (_) {}
 }
 
+let tbDailyBudgetLastDay = '';
+let tbDailyBudgetRolloverTimer;
+
+function refreshDailyBudgetForLocalDay() {
+  const isDashboard = (typeof activeView === 'string' ? activeView : window.activeView || 'dashboard') === 'dashboard';
+  if (!document.hidden && isDashboard && tbDailyBudgetLastDay
+      && tbDailyBudgetLastDay !== toLocalISODate(new Date())) renderDailyBudget();
+}
+
+window.addEventListener('focus', refreshDailyBudgetForLocalDay);
+document.addEventListener('visibilitychange', refreshDailyBudgetForLocalDay);
+
 function renderDailyBudget() {
   const T = window.tbT || ((k) => k);
   const container = document.getElementById("daily-budget-container");
@@ -388,21 +400,23 @@ function renderDailyBudget() {
   } catch (_) {}
 
   const dailyState = window.TBDashboardDailyBudgetState;
+  tbDailyBudgetLastDay = todayISO;
+  clearTimeout(tbDailyBudgetRolloverTimer);
+  const localDayDelay = dailyState.millisecondsToNextDashboardDay?.(new Date());
+  if (Number.isFinite(localDayDelay)) {
+    tbDailyBudgetRolloverTimer = setTimeout(refreshDailyBudgetForLocalDay, localDayDelay + 30);
+  }
   const dailyBudgetWindowDays = dailyState?.DAILY_BUDGET_WINDOW_DAYS || 7;
   const addDays = (dateISO, delta) => dailyState?.addDashboardDays?.(dateISO, delta) || dateISO;
   const clampISO = (dateISO, minISO, maxISO) => dailyState?.clampDashboardISO?.(dateISO, minISO, maxISO) || dateISO;
   const parseISO = (dateISO) => (typeof parseISODateOrNull === "function" ? parseISODateOrNull(dateISO) : null);
-  const saveView = (nextView) => dailyState?.saveDailyBudgetView?.(nextView);
-
-  let view = dailyState?.loadDailyBudgetView?.();
-  if (!view || !view.startISO) {
-    const baseStart = addDays(todayISO, -3);
-    const minISO = segStartISO || periodStartISO;
-    const maxISO = segEndISO || periodEndISO;
-    const clampedStart = clampISO(baseStart, minISO, maxISO);
-    view = { mode: (segStartISO && segEndISO) ? "segment" : "voyage", startISO: clampedStart };
-    saveView(view);
-  }
+  const saveView = (nextView) => dailyState?.saveDailyBudgetView?.({ ...nextView, anchorDay: todayISO });
+  const saved = dailyState.loadDailyBudgetView();
+  const view = dailyState.resolveDailyBudgetView?.(saved, {
+    today: todayISO, periodStart: periodStartISO, periodEnd: periodEndISO,
+    segmentStart: segStartISO, segmentEnd: segEndISO,
+  }) || { mode: 'segment', startISO: todayISO };
+  if (saved?.anchorDay !== todayISO || saved?.startISO !== view.startISO) saveView(view);
 
   const boundMinISO = (view.mode === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
   const boundMaxISO = (view.mode === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
@@ -428,7 +442,7 @@ function renderDailyBudget() {
     modeSel.value = (view.mode === "voyage") ? "voyage" : "segment";
     modeSel.onchange = () => {
       const v = (modeSel.value === "voyage") ? "voyage" : "segment";
-      const baseStart = addDays(todayISO, -3);
+      const baseStart = todayISO;
       const minISO = (v === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
       const maxISO = (v === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
       const clampedStart = clampISO(baseStart, minISO, maxISO);
@@ -451,7 +465,7 @@ function renderDailyBudget() {
     renderDailyBudget();
   };
   if (todayBtn) todayBtn.onclick = () => {
-    const baseStart = addDays(todayISO, -3);
+    const baseStart = todayISO;
     const minISO = (view.mode === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
     const maxISO = (view.mode === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
     const clampedStart = clampISO(baseStart, minISO, maxISO);

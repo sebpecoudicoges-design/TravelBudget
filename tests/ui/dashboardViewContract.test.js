@@ -16,11 +16,11 @@ describe('dashboard view extraction contract', () => {
     const moduleIcons = {
       dashboard: '🧭', transactions: '💳', analysis: '📊', assets: '💎',
       sport: '🏋️', nutrition: '🍎', work: '💼', documents: '📁', inbox: '📥',
-      notifications: '🔔', help: '❓', trip: '✈️', settings: '⚙️', members: '👥',
+      notifications: '🔔', help: '❓', trip: '🤝', settings: '⚙️', members: '👥',
     };
     Object.entries(moduleIcons).forEach(([id, icon]) => {
-      expect(index).toContain(`id="tab-${id}"`);
-      expect(index).toContain(`data-icon="${icon}"`);
+      const tab = index.match(new RegExp(`<button[^>]*id="tab-${id}"[^>]*>`))?.[0];
+      expect(tab).toContain(`data-icon="${icon}"`);
     });
     expect(index).toContain('<span class="tab-label" data-t="nav.dashboard">Dashboard</span>');
   });
@@ -201,7 +201,8 @@ describe('dashboard view extraction contract', () => {
   it('keeps daily budget controls and day rows delegated', () => {
     expect(legacy).toContain('window.TBDashboardView?.renderDailyBudgetControls');
     expect(legacy).toContain('window.TBDashboardView?.renderDailyBudgetDay');
-    expect(legacy).toContain('dailyState?.loadDailyBudgetView');
+    expect(legacy).toContain('dailyState.loadDailyBudgetView');
+    expect(legacy).toContain('dailyState.resolveDailyBudgetView');
     expect(legacy).toContain('dailyState?.addDashboardDays');
     expect(legacy).toContain('dailyState?.clampDashboardISO');
     expect(legacy).toContain('dailyState?.saveDailyBudgetView');

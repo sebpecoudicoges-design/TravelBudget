@@ -109,7 +109,8 @@ describe('KPI view helpers', () => {
     });
 
     expect(html).toContain('class="kpi-layout"');
-    expect(html).toContain('class="kpi-mini-grid"');
+    expect(html).toContain('class="kpi-mini-grid tb-kpi-overview"');
+    expect(html).toContain('data-tb-kpi-mobile-priority hidden');
     expect(html).toContain('<article data-card>Card</article>');
     expect(html).toContain('<aside data-today>Today</aside>');
   });

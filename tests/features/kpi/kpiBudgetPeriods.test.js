@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kpiBudgetPeriods } from '../../../src/features/kpi/kpiBudgetPeriods.js';
 import { normalizeKpiLayout } from '../../../src/features/kpi/kpiLayoutPreferences.js';
-import { renderKpiBudgetPeriods, renderKpiMiniCard, renderKpiTodayPanel } from '../../../src/features/kpi/kpiView.js';
+import { renderKpiBudgetPeriods, renderKpiMiniCard, renderKpiTodayPanel, renderKpiHeader } from '../../../src/features/kpi/kpiView.js';
 
 describe('KPI budget periods', () => {
   it('uses a Monday–Sunday calendar week across months, includes signed amounts, and reads each day once', () => {
@@ -105,7 +105,7 @@ describe('KPI budget periods', () => {
 
   it.each([
     [100, 'healthy'], [60, 'healthy'], [59.99, 'watch'],
-    [40, 'watch'], [39.99, 'low'], [10, 'low'], [9.99, 'critical'], [0, 'critical'], [-12, 'critical'],
+    [40, 'watch'], [30.01, 'watch'], [30, 'low'], [29.99, 'low'], [10, 'low'], [9.99, 'critical'], [0, 'critical'], [-12, 'critical'],
   ])('styles %s percent remaining as %s', (remaining, tone) => {
     const period = { id: 'week', label: 'Cette semaine', currency: 'EUR', budget: 100, remaining, used: 100 - remaining, categories: [], missing: [] };
     expect(renderKpiBudgetPeriods([period])).toContain(`data-budget-tone="${tone}"`);
@@ -127,15 +127,17 @@ describe('KPI budget periods', () => {
       pilot: { kind: 'range' },
     });
     expect(html.indexOf('data-period="week"')).toBeLessThan(html.indexOf('data-kpi-steering'));
-    expect(html).toContain('id="kpiLayoutToggle"');
+    expect(html).not.toContain('id="kpiLayoutToggle"');
+    expect(renderKpiHeader()).toContain('id="kpiLayoutToggle"');
+    expect(renderKpiHeader()).toContain('⚙');
   });
 
   it('normalizes old settings without silently hiding new cards or mixing groups', () => {
     expect(normalizeKpiLayout({
       order: { periods: ['month', 'projection', 'month'], overview: ['projection'] },
-      hidden: ['today', 'today', 'removed'],
+      hidden: ['today', 'today', 'removed'], aboveBudget: ['wallet', 'today', 'wallet'],
     }, { periods: ['today', 'week', 'month'], overview: ['wallet', 'projection'] })).toEqual({
-      order: { periods: ['month', 'today', 'week'], overview: ['projection', 'wallet'] }, hidden: ['today'],
+      order: { periods: ['month', 'today', 'week'], overview: ['projection', 'wallet'] }, hidden: ['today'], aboveBudget: ['wallet'],
     });
   });
 });

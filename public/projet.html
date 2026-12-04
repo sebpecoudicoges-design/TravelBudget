@@ -215,6 +215,7 @@
       line-height: 1.65;
     }
     .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+    .hero-apk-note { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
     .hero-note {
       margin-top: 12px;
       color: var(--muted);
@@ -1343,8 +1344,10 @@
         <p class="lead" data-i18n="landing.lead">Prévois un budget pour chaque étape, suis tes dépenses en plusieurs devises et partage les frais sans perdre de vue ta part.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/" data-i18n="landing.web">Ouvrir l’app web gratuite</a>
+          <a class="btn" href="https://obznbrzarhvmlbprcfie.supabase.co/storage/v1/object/public/app-downloads/apk/travelbudget-10.5.406-20261204-150000-debug.apk" id="apk-download" download data-latest-apk data-i18n="app.cta.button.105406">Télécharger l'APK 10.5.406</a>
           <a class="btn" href="#demo-trip" data-i18n="landing.try">Essayer la démo</a>
         </div>
+        <p class="hero-apk-note" data-i18n="landing.apkDirect">APK : Android uniquement, hors Google Play.</p>
         <p class="hero-note"><span data-i18n="landing.note">La démo ne nécessite aucun compte.</span> <a class="tb-hero-alpha" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a></p>
       </div>
       <figure class="tb-product-shot">
@@ -1627,6 +1630,7 @@
           <p data-i18n="audit.connected.startup">Audit du 25 octobre : le démarrage connecté est désormais mesuré avec 1 200 transactions synthétiques sur ordinateur et mobile simulé. Validation sur compte réel et téléphone restante.</p>
           <div class="release-timeline" id="releaseTimeline" aria-live="polite"></div>
           <div class="release-list" id="releaseSource" hidden>
+            <div class="release-row" data-release-date="2026-12-04"><strong>Web</strong><span data-i18n="release.web.20261204">Tableau de bord : alertes de budget et personnalisation plus claires. Analyse allégée, Partage dans Finances et amortissements conservés après la vente d’un bien. APK inchangé.</span></div>
             <div class="release-row" data-release-date="2026-12-04" data-family="docs"><strong>10.5.406</strong><span data-i18n="release.105406">Tableau de bord : budgets plus lisibles et dépenses classées. Sur mobile : ajout rapide de transaction et lecture des PDF. Réglages et paramétrage guidé simplifiés.</span></div>
             <div class="release-row" data-release-date="2026-11-30" data-family="docs"><strong>10.5.404</strong><span data-i18n="release.105404">Bilan : soldes des cautions et des Trips, valeur nette estimée du patrimoine. Abonnements : clôture des règles et vue mensuelle corrigées.</span></div>
             <div class="release-row" data-release-date="2026-11-28" data-family="docs"><strong>10.5.403</strong><span data-i18n="release.105403">Rétablissement de l’ajout de justificatifs depuis Transactions et Trip.</span></div>
@@ -2069,7 +2073,7 @@
             <h2 data-i18n="app.cta.title">APK Android en téléchargement direct.</h2>
             <p data-i18n="app.cta.body.105406">Installe l’APK 10.5.406 en téléchargement direct. Si tu participes à l’Alpha, installe plutôt la version depuis Google Play.</p>
           </div>
-          <a class="btn primary" href="https://obznbrzarhvmlbprcfie.supabase.co/storage/v1/object/public/app-downloads/apk/travelbudget-10.5.406-20261204-150000-debug.apk" download data-latest-apk data-i18n="app.cta.button.105406">Télécharger l'APK 10.5.406</a>
+          <a class="btn primary" href="#apk-download" data-apk-shortcut data-i18n="app.cta.button.105406">Télécharger l'APK 10.5.406</a>
         </div>
       </div>
     </section>
@@ -2139,6 +2143,7 @@
           "landing.title": "Garde le cap sur ton budget de voyage.",
           "landing.lead": "Prévois un budget pour chaque étape, suis tes dépenses en plusieurs devises et partage les frais sans perdre de vue ta part.",
           "landing.web": "Ouvrir l’app web gratuite",
+          "landing.apkDirect": "APK : Android uniquement, hors Google Play.",
           "landing.try": "Essayer la démo",
           "landing.note": "La démo ne nécessite aucun compte.",
           "landing.preview": "Capture de l’app · Données fictives",
@@ -2252,6 +2257,7 @@
           "app.lead": "Deux façons de tester sur Android : l’APK en téléchargement direct ci-dessous, ou l’Alpha fermée sur Google Play. Les deux installations sont distinctes.",
           "release.105393": "Les quotes-parts Trip restent dans le budget même si leur nom contient « Avance ». La synchronisation protège mieux les actions en attente sur réseau lent ou en cas d’échec du stockage. APK disponible : 10.5.392.",
           "release.105394": "Les actions hors ligne en erreur sont conservées au redémarrage et la synchronisation est protégée entre onglets compatibles. Le correctif des quotes-parts Trip nommées « Avance » est inclus dans cet APK.",
+          "release.web.20261204": "Tableau de bord : alertes de budget et personnalisation plus claires. Analyse allégée, Partage dans Finances et amortissements conservés après la vente d’un bien. APK inchangé.",
           "release.105406": "Tableau de bord : budgets plus lisibles et dépenses classées. Sur mobile : ajout rapide de transaction et lecture des PDF. Réglages et paramétrage guidé simplifiés.",
           "release.105404": "Bilan : soldes des cautions et des Trips, valeur nette estimée du patrimoine. Abonnements : clôture des règles et vue mensuelle corrigées.",
           "release.105403": "Rétablissement de l’ajout de justificatifs depuis Transactions et Trip.",
@@ -2471,6 +2477,7 @@
           "landing.title": "Stay on top of your travel budget.",
           "landing.lead": "Set a budget for each leg, track spending in multiple currencies and split costs without losing sight of your share.",
           "landing.web": "Open the free web app",
+          "landing.apkDirect": "APK: Android only, outside Google Play.",
           "landing.try": "Try the demo",
           "landing.note": "No account needed for the demo.",
           "landing.preview": "App screenshot · Sample data",
@@ -2593,6 +2600,7 @@
           "app.lead": "Two ways to try Android: download the APK directly below, or join the closed alpha on Google Play. They are separate installations.",
           "release.105393": "Trip personal shares stay in the budget even when their name contains Avance. Synchronization better protects pending actions on slow networks or when local storage fails. Available APK: 10.5.392.",
           "release.105394": "Failed offline actions survive restart and synchronization is protected across compatible tabs. This APK also includes the fix for Trip shares named Avance.",
+          "release.web.20261204": "Dashboard: clearer budget alerts and customization. Streamlined Analysis, Sharing moved to Finances, and depreciation retained after an asset is sold. APK unchanged.",
           "release.105406": "Dashboard: clearer budget cards and grouped spending. On mobile: quick transaction entry and PDF preview. Simpler settings and guided setup.",
           "release.105404": "Balance sheet: deposit and trip balances, estimated net asset value. Subscriptions: fixes to rule closure and monthly overview.",
           "release.105403": "Restored receipt attachments from Transactions and Trip.",

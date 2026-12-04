@@ -1245,6 +1245,7 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
   kpi.innerHTML = `
       ${window.TBKpiView?.renderKpiHeader?.({
         title: "KPIs",
+        language: _lang,
         travelOptionHtml: travelOptionHTML,
         scopeOptionsHtml: scopeOptionsHTML,
         scopeValue: _scopeValForSelect,

@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `4e3dc3ff282ffe76abe20527a5054b955c0e678d`
-> Empreinte du snapshot : `f4f7699cc7e7468204d2ae871dd10eaea6260d680043ecc4914c9a9499dce78f`
-> Généré le : `2026-12-04T02:17:39.354Z`
+> Commit analysé : `17420611b37dfa0b0080864f1ae7f38bf02dd63a`
+> Empreinte du snapshot : `87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d`
+> Généré le : `2026-12-04T09:18:28.916Z`
 
 # Inventaire du projet TravelBudget
 
@@ -14,10 +14,10 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Version | `10.5.406` |
 | Écrans déclarés | 18 |
 | Scripts legacy référencés | 55 |
-| Modules core | 28 |
+| Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 240 |
+| Fichiers de tests | 244 |
 | Migrations Supabase | 180 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -177,6 +177,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 ## Modules src/core
 
+- `src/core/assetDepreciation.js`
 - `src/core/assetRules.js`
 - `src/core/assistantRules.js`
 - `src/core/bodyEnergyRules.js`
@@ -403,6 +404,7 @@ Modules :
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
+- `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
@@ -426,6 +428,7 @@ Modules :
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
+- `tests/e2e/web-analysis-release.spec.js`
 
 ### Tous les fichiers de tests
 
@@ -513,6 +516,7 @@ Modules :
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
+- `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
@@ -536,6 +540,7 @@ Modules :
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
+- `tests/e2e/web-analysis-release.spec.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`
 - `tests/features/accounting/accountingData.test.js`
 - `tests/features/accounting/accountingDebts.test.js`
@@ -556,10 +561,12 @@ Modules :
 - `tests/features/announcements/announcementPushWorker.test.js`
 - `tests/features/assets/assetBudgetData.test.js`
 - `tests/features/assets/assetView.test.js`
+- `tests/features/assets/legacyHalfShareSale.test.js`
 - `tests/features/assistant/assistantAi.test.js`
 - `tests/features/assistant/mcpExtendedReports.test.js`
 - `tests/features/assistant/mcpHttp.test.js`
 - `tests/features/assistant/mcpOAuth.test.js`
+- `tests/features/dashboard/dashboardDailyBudgetToday.test.js`
 - `tests/features/dashboard/dashboardView.test.js`
 - `tests/features/dashboard/dashboardWalletRules.test.js`
 - `tests/features/documents/documentView.test.js`

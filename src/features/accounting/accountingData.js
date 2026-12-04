@@ -52,7 +52,20 @@ export async function loadAccountingData({ client, userId, travelId }) {
   const [transactions, wallets, assets, links] = results.map(r => r.value);
   const owners = [];
   for (let i = 0; i < assets.length; i += 100) owners.push(...await readPages(() => client.from('asset_owners').select('*').in('asset_id', assets.slice(i, i + 100).map(a => a.id))));
-  return { userId, financialPortfolio: results[5].status === 'fulfilled' ? results[5].value : null, tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
+  const exitedIds = new Set(owners.filter(o => o.ownership_percent != null && Number(o.ownership_percent) === 0).map(o => o.asset_id));
+  const candidates = assets.filter(a => a.status === 'sold' || exitedIds.has(a.id)).map(a => a.id);
+  const ownershipEvents = [];
+  let ownershipHistoryComplete = true;
+  try {
+    for (let i = 0; i < candidates.length; i += 100) {
+      ownershipEvents.push(...await readPages(() => client.from('asset_ownership_events')
+        .select('id,asset_id,from_owner_id,to_owner_id,event_type,event_date,percent,amount,currency,note,linked_transaction_id')
+        .in('asset_id', candidates.slice(i, i + 100))));
+    }
+  } catch {
+    ownershipHistoryComplete = false;
+  }
+  return { userId, financialPortfolio: results[5].status === 'fulfilled' ? results[5].value : null, tripBalances: results[4].status === 'fulfilled' ? results[4].value : null, transactions, wallets, assets, links, owners, ownershipEvents: ownershipHistoryComplete ? ownershipEvents : null, walletBalances: computeWalletBalanceRows(wallets, transactions), partial: false };
 }
 
 export const settingsKey = (userId, travelId) => `tb-accounting-v1:${encodeURIComponent(userId)}:${encodeURIComponent(travelId)}`;

@@ -39,6 +39,37 @@ export function assetOwnerPercent(asset, owners = [], userId = '') {
   return clamp(num(own?.ownership_percent ?? rows[0]?.ownership_percent ?? 100, 100), 0, 100);
 }
 
+// The old "sell entire asset" form can append two proportional bookkeeping
+// rows on the day a co-owner already bought the other half. Reconcile only the
+// exact mirror of that transfer, never an unmarked or differently linked sale.
+export function reconcileLegacyHalfShareSale(asset, owner, owners, events) {
+  if (!owner || owner.ownership_percent == null || Number(owner.ownership_percent) !== 0 ||
+      !['active', 'sold'].includes(asset.status)) return null;
+  const rows = events.filter(e => e.asset_id === asset.id);
+  if (rows.length !== 3) return null;
+  const e = rows.find(row => row.event_type === 'transfer_share' && row.from_owner_id === owner.id);
+  const peer = owners.find(row => row.asset_id === asset.id && row.id === e?.to_owner_id && row.id !== owner.id);
+  const date = String(e?.event_date || '').slice(0, 10);
+  if (!e || !peer || Number(peer.ownership_percent) !== 100 || Number(e.percent) !== 50 ||
+      !date || isoDate(date) !== date || date < asset.purchase_date || !String(e.note || '').trim()) return null;
+
+  const money = row => row.amount == null || !Number.isFinite(Number(row.amount))
+    ? NaN : Math.round(Number(row.amount) * 100);
+  const amount = money(e), currency = String(e.currency || '').toUpperCase();
+  if (amount <= 0 || !Number.isFinite(amount) || !/^[A-Z]{3}$/.test(currency) ||
+      currency !== String(asset.currency || '').toUpperCase()) return null;
+  const mirror = rows.filter(row => row !== e);
+  if (new Set(mirror.map(row => row.from_owner_id)).size !== 2 || !mirror.every(row =>
+    (row.from_owner_id === owner.id || row.from_owner_id === peer.id) &&
+    row.event_type === 'sell_share' && row.to_owner_id == null && Number(row.percent) === 50 &&
+    row.event_date === e.event_date && String(row.currency || '').toUpperCase() === currency &&
+    Math.abs(money(row) * 2 - amount) <= 1 &&
+    (row.linked_transaction_id || null) === (e.linked_transaction_id || null) &&
+    String(row.note || '').trim() === '[VENTE_TOTALE] ' + String(e.note).trim()
+  ) || mirror.reduce((sum, row) => sum + money(row), 0) !== amount) return null;
+  return { assetId: asset.id, date, percent: 50, proceeds: amount / 100 };
+}
+
 // Trust only a single identifiable disposal from a continuous stake; if
 // ownership changed earlier, the original share schedule is not established.
 export function assetBudgetDisposals(assets = [],owners = [],events = [],userId = '') {
@@ -51,6 +82,8 @@ export function assetBudgetDisposals(assets = [],owners = [],events = [],userId 
     const share = Number(owner.ownership_percent);
     const full = asset.status === 'sold';
     if (!full && (asset.status !== 'active' || owner.ownership_percent == null || share !== 0)) return [];
+    const legacy = reconcileLegacyHalfShareSale(asset, owner, rows, events);
+    if (legacy) return [{ assetId: legacy.assetId, date: legacy.date, percent: legacy.percent }];
     const related = events.filter(e => e.asset_id === asset.id && [e.from_owner_id,e.to_owner_id].includes(owner.id));
     if (related.length !== 1) return [];
     const e = related[0], percent = Number(e.percent), date = String(e.event_date || '').slice(0,10), parsed = dateValue(date);

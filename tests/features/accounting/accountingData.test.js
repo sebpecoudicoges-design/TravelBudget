@@ -82,3 +82,22 @@ it('only reads open Trip balances, retaining signed currency rows and distinguis
   expect((await load()).tripBalances).toEqual([]);
   expect(calls.some(c => c.table === 'trip_groups')).toBe(false);
 });
+
+it('reads ownership history only for disposal candidates and signals a failed history read', async () => {
+  const calls = [];
+  const event = { id: 'sale', asset_id: 'car' };
+  const data = { assets: [{ id: 'car', status: 'sold' }, { id: 'share', status: 'active' }, { id: 'ordinary', status: 'active' }],
+    asset_owners: [{ asset_id: 'share', ownership_percent: 0 }], asset_ownership_events: [event] };
+  let fail = false;
+  const client = { from(table) {
+    const q = { select: () => q, eq: () => q, order: () => q,
+      in(key, ids) { calls.push([table, key, ids]); return q; },
+      async range() { return fail && table === 'asset_ownership_events' ? { error: new Error('offline') } : { data: data[table] || [] }; } };
+    return q;
+  }};
+  const load = () => loadAccountingData({ client, userId: 'u', travelId: 't' });
+  expect((await load()).ownershipEvents).toEqual([event]);
+  expect(calls).toContainEqual(['asset_ownership_events', 'asset_id', ['car', 'share']]);
+  fail = true;
+  expect((await load()).ownershipEvents).toBeNull();
+});

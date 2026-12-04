@@ -100,6 +100,7 @@ export function renderKpiCards({
 
 export function renderKpiHeader({
   title = 'KPIs',
+  language = 'fr',
   travelOptionHtml = '',
   scopeOptionsHtml = '',
   scopeValue = 'segment',
@@ -108,8 +109,9 @@ export function renderKpiHeader({
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
+  const labels = kpiLayoutLabels(language);
   const showRange = String(scopeValue || '') === 'range';
-  return `<div class="kpi-head"><h2 style="margin:0;">${safe(title)}</h2><div class="kpi-actions"><select id="kpiPeriodSelect" class="kpi-select kpi-period" disabled title="Changer de voyage depuis Settings">${travelOptionHtml}</select><select id="kpiScopeSelect" class="kpi-select">${scopeOptionsHtml}</select>${helpHtml || ''}<div id="kpiRangeBox" class="kpi-range" style="display:${showRange ? 'flex' : 'none'};" data-kpi-range-box="1"><input id="kpiRangeStart" class="kpi-select" type="date" /><span class="muted" style="font-size:12px;">-&gt;</span><input id="kpiRangeEnd" class="kpi-select" type="date" /><button id="kpiRangeApply" class="kpi-input" type="button" style="font-weight:800;cursor:pointer;">Appliquer</button></div><div class="muted" style="font-size:12px;">${safe(dateISO)}</div></div></div>`;
+  return `<div class="kpi-head"><div class="tb-kpi-header-title"><h2 style="margin:0;">${safe(title)}</h2><button class="kpi-input tb-kpi-layout-toggle" id="kpiLayoutToggle" type="button" aria-controls="kpiLayoutEditor" aria-expanded="false"><span aria-hidden="true">⚙</span> ${safe(labels.open)}</button></div><div class="kpi-actions"><select id="kpiPeriodSelect" class="kpi-select kpi-period" disabled title="Changer de voyage depuis Settings">${travelOptionHtml}</select><select id="kpiScopeSelect" class="kpi-select">${scopeOptionsHtml}</select>${helpHtml || ''}<div id="kpiRangeBox" class="kpi-range" style="display:${showRange ? 'flex' : 'none'};" data-kpi-range-box="1"><input id="kpiRangeStart" class="kpi-select" type="date" /><span class="muted" style="font-size:12px;">-&gt;</span><input id="kpiRangeEnd" class="kpi-select" type="date" /><button id="kpiRangeApply" class="kpi-input" type="button" style="font-weight:800;cursor:pointer;">Appliquer</button></div><div class="muted" style="font-size:12px;">${safe(dateISO)}</div></div></div>`;
 }
 
 export function renderKpiTravelOption({
@@ -222,7 +224,7 @@ export function renderKpiMainLayout({
   cardsHtml = '',
   todayPanelHtml = '',
 } = {}) {
-  return `<div class="kpi-layout" style="display:grid; gap:16px; margin-top:14px; align-items:start;"><div><div class="kpi-mini-grid" data-tb-kpi-group="overview" style="display:grid; gap:14px;">${cardsHtml || ''}</div></div>${todayPanelHtml || ''}</div>`;
+  return `<div class="kpi-layout" style="display:grid; gap:16px; margin-top:14px; align-items:start;"><div class="kpi-mini-grid tb-kpi-priority-grid" data-tb-kpi-mobile-priority hidden></div><div class="kpi-mini-grid tb-kpi-overview" data-tb-kpi-group="overview">${cardsHtml || ''}</div>${todayPanelHtml || ''}</div>`;
 }
 
 export function renderKpiTodayPanel({
@@ -259,7 +261,7 @@ export function renderKpiTodayPanel({
     : (() => '');
 
   const layoutLabels = kpiLayoutLabels(language);
-  const budgetTracking = `<div class="tb-kpi-budget-head"><h3>${safe(layoutLabels.budgetTitle)}</h3><button class="kpi-input tb-kpi-layout-toggle" id="kpiLayoutToggle" type="button" aria-controls="kpiLayoutEditor" aria-expanded="false">${safe(layoutLabels.open)}</button></div><div class="tb-kpi-period-stack" data-tb-kpi-group="periods">${periodCardsHtml}</div>`;
+  const budgetTracking = `<div class="tb-kpi-budget-head"><h3>${safe(layoutLabels.budgetTitle)}</h3></div><div class="tb-kpi-period-stack" data-tb-kpi-group="periods">${periodCardsHtml}</div>`;
   const cashAttrs = kpiCardAttributes('cash', layoutLabels.cash, safe);
   return `<div class="kpi-mini-card tb-kpi-budget-frame">${budgetTracking}${pilot ? `<div data-kpi-steering style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06);"><div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;"><div style="font-weight:800; font-size:16px; color:var(--text);">${safe(steeringLabel)}</div><span class="pill ${safe(pilot.decisionLevel || '')}"><span class="dot"></span>${safe(pilot.decision || '')}</span></div><div class="muted" style="font-size:12px; margin-top:8px;"><div style="display:flex; justify-content:space-between; gap:10px;"><span>${safe(pilot.kind === 'range' ? recommendedBudgetRangeLabel : recommendedBudgetLabel)}</span><strong style="color:var(--text);">${safe(fmtMoney(pilot.recommendedDaily, pilot.base))}/j</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(pilot.kind === 'range' ? rangeEndBalanceLabel : endBalanceLabel)}</span><span class="pill ${safe(signClass(pilot.projectedEndBalance))}" style="padding:4px 10px;"><span class="dot"></span>${safe(fmtMoney(pilot.projectedEndBalance, pilot.base))}</span></div>${pilot.kind === 'range' ? '' : `<div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(estimatedBreakLabel)}</span><strong style="color:var(--text);">${safe(pilot.zeroDate || '')}</strong></div><div style="display:flex; justify-content:space-between; gap:10px; margin-top:6px;"><span>${safe(daysRemainingLabel)}</span><strong style="color:var(--text);">${safe(pilot.daysRemaining ?? '')}</strong></div>
             `}</div></div>
@@ -274,7 +276,7 @@ export function renderKpiLayoutEditor({ language = 'fr' } = {}) {
 function kpiBudgetAttributes({ remaining, budget } = {}) {
   if (!Number.isFinite(remaining) || (remaining >= 0 && !(budget > 0))) return '';
   const ratio = remaining < 0 ? 0 : remaining / budget;
-  const tone = ratio >= .60 ? 'healthy' : ratio >= .40 ? 'watch' : ratio >= .10 ? 'low' : 'critical';
+  const tone = ratio >= .60 ? 'healthy' : ratio > .30 ? 'watch' : ratio >= .10 ? 'low' : 'critical';
   return ` data-budget-tone="${tone}"`;
 }
 

@@ -1,5 +1,11 @@
 const keyPrefix = 'travelbudget_kpi_layout_v1';
 const scopes = new WeakMap();
+const layouts = new WeakMap();
+const mobilePlacementLabels = {
+  fr: ['Au-dessus du suivi budget', 'Au-dessus du suivi budget pour'],
+  en: ['Above budget tracking', 'Above budget tracking for'],
+  es: ['Sobre el seguimiento del presupuesto', 'Sobre el seguimiento del presupuesto para'],
+};
 const translations = {
   fr: ['Personnaliser', 'Personnaliser les KPI', 'Décochez un indicateur pour le masquer. Utilisez les flèches ou, sur ordinateur, la poignée pour le déplacer.', 'Vue d’ensemble', 'Au-dessus de Pilotage', 'Rétablir', 'Terminer', 'Monter', 'Descendre', 'Affichage rétabli', 'Position', 'Suivi du budget', 'Disponible', 'Budget', 'Dépenses imputées', 'Détail des dépenses', 'Aucun budget sur ces dates.', 'Taux de change indisponible', 'Aucune dépense imputée.', 'Cash'],
   en: ['Customize', 'Customize KPIs', 'Clear a checkbox to hide an indicator. Use the arrows or, on desktop, the drag handle to move it.', 'Overview', 'Above Steering', 'Reset', 'Done', 'Move up', 'Move down', 'Layout reset', 'Position', 'Budget tracking', 'Available', 'Budget', 'Budgeted spending', 'Spending details', 'No budget for these dates.', 'Exchange rate unavailable', 'No spending allocated.', 'Cash'],
@@ -8,7 +14,8 @@ const translations = {
 
 export function kpiLayoutLabels(language) {
   const [open, title, hint, overview, periods, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash] = translations[language] || translations.fr;
-  return { open, title, hint, overview, periods, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash };
+  const [aboveBudget, aboveBudgetFor] = mobilePlacementLabels[language] || mobilePlacementLabels.fr;
+  return { aboveBudget, aboveBudgetFor, open, title, hint, overview, periods, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash };
 }
 
 function approvedSequence(saved, defaults) {
@@ -19,6 +26,7 @@ export function normalizeKpiLayout(raw, groups) {
   const all = Object.values(groups).flat();
   return {
     order: Object.fromEntries(Object.entries(groups).map(([name, ids]) => [name, approvedSequence(raw?.order?.[name], ids)])),
+    aboveBudget: Array.isArray(raw?.aboveBudget) ? [...new Set(raw.aboveBudget.filter(id => [...(groups.overview || []), ...(groups.cash || [])].includes(id) && id !== 'health'))] : [],
     hidden: Array.isArray(raw?.hidden) ? [...new Set(raw.hidden.filter(id => all.includes(id)))] : [],
   };
 }
@@ -31,6 +39,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
   const editor = root?.querySelector('#kpiLayoutEditor');
   const trigger = root?.querySelector('#kpiLayoutToggle');
   if (!editor || !trigger) return;
+  layouts.get(root)?.();
   scopes.set(root, account);
   const labels = kpiLayoutLabels(language);
   const key = keyPrefix + ':' + (account ? encodeURIComponent(account) : 'guest');
@@ -47,18 +56,36 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
   const status = editor.querySelector('[role=status]');
   const settings = editor.querySelector('[data-kpi-settings]');
   const doc = root.ownerDocument;
+  const priorityHost = root.querySelector('[data-tb-kpi-mobile-priority]');
+  const mobile = doc.defaultView?.matchMedia?.('(max-width: 720px)');
   const save = () => { try { storage?.setItem(key, JSON.stringify(prefs)); } catch {} };
   function apply() {
-    for (const [group, order] of Object.entries(prefs.order)) {
-      // Insert in reverse order before the next card. Any non-card anchor remains in place.
+    const mobileOrder = mobile?.matches && priorityHost ? prefs.aboveBudget : [];
+    const hidden = new Set(prefs.hidden);
+    const overview = hosts.overview;
+    const budget = root.querySelector('.tb-kpi-budget-frame');
+    if (overview && budget && overview.parentElement === budget.parentElement) {
+      if (mobile?.matches && budget.nextElementSibling !== overview) overview.before(budget);
+      if (!mobile?.matches && overview.nextElementSibling !== budget) budget.before(overview);
+    }
+
+    const place = (host, order) => {
+      if (!host) return;
       let next = null;
       for (const id of [...order].reverse()) {
         const node = cards.get(id);
-        node.hidden = prefs.hidden.includes(id);
-        if (node.nextElementSibling !== next) hosts[group].insertBefore(node, next);
+        node.hidden = hidden.has(id);
+        if (node.parentElement !== host || node.nextElementSibling !== next) host.insertBefore(node, next);
         next = node;
       }
-      hosts[group].hidden = order.every(id => prefs.hidden.includes(id));
+      host.hidden = order.every(id => hidden.has(id));
+    };
+    const canMoveAbove = group => group === 'overview' || group === 'cash';
+    const first = Object.entries(prefs.order).flatMap(([group, order]) =>
+      canMoveAbove(group) ? order.filter(id => mobileOrder.includes(id)) : []);
+    place(priorityHost, first);
+    for (const [group, order] of Object.entries(prefs.order)) {
+      place(hosts[group], canMoveAbove(group) ? order.filter(id => !mobileOrder.includes(id)) : order);
     }
   }
   function makeButton(text, name, disabled, handler) {
@@ -130,6 +157,17 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
           row.append(grip);
         }
         row.append(label);
+        if ((group === 'overview' || group === 'cash') && id !== 'health' && mobile?.matches && priorityHost) {
+          const placement = makeButton(labels.aboveBudget, labels.aboveBudgetFor + ' ' + name, false, () => {
+            const selected = prefs.aboveBudget.includes(id);
+            prefs.aboveBudget = selected ? prefs.aboveBudget.filter(item => item !== id) : [...prefs.aboveBudget, id];
+            placement.setAttribute('aria-pressed', String(!selected));
+            apply(); save();
+          });
+          placement.classList.add('tb-kpi-priority-toggle');
+          placement.setAttribute('aria-pressed', String(prefs.aboveBudget.includes(id)));
+          row.append(placement);
+        }
         if (order.length > 1) {
           const up = makeButton('↑', labels.up + ' : ' + name, index === 0, () => move(group, id, index - 1, -1));
           const down = makeButton('↓', labels.down + ' : ' + name, index === order.length - 1, () => move(group, id, index + 1, 1));
@@ -156,6 +194,9 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
     status.textContent = labels.reset;
   });
   editor.addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(false, true); });
+  const adapt = () => { apply(); if (!editor.hidden) renderSettings(); };
+  mobile?.addEventListener?.('change', adapt);
+  layouts.set(root, () => mobile?.removeEventListener?.('change', adapt));
   apply();
   setOpen(savedOpen);
 }

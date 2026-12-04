@@ -256,7 +256,7 @@ test('landing leads with a real product capture, with support material behind th
     await expect(page).toHaveURL(/#atlas$/);
     await page.reload();
     await expect(page.locator('#atlas')).toBeVisible();
-    await expect(page.locator('#app [data-latest-apk]')).toBeVisible();
+    await expect(page.locator('#app [data-apk-shortcut]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
