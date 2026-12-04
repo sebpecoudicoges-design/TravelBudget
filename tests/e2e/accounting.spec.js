@@ -707,3 +707,34 @@ test('renders a legacy co-owner exit once in Compta and Patrimoine', async ({ pa
   await expect(page.locator('#asset-regression')).toContainText('Amortissement cumulé à la cession : 200 EUR');
   await expect(page.locator('#asset-regression .tb-asset-pnl').nth(1)).toContainText('0 EUR');
 });
+
+test('shows an Australian car’s historical amortization in Compta from another travel', async ({ page, isMobile }) => {
+  await setup(page, isMobile ? 390 : 1440, isMobile ? 'dark' : 'light');
+  await page.clock.setFixedTime(new Date('2026-12-04T12:00:00'));
+  await page.evaluate(() => {
+    window.fixture.assets.push({ id:'car', user_id:'user-a', travel_id:'australia',
+      name:'Toyota de test', currency:'AUD', purchase_date:'2026-05-14', purchase_value:3250, residual_value:3000,
+      depreciation_months:6, status:'active' });
+    window.fixture.asset_owners = [
+      { asset_id:'car', id:'mine', user_id:'user-a', ownership_percent:0 },
+      { asset_id:'car', id:'peer', ownership_percent:100 },
+    ];
+    window.fixture.asset_ownership_events = [{
+      id:'sale', asset_id:'car', from_owner_id:'mine', to_owner_id:'peer', event_type:'sell_share',
+      event_date:'2026-11-22', percent:50, amount:1500, currency:'AUD', note:'Règlement via Trip',
+    }];
+  });
+  await page.locator('[data-ac-refresh]').click();
+  await page.locator('.tb-accounting-tabs [data-ac-tab="result"]').click();
+  const archived = page.locator('[data-ac-disposed-history]');
+  await expect(archived).toHaveCount(1);
+  await expect(archived).toContainText('Toyota de test');
+  await expect(archived).toContainText('125,00 AUD');
+  await expect(archived).toContainText('Autre voyage');
+  await archived.locator('summary').click();
+  await expect(archived.locator('.tb-accounting-line')).toHaveCount(6);
+  await expect(archived).toContainText('2026-10-31');
+  await expect(page.getByText('681120 · Dotations aux amortissements', { exact: true })).not.toContainText('125,00');
+  await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
+  await expect(page.locator('.tb-accounting-content')).not.toContainText('Toyota de test');
+});

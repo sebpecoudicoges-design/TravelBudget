@@ -28,7 +28,8 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   if (!validDate(start) || !validDate(end) || start > end || !validDate(today)) throw new Error('Période invalide.');
   const entries = [], excluded = [], accrualRows = [], warnings = new Set();
   const transactions = unique(data.transactions || []).filter(t => inScope(t, travelId));
-  const assets = unique(data.assets || []).filter(a => inScope(a, travelId));
+  const accountAssets = unique(data.assets || []);
+  const assets = accountAssets.filter(a => inScope(a, travelId));
   const attachments = assetRattachements(settings, { ...data, assets, transactions }, today);
   const links = attachments.links;
   attachments.errors.forEach(w => warnings.add(w));
@@ -131,15 +132,33 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     entries.push({ id: `tx:${tx.id}`, sourceId: tx.id, sourceType: 'transaction', date: window.start > start ? window.start : start, ...converted, amount: allocated === null ? null : direction * allocated, originalAmount: direction * allocateBudgetAmount(amount, window, start, until), sourceAmount: Number(tx.amount), principalRepaid: principal, budgetStart: window.start, budgetEnd: window.end, cashDate, paid, kind, ...resolved, category: tx.category || 'Sans catégorie', subcategory: tx.subcategory || '', label: tx.label || tx.category || 'Transaction', explanation: `${principal ? `Capital remboursé exclu des charges : ${principal} ${currencyOf(tx)}. ` : ''}Rattachement budgétaire du ${window.start} au ${window.end}, au prorata des jours inclus dans la période. ${personalTripShare(tx) ? 'Quote-part personnelle ; créances et dettes suivies dans les soldes Trip, sans seconde régularisation' : paid ? 'Réglé' : 'Non réglé : contrepartie au bilan'}. Les dates de trésorerie ne déterminent pas la période du résultat.` });
   }
   const assetRows = [];
-  const disposals = new Map(assetBudgetDisposals(assets, data.owners, data.ownershipEvents || [], data.userId)
+  // A manual archive is not proof of sale. Try the two existing exit
+  // validators against its ownership events before allowing historical entries.
+  const archived = accountAssets.filter(a => a.status === 'archived');
+  const saleCandidates = [...accountAssets,
+    ...archived.map(a => ({ ...a, status: 'active' })),
+    ...archived.map(a => ({ ...a, status: 'sold' }))];
+  const disposals = new Map(assetBudgetDisposals(saleCandidates, data.owners, data.ownershipEvents || [], data.userId)
     .map(d => [d.assetId, d]));
+  // Display native historical evidence separately. Never inject another
+  // trip's amortization (or another period's charge) into the active report.
+  const disposedDepreciation = accountAssets.flatMap(a => {
+    const disposal = disposals.get(a.id);
+    if (!disposal || disposal.date > today) return [];
+    const schedule = depreciationSchedule(a, disposal.percent / 100);
+    const history = schedule && closeDepreciationAtSale(schedule, a, disposal.date);
+    return [{ id:a.id, label:a.name || 'Bien', currency:currencyOf(a), date:disposal.date,
+      otherTravel:!inScope(a, travelId), cumulative: history ? history.at(-1)?.cumulative ?? 0 : null,
+      installments:history?.filter(row => row.amount > 0) || [] }];
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  if (data.ownershipEvents === null) warnings.add('Historique des cessions indisponible : actualise pour vérifier les amortissements des biens vendus.');
   for (const asset of assets.filter(selected)) {
     const owners = (data.owners || []).filter(o => String(o.asset_id) === String(asset.id));
     const identity = owners.filter(o => data.userId && o.user_id === data.userId);
     const mine = identity.length ? identity : owners.filter(o => o.is_me === true || /^(toi|moi|you|me)$/i.test(String(o.display_name || '').trim()));
     const share = owners.length ? (mine.length === 1 ? Number(mine[0].ownership_percent) / 100 : NaN) : 1;
     const disposal = disposals.get(asset.id);
-    if (asset.status === 'archived' || (!disposal && (asset.status === 'sold' || share === 0))) {
+    if (!disposal && (['archived', 'sold'].includes(asset.status) || share === 0)) {
       warnings.add('Biens vendus ou archivés exclus : leur historique de sortie reste à rapprocher.'); continue;
     }
     const originalShare = disposal ? disposal.percent / 100 : share;
@@ -153,7 +172,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     const accumulated = schedule.filter(r => r.date <= today).at(-1)?.cumulative || 0;
     const assetFx = convert(gross, currencyOf(asset), asset.purchase_date);
     const accumulatedFx = convert(accumulated, currencyOf(asset), asset.purchase_date).amount;
-    if (!disposed && !isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share: originalShare, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
+    if (!disposed && asset.status !== 'archived' && !isReclassifiedAsset(asset, portfolio, data.userId, today)) assetRows.push({ id: `asset:${asset.id}`, sourceType: 'asset', sourceId: asset.id, account: assetAccount(asset), label: asset.name || 'Bien', ...assetFx, originalAmount: round(gross - accumulated), gross: assetFx.amount, accumulated: accumulatedFx, amount: assetFx.amount === null ? null : round(assetFx.amount - accumulatedFx), share: originalShare, date: today, explanation: 'Valeur d’acquisition à ta quote-part − amortissements cumulés. Taux historique d’acquisition conservé pour le bien et ses dotations ; valeur résiduelle conservée.' });
     for (const row of schedule.filter(r => r.date >= start && r.date <= end && r.date <= today && r.amount > 0)) {
       const conversion = convert(row.amount, currencyOf(asset), asset.purchase_date);
       const cumulative = convert(row.cumulative, currencyOf(asset), asset.purchase_date).amount;
@@ -234,5 +253,5 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   if (reviewCount) warnings.add(`${reviewCount} mouvement(s) à classer ou à confirmer dans le paramétrage.`);
   const indicators = financialIndicators({ entries, income, expenses, depreciation, cash, totalAssets, liabilities, confirmedEquity, netAssets, availableCash, result, periodDays });
   const balanceStatus = balanceGap === null ? 'incomplete' : balanceGap !== 0 ? 'unbalanced' : warnings.size || data.partial ? 'review' : equityMode === 'calculated' ? 'calculated' : 'balanced';
-  return { positionRows, depositsNet, investmentRows, investments, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
+  return { disposedDepreciation, positionRows, depositsNet, investmentRows, investments, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
 }
