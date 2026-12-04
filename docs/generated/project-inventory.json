@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "17420611b37dfa0b0080864f1ae7f38bf02dd63a",
-  "snapshotFingerprint": "87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d",
-  "generatedAt": "2026-12-04T09:18:28.916Z",
+  "commit": "100bdd68d1a378806682dbda3e956867631aba83",
+  "snapshotFingerprint": "5dfdd6842f2e73bf9882656b9337780d9b48f761a46a7500e97eee3ef598b47c",
+  "generatedAt": "2026-12-04T23:51:42.236Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.406"
@@ -377,6 +377,7 @@
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/help-support-direct.spec.js",
     "tests/e2e/help-support-draft.spec.js",
+    "tests/e2e/help-support-tickets.spec.js",
     "tests/e2e/kpi-account-scope.spec.js",
     "tests/e2e/kpi-dashboard-followup.spec.js",
     "tests/e2e/kpi-layout-customization.spec.js",
@@ -617,6 +618,7 @@
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/help-support-direct.spec.js",
     "tests/e2e/help-support-draft.spec.js",
+    "tests/e2e/help-support-tickets.spec.js",
     "tests/e2e/kpi-account-scope.spec.js",
     "tests/e2e/kpi-dashboard-followup.spec.js",
     "tests/e2e/kpi-layout-customization.spec.js",
@@ -824,7 +826,8 @@
     "supabase/migrations/20261129042535_financial_portfolio.sql",
     "supabase/migrations/20261129230703_subscription_rule_lifecycle.sql",
     "supabase/migrations/20261202231105_f13_account_write_admission.sql",
-    "supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql"
+    "supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql",
+    "supabase/migrations/20261204235000_support_tickets.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",

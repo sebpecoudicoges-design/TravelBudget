@@ -4,6 +4,8 @@ const STANDARD_VIEWS = Object.freeze([
 ]);
 const ADMIN_VIEWS = Object.freeze(['members', 'notifications']);
 const TEST_CAMPAIGN_VIEW = 'testing';
+// Pause the in-app campaign without changing anyone's stored role or campaign history.
+const TEST_CAMPAIGN_ENABLED = false;
 
 export function normalizeAppRole(role) {
   const value = String(role || '').trim().toLowerCase();
@@ -12,7 +14,7 @@ export function normalizeAppRole(role) {
 
 export function canAccessTestCampaign(role) {
   const normalized = normalizeAppRole(role);
-  return normalized === 'admin' || normalized === 'test';
+  return TEST_CAMPAIGN_ENABLED && (normalized === 'admin' || normalized === 'test');
 }
 
 export function canAccessAppView(view, role) {

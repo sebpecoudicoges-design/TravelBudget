@@ -2,6 +2,7 @@
    Navigation
    ========================= */
 function setActiveTab(view) {
+  if (view === "testing" && !tbCanNavigateTo(view, window.sbRole)) view = "validation";
   try {
     document.body.dataset.tbView = String(view || "dashboard");
     document.body.classList.toggle("tb-view-dashboard", view === "dashboard");
@@ -40,7 +41,7 @@ function setActiveTab(view) {
 function tbCanNavigateTo(view, role) {
   if (window.TBModuleAccess?.canAccessAppView) return window.TBModuleAccess.canAccessAppView(view, role);
   if (view === "members" || view === "notifications") return role === "admin";
-  if (view === "testing") return role === "admin" || role === "test";
+  if (view === "testing") return false;
   return !!document.getElementById(`view-${view}`);
 }
 function showView(view) {

@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+
+const created = '2026-12-04T23:00:00Z';
+async function setup(page, role = 'user', width = 390) {
+  await page.setViewportSize({width, height: 820});
+  await page.route('**/support-ticket-test', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><meta charset="utf-8"><div id="view-help"><div id="help-root"><div class="form-row"></div></div></div>',
+  }));
+  await page.goto('/support-ticket-test');
+  await page.addStyleTag({url:'/src/ui/premium-theme.css'});
+  await page.evaluate(role => {
+    window.sbUser = {id:'owner'};
+    window.sbRole = role;
+    window.tbT = key => key;
+    window.tbGetLang = () => 'fr';
+    window.__errorBus = {get: () => [{type:'auth.error',severity:'error',message:'private trace'}]};
+    window.__calls = [];
+    window.__tickets = [];
+    window.sb = {rpc: async (name, args) => {
+      window.__calls.push([name,structuredClone(args)]);
+      if (args.p_admin && window.sbRole !== 'admin') return {error:{code:'42501'}};
+      if (name === 'support_list_tickets') return {data:window.__tickets.filter(t => !args.p_status || args.p_status === t.status)};
+      const ticket = window.__tickets.find(t => t.id === args.p_id);
+      if (name === 'support_create_ticket') {
+        window.__tickets.push({id:args.p_id,status:'open',summary:args.p_body,diagnostic:args.p_diagnostic,
+          created_at:'2026-12-04T23:00:00Z',updated_at:'2026-12-04T23:00:00Z',messages:[{side:'user',body:args.p_body}]});
+        return {data:args.p_id};
+      }
+      if (name === 'support_set_status') ticket.status = args.p_status;
+      if (name === 'support_reply') {
+        ticket.messages.push({side:args.p_admin?'support':'user',body:args.p_body});
+        ticket.status=args.p_admin?'waiting_user':'open';
+      }
+      return {data:name==='support_read_ticket'?ticket:null};
+    }};
+  }, role);
+  await page.addScriptTag({url:'/legacy/js/31_help_faq.js'});
+  await page.evaluate(() => window.renderHelpFaq());
+}
+test('user submits from Help, no diagnostic by default, sees their ticket and not the admin desk',async ({page})=>{
+  await setup(page);
+  await expect(page.getByRole('button',{name:'Gestion du support'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Contacter le support',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+  await dialog.getByLabel('Ton commentaire').fill('Erreur lors de mon voyage.');
+  await dialog.getByRole('button',{name:'Envoyer au support'}).click();
+  await expect(dialog.getByRole('status')).toHaveText(/Demande envoyée/);
+  const post=await page.evaluate(()=>window.__calls.find(([name])=>name==='support_create_ticket')[1]);
+  expect(post.p_diagnostic).toBeNull();
+  expect(Object.keys(post).sort()).toEqual(['p_body','p_diagnostic','p_id']);
+  await dialog.getByRole('button',{name:'Fermer'}).click();
+  await page.getByRole('button',{name:'Mes demandes'}).click();
+  await dialog.getByRole('button',{name:'Erreur lors de mon voyage.'}).click();
+  await expect(dialog.getByText('Erreur lors de mon voyage.',{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Clôturer'})).toHaveCount(0);
+});
+test('admin can reply, close and reopen; untrusted text stays plain',async ({page})=>{
+  await setup(page,'admin',1280);
+  await page.evaluate(created=>window.__tickets.push({id:'00000000-0000-4000-8000-000000000001',status:'open',
+    summary:'Une demande',updated_at:created,messages:[{side:'user',created_at:created,body:'<img src=x> Notes'}]}),created);
+  await page.getByRole('button',{name:'Gestion du support'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Une demande'}).click();
+  await expect(dialog.getByText('<img src=x> Notes',{exact:true})).toBeVisible();
+  await expect(dialog.locator('img')).toHaveCount(0);
+  await dialog.getByLabel('Ta réponse').fill('Peux-tu préciser la version ?');
+  await dialog.getByRole('button',{name:'Envoyer dans l’app'}).click();
+  await expect(dialog.getByText('Peux-tu préciser la version ?', {exact:true})).toBeVisible();
+  await expect(dialog.getByText(/En attente de l’utilisateur/).filter({visible:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Clôturer'}).click();
+  await expect(dialog.getByRole('button',{name:'Rouvrir'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Rouvrir'}).click();
+  await expect(dialog.getByRole('button',{name:'Clôturer'})).toBeVisible();
+  await page.evaluate(()=>{window.sbRole='user';document.body.dataset.tbRole='user'});
+  await expect(dialog).toBeHidden();
+});

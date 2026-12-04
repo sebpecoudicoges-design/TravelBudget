@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `17420611b37dfa0b0080864f1ae7f38bf02dd63a`
-> Empreinte du snapshot : `87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d`
-> Généré le : `2026-12-04T09:18:28.916Z`
+> Commit analysé : `100bdd68d1a378806682dbda3e956867631aba83`
+> Empreinte du snapshot : `5dfdd6842f2e73bf9882656b9337780d9b48f761a46a7500e97eee3ef598b47c`
+> Généré le : `2026-12-04T23:51:42.236Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,8 +17,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 244 |
-| Migrations Supabase | 180 |
+| Fichiers de tests | 245 |
+| Migrations Supabase | 181 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -403,6 +403,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -515,6 +516,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -879,6 +881,7 @@ Modules :
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
 - `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
+- `supabase/migrations/20261204235000_support_tickets.sql`
 
 ## Android et budgets de modules
 
