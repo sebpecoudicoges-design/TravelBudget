@@ -1,20 +1,22 @@
 {
   "version": 1,
-  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. La lecture de l’historique des cessions et la conservation des dotations restent dans le module Compta chargé à la demande.",
+  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. Les KPI personnalisables ajoutent 9,4 KiB environ au JS differe, sans ajout au JS initial. Les plafonds globaux et dashboard-settings sont ajustes a la mesure ; les deux modules KPI ont aussi leur propre garde. Le detail par categorie ajoute 1,2 KiB au differe, sans surcout initial. PDF.js est charge uniquement a la demande pour les PDF sur mobile, avec un plafond dedie. Les seuils du budget restant ajoutent 0,7 KiB de source a dashboard-settings. Budgets ajustes a la mesure du lot KPI/Aide/Documents/Compte : JS differe 661 KiB, total 937 KiB, et garde dediee au parametrage guide. Les annonces destinataires ajoutent le routage au dashboard (plafond 374 KiB) et le dialogue charge a la demande a inbox-domain (118 KiB), sans modifier les plafonds JS dist. Le lot web cessions/KPI ajoute 1,5 KiB initial et 4,5 KiB différés ; plafonds mesurés à 666 KiB différés, 943 KiB au total, 375 KiB pour dashboard-settings et 16 KiB pour les KPI.",
   "dist": {
     "initialJsMaxKiB": 279,
-    "lazyJsMaxKiB": 651,
-    "totalJsMaxKiB": 926.5,
+    "lazyJsMaxKiB": 666,
+    "totalJsMaxKiB": 943,
     "totalCssMaxKiB": 81.5,
     "mainJsGzipMaxKiB": 110,
-    "vendorJsMaxKiB": 2340
+    "vendorJsMaxKiB": 2340,
+    "deferredPdfMaxKiB": 1840
   },
   "sourceGroups": [
+    { "name": "document-pdf-preview-on-demand", "maxKiB": 4.25, "paths": ["public/document-pdf-preview.mjs"] },
     { "name": "guided-currency-search", "maxKiB": 3, "paths": ["public/guided-setup/currency-picker.js"] },
-    { "name": "guided-setup-on-demand", "maxKiB": 10, "paths": ["public/guided-setup/account.js"] },
+    { "name": "guided-setup-on-demand", "maxKiB": 12, "paths": ["public/guided-setup/account.js"] },
     {
       "name": "accounting-domain",
-      "maxKiB": 155,
+      "maxKiB": 153,
       "paths": [
         "src/features/accounting/accountingRules.js",
         "src/features/accounting/accountingFx.js",
@@ -128,7 +130,7 @@
     },
     {
       "name": "dashboard-settings",
-      "maxKiB": 365,
+      "maxKiB": 375,
       "paths": [
         "public/legacy/js/11_kpi_render_micro_animation.js",
         "public/legacy/js/11_kpi_controller.js",
@@ -146,6 +148,14 @@
       ]
     },
     {
+      "name": "kpi-periods-and-layout",
+      "maxKiB": 16,
+      "paths": [
+        "src/features/kpi/kpiBudgetPeriods.js",
+        "src/features/kpi/kpiLayoutPreferences.js"
+      ]
+    },
+    {
       "name": "testing-domain",
       "maxKiB": 39,
       "paths": [
@@ -159,7 +169,7 @@
     },
     {
       "name": "inbox-domain",
-      "maxKiB": 112,
+      "maxKiB": 118,
       "paths": [
         "public/legacy/js/44_inbox_ui.js",
         "src/core/inboxRules.js",
@@ -236,17 +246,18 @@
     },
     {
       "name": "assets-domain",
-      "maxKiB": 132,
+      "maxKiB": 138,
       "paths": [
         "public/legacy/js/41_assets_core.js",
         "public/legacy/js/42_assets_ui.js",
         "src/core/assetRules.js",
+        "src/core/assetDepreciation.js",
         "src/features/assets/assetView.js"
       ]
     },
     {
       "name": "documents-domain",
-      "maxKiB": 115,
+      "maxKiB": 116,
       "paths": [
         "public/legacy/js/43_documents_ui.js",
         "src/core/documentRules.js",

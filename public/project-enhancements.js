@@ -60,9 +60,11 @@
   }
 
   function connectTrustLinks() {
-    const source = document.querySelector('a[href*="app-downloads/apk"]');
-    const target = document.getElementById("trustApkLink");
-    if (source && target) target.href = source.href;
+    const source = document.querySelector("a[data-latest-apk]");
+    if (source) for (const target of document.querySelectorAll("#trustApkLink, [data-apk-shortcut]")) {
+      target.href = source.href;
+      target.setAttribute("download", "");
+    }
     const deleteLink = document.querySelector('[data-i18n="trusthub.deleteaction"]');
     if (deleteLink) deleteLink.href = `/privacy.html#${lang() === "fr" ? "fr-suppression" : "en-deletion"}`;
   }

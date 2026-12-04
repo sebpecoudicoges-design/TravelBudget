@@ -7,10 +7,59 @@ function hideOnboardingPanel() {
   if (el) el.style.display = "none";
 }
 
+let tbPendingAnnouncementTap = null;
+
+async function _openDashboardAnnouncements() {
+  const actor = window.sbUser?.id;
+  if (!actor || document.body.classList.contains("tb-auth-visible")) return;
+  try {
+    if (!window.tbOpenRecipientAnnouncementDialog) await window.tbLoadLegacyDomain?.("inbox");
+    if (window.sbUser?.id === actor) await window.tbOpenRecipientAnnouncementDialog?.();
+  } catch (_) {}
+}
+
+function _flushDashboardAnnouncementTap() {
+  const tap = tbPendingAnnouncementTap;
+  if (!tap) return;
+  const actor = window.sbUser?.id;
+  if (Date.now() > tap.expires || (actor && tap.actor && tap.actor !== actor)) {
+    tbPendingAnnouncementTap = null;
+    return;
+  }
+  if (!actor || !document.getElementById("app-root")?.hasAttribute("data-tb-nav-ready")
+    || document.body.classList.contains("tb-auth-visible")) return;
+  tbPendingAnnouncementTap = null;
+  if (typeof showView === "function") showView("dashboard");
+  void _openDashboardAnnouncements();
+}
+
+function _bindNativeAnnouncementTap() {
+  const native = window.Capacitor;
+  if (native?.getPlatform?.() !== "android" || window.__tbAnnouncementTapBound) return;
+  const push = native.Plugins?.PushNotifications;
+  if (!push?.addListener) return;
+  window.__tbAnnouncementTapBound = true;
+  const app = document.getElementById("app-root");
+  const observer = app ? new MutationObserver(_flushDashboardAnnouncementTap) : null;
+  observer?.observe(app, { attributes: true, attributeFilter: ["data-tb-nav-ready"] });
+  const fail = () => { observer?.disconnect(); window.__tbAnnouncementTapBound = false; };
+  try {
+    const listen = push.addListener("pushNotificationActionPerformed", event => {
+      if (event?.notification?.data?.source !== "admin_announcement") return;
+      // Launch only our Dashboard dialog. Do not pass through the sender's view, URL or recipient IDs.
+      tbPendingAnnouncementTap = { actor: window.sbUser?.id || "", expires: Date.now() + 90_000 };
+      _flushDashboardAnnouncementTap();
+    });
+    Promise.resolve(listen).catch(fail);
+  } catch (_) { fail(); }
+}
+try { _bindNativeAnnouncementTap(); } catch (_) {}
+
 function _runDashboardAction(action, source) {
   if (action === "guided-tour" && typeof tbStartGuidedTour === "function") return tbStartGuidedTour({ mode: source?.getAttribute?.("data-dashboard-tour") || "dashboard" });
   if (action === "hide-onboarding") return hideOnboardingPanel();
   if (action === "open-settings" && typeof showView === "function") return showView("settings");
+  if (action === "open-announcements") return _openDashboardAnnouncements();
   if (action === "open-help" && typeof showView === "function") return showView("help");
   if (action === "create-wallet") {
     if (typeof createWallet === "function") return createWallet();
@@ -189,8 +238,19 @@ actions.innerHTML = window.TBDashboardView?.renderWalletActions?.({
   t: T,
   esc: escapeHTML,
 }) || "";
+if (window.sbUser?.id) {
+  const button = document.createElement("button");
+  const lang = String(window.tbGetLang?.() || "fr").slice(0, 2);
+  button.type = "button";
+  button.className = "btn";
+  button.setAttribute("data-dashboard-action", "open-announcements");
+  button.textContent = { fr: "Annonces", en: "Announcements", es: "Avisos" }[lang] || "Annonces";
+  actions.append(button);
+}
 container.appendChild(actions);
 _bindDashboardActions(actions);
+try { _bindNativeAnnouncementTap(); } catch (_) {}
+queueMicrotask(_flushDashboardAnnouncementTap);
 const kpiHost = document.getElementById("kpis-container");
 if (kpiHost && typeof renderKpis === "function") {
   try { renderKpis(); } catch (_) {}
@@ -288,6 +348,18 @@ if (!wallets.length) {
   try { if (window.tbBus && typeof tbBus.emit === "function") tbBus.emit("wallets:rendered", null); } catch (_) {}
 }
 
+let tbDailyBudgetLastDay = '';
+let tbDailyBudgetRolloverTimer;
+
+function refreshDailyBudgetForLocalDay() {
+  const isDashboard = (typeof activeView === 'string' ? activeView : window.activeView || 'dashboard') === 'dashboard';
+  if (!document.hidden && isDashboard && tbDailyBudgetLastDay
+      && tbDailyBudgetLastDay !== toLocalISODate(new Date())) renderDailyBudget();
+}
+
+window.addEventListener('focus', refreshDailyBudgetForLocalDay);
+document.addEventListener('visibilitychange', refreshDailyBudgetForLocalDay);
+
 function renderDailyBudget() {
   const T = window.tbT || ((k) => k);
   const container = document.getElementById("daily-budget-container");
@@ -328,21 +400,23 @@ function renderDailyBudget() {
   } catch (_) {}
 
   const dailyState = window.TBDashboardDailyBudgetState;
+  tbDailyBudgetLastDay = todayISO;
+  clearTimeout(tbDailyBudgetRolloverTimer);
+  const localDayDelay = dailyState.millisecondsToNextDashboardDay?.(new Date());
+  if (Number.isFinite(localDayDelay)) {
+    tbDailyBudgetRolloverTimer = setTimeout(refreshDailyBudgetForLocalDay, localDayDelay + 30);
+  }
   const dailyBudgetWindowDays = dailyState?.DAILY_BUDGET_WINDOW_DAYS || 7;
   const addDays = (dateISO, delta) => dailyState?.addDashboardDays?.(dateISO, delta) || dateISO;
   const clampISO = (dateISO, minISO, maxISO) => dailyState?.clampDashboardISO?.(dateISO, minISO, maxISO) || dateISO;
   const parseISO = (dateISO) => (typeof parseISODateOrNull === "function" ? parseISODateOrNull(dateISO) : null);
-  const saveView = (nextView) => dailyState?.saveDailyBudgetView?.(nextView);
-
-  let view = dailyState?.loadDailyBudgetView?.();
-  if (!view || !view.startISO) {
-    const baseStart = addDays(todayISO, -3);
-    const minISO = segStartISO || periodStartISO;
-    const maxISO = segEndISO || periodEndISO;
-    const clampedStart = clampISO(baseStart, minISO, maxISO);
-    view = { mode: (segStartISO && segEndISO) ? "segment" : "voyage", startISO: clampedStart };
-    saveView(view);
-  }
+  const saveView = (nextView) => dailyState?.saveDailyBudgetView?.({ ...nextView, anchorDay: todayISO });
+  const saved = dailyState.loadDailyBudgetView();
+  const view = dailyState.resolveDailyBudgetView?.(saved, {
+    today: todayISO, periodStart: periodStartISO, periodEnd: periodEndISO,
+    segmentStart: segStartISO, segmentEnd: segEndISO,
+  }) || { mode: 'segment', startISO: todayISO };
+  if (saved?.anchorDay !== todayISO || saved?.startISO !== view.startISO) saveView(view);
 
   const boundMinISO = (view.mode === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
   const boundMaxISO = (view.mode === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
@@ -368,7 +442,7 @@ function renderDailyBudget() {
     modeSel.value = (view.mode === "voyage") ? "voyage" : "segment";
     modeSel.onchange = () => {
       const v = (modeSel.value === "voyage") ? "voyage" : "segment";
-      const baseStart = addDays(todayISO, -3);
+      const baseStart = todayISO;
       const minISO = (v === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
       const maxISO = (v === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
       const clampedStart = clampISO(baseStart, minISO, maxISO);
@@ -391,7 +465,7 @@ function renderDailyBudget() {
     renderDailyBudget();
   };
   if (todayBtn) todayBtn.onclick = () => {
-    const baseStart = addDays(todayISO, -3);
+    const baseStart = todayISO;
     const minISO = (view.mode === "voyage") ? periodStartISO : (segStartISO || periodStartISO);
     const maxISO = (view.mode === "voyage") ? periodEndISO : (segEndISO || periodEndISO);
     const clampedStart = clampISO(baseStart, minISO, maxISO);

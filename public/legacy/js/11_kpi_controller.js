@@ -250,6 +250,8 @@ function bindKpiPendingToggle({
   storage,
   requestRenderAll,
   renderKPI,
+  requestCashflowRender,
+  renderCashflowChart,
 } = {}) {
   const host = root || document;
   const toggle = host.querySelector?.('#kpiIncludeUnpaidToggle') || document.getElementById?.('kpiIncludeUnpaidToggle');
@@ -257,8 +259,13 @@ function bindKpiPendingToggle({
   toggle.onchange = () => {
     const key = constants?.LS_KEYS?.kpi_projection_include_unpaid || 'travelbudget_kpi_projection_include_unpaid_v1';
     safeSetItem(storage, key, toggle.checked ? '1' : '0');
-    if (typeof requestRenderAll === 'function') requestRenderAll('kpi:toggle');
-    else if (typeof renderKPI === 'function') renderKPI();
+    const restoreFocus = toggle.ownerDocument.activeElement === toggle;
+    if (typeof renderKPI === 'function') {
+      renderKPI();
+      if (restoreFocus) host.querySelector?.('#kpiIncludeUnpaidToggle')?.focus({ preventScroll: true });
+      if (typeof requestCashflowRender === 'function') requestCashflowRender('kpi:toggle');
+      else if (typeof renderCashflowChart === 'function') renderCashflowChart();
+    } else if (typeof requestRenderAll === 'function') requestRenderAll('kpi:toggle');
   };
   return true;
 }

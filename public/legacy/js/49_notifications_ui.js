@@ -320,8 +320,10 @@
   function selectedTemplate() {
     return CACHE.templates.find(t => String(t.id) === String(CACHE.selectedId)) || CACHE.templates[0] || normalizeTemplate(DEFAULT_TEMPLATES[0]);
   }
+  const canUseAdminNotifications = () => String(window.sbRole || "").trim().toLowerCase() === "admin";
+
   async function loadNotifications(opts) {
-    if (CACHE.loading) return;
+    if (!canUseAdminNotifications() || CACHE.loading) return;
     if (CACHE.loaded && !opts?.force) return;
     CACHE.loading = true;
     CACHE.error = "";
@@ -462,6 +464,7 @@
     }).join("") || `<div class="muted">Aucun envoi journalise pour l'instant.</div>`;
   }
   function ensureNotificationsShell() {
+    if (!canUseAdminNotifications()) return;
     const nav = document.querySelector(".tabs") || document.querySelector("nav") || document.querySelector(".app-tabs");
     if (nav && !document.getElementById("tab-notifications")) {
       const btn = document.createElement("button");
@@ -516,6 +519,10 @@
     }
   }
   function renderNotifications(reason) {
+    if (!canUseAdminNotifications()) {
+      document.getElementById("notifications-root")?.replaceChildren();
+      return;
+    }
     ensureNotificationsShell();
     const root = document.getElementById("notifications-root");
     if (!root) return;

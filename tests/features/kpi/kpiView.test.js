@@ -109,7 +109,8 @@ describe('KPI view helpers', () => {
     });
 
     expect(html).toContain('class="kpi-layout"');
-    expect(html).toContain('class="kpi-mini-grid"');
+    expect(html).toContain('class="kpi-mini-grid tb-kpi-overview"');
+    expect(html).toContain('data-tb-kpi-mobile-priority hidden');
     expect(html).toContain('<article data-card>Card</article>');
     expect(html).toContain('<aside data-today>Today</aside>');
   });
@@ -250,13 +251,8 @@ describe('KPI view helpers', () => {
 
   it('renders today panel with steering and cash summary', () => {
     const html = renderKpiTodayPanel({
-      dateISO: '2026-07-15',
-      todayLabel: 'Aujourd hui',
+      periodCardsHtml: '<article data-today-details>Aujourd’hui, 2026-07-15</article>',
       steeringLabel: 'Pilotage',
-      dailyBudget: 42,
-      base: 'AUD',
-      todayPillClass: 'good',
-      todayDetailsHtml: '<div data-today-details>Details</div>',
       pilot: {
         kind: 'period',
         decisionLevel: 'warn',

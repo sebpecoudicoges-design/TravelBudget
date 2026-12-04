@@ -59,7 +59,7 @@ test.describe('warmed PWA', () => {
     await page.reload();
     await page.waitForFunction(() => window.__tbBootReady);
     await page.evaluate(() => Promise.all([window.tbLoadLegacyDomain('analysis'), window.tbLoadLegacyDomain('cashflow')]));
-    await expect.poll(() => page.evaluate(async files => (await Promise.all(files.map(file => caches.match(`/vendor/${file}`)))).every(Boolean), Object.values(vendors).map(v => v.file))).toBe(true);
+    await expect.poll(() => page.evaluate(async files => (await Promise.all(files.map(file => caches.match(`/vendor/${file}`)))).every(Boolean), Object.values(vendors).filter(v => v.file.endsWith('.js')).map(v => v.file))).toBe(true);
     await context.setOffline(true);
     await page.reload();
     await page.waitForFunction(() => window.__tbBootReady);

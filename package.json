@@ -1,7 +1,7 @@
 {
   "name": "travelbudget",
   "private": true,
-  "version": "10.5.403",
+  "version": "10.5.406",
   "type": "module",
   "scripts": {
     "version:sync": "node scripts/sync-version.mjs",
@@ -60,7 +60,8 @@
     "@capacitor/push-notifications": "^8.0.0",
     "@supabase/supabase-js": "2.110.6",
     "apexcharts": "8.4.1",
-    "echarts": "6.1.0"
+    "echarts": "6.1.0",
+    "pdfjs-dist": "6.5.438"
   },
   "engines": {
     "node": ">=24 <25"

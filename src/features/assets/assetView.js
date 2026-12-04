@@ -1,3 +1,6 @@
+import { reconcileLegacyHalfShareSale } from '../../core/assetRules.js';
+import { depreciationSchedule, closeDepreciationAtSale } from '../../core/assetDepreciation.js';
+
 function defaultEsc(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -81,6 +84,11 @@ export function realizedAssetSale(asset, owners = [], events = [], userId = '') 
   if (!Number.isFinite(initial) || initial < 0 || initial > 100) return null;
   const validPct = p => Number.isFinite(p) && p > 0 && p <= 100;
   const saleRows = rowsForAsset(asset, events);
+  const legacy = reconcileLegacyHalfShareSale(asset, me, owners, saleRows);
+  if (legacy) {
+    const cost = Math.round(Number(asset.purchase_value) * legacy.percent) / 100;
+    return { cost, received: legacy.proceeds, amount: Math.round((legacy.proceeds - cost) * 100) / 100 };
+  }
   const exits = saleRows.filter(e => e.event_type === 'sell_share' && e.to_owner_id == null && mine(e.from_owner_id));
   if (exits.length !== (initial > 0 ? 1 : 0) || (exits[0] && Math.abs(Number(exits[0].percent) - initial) > 0.01)) return null;
   let received = 0, addedCost = 0;
@@ -107,11 +115,19 @@ export function realizedAssetSale(asset, owners = [], events = [], userId = '') 
 }
 
 export function realizedAssetBookSale(asset, owners, events, userId, sale, valueAt) {
-  if (!sale || typeof valueAt !== 'function') return null;
+  if (!sale) return null;
   const me = personalOwner(rowsForAsset(asset, owners), userId);
   if (!me) return null;
   const ownEvents = rowsForAsset(asset,events).filter(e => String(e.from_owner_id) === String(me.id) || String(e.to_owner_id) === String(me.id));
-  if (ownEvents.length !== 1) return null; // cost and depreciation attribution across movements are unverified
+  const legacy = reconcileLegacyHalfShareSale(asset, me, owners, events);
+  if (legacy) {
+    const schedule = depreciationSchedule(asset, legacy.percent / 100);
+    if (!schedule) return null;
+    const accumulated = closeDepreciationAtSale(schedule, asset, legacy.date).at(-1)?.cumulative ?? 0;
+    const bookValue = Math.round((sale.cost - accumulated) * 100) / 100;
+    return { bookValue, amount: Math.round((sale.received - bookValue) * 100) / 100 };
+  }
+  if (typeof valueAt !== 'function' || ownEvents.length !== 1) return null; // cost and depreciation attribution across movements are unverified
   const e = ownEvents[0];
   const date = String(e.event_date || '').slice(0,10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < String(asset.purchase_date || '') || !['sell_share','buy_share'].includes(e.event_type)) return null;
@@ -176,6 +192,7 @@ export function renderAssetCard({
       <div class="tb-asset-pnl"><span>${esc(t('Gain ou perte par rapport à ta mise', 'Gain or loss versus your cost'))}</span><strong class="${sale ? amount >= 0 ? 'pos' : 'neg' : ''}">${sale ? (amount > 0 ? '+' : '') + esc(money(amount, asset.currency)) : esc(t('À vérifier', 'Needs review'))}</strong></div>
       <div class="tb-asset-pnl"><span>${esc(t('Résultat de cession après amortissement', 'Disposal result after depreciation'))}</span><strong>${book ? (book.amount > 0 ? '+' : '') + esc(money(book.amount, asset.currency)) : esc(t('À vérifier', 'Needs review'))}</strong></div>
       ${book ? `<p>${esc(t('Valeur comptable à la date de cession', 'Book value on disposal date'))} : ${esc(money(book.bookValue,asset.currency))}</p>` : ''}
+      ${book && sale ? `<p>${esc(t('Amortissement cumulé à la cession', 'Accumulated depreciation at disposal'))} : ${esc(money(Math.round((sale.cost - book.bookValue) * 100) / 100, asset.currency))}</p>` : ''}
       ${sale ? `<div class="tb-asset-facts"><span>${esc(t('Ta mise totale', 'Your total cost'))} : ${esc(money(sale.cost,asset.currency))}</span><span>${esc(t('Tes ventes encaissées ou déclarées', 'Your recorded proceeds'))} : ${esc(money(sale.received,asset.currency))}</span></div>` : ''}
       <div class="tb-asset-events">${rowsForAsset(asset,events).map(e => `<span>${esc(e.event_date || '')} · ${esc(eventLabel(e.event_type))} · ${esc(num(e.percent,0))}% · ${esc(money(e.amount,e.currency || asset.currency))}${e.note ? ' · ' + esc(e.note) : ''}</span>`).join('')}</div>
       <div class="tb-asset-actions">${docsButton}</div>

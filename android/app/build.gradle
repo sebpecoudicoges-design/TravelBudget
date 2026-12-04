@@ -16,6 +16,7 @@ def releaseKeyPassword = System.getenv("TB_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = releaseKeystorePath && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
 // Keep the release baseline unchanged unless the optimized candidate is requested.
 def enableReleaseR8 = providers.gradleProperty("tbEnableR8").orNull == "true"
+def enableDirectApkR8 = providers.gradleProperty("tbEnableDirectApkR8").orNull == "true"
 
 android {
     namespace = "com.travelbudget.app"
@@ -44,6 +45,14 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (enableDirectApkR8) {
+                // Preserve the debug variant identity/signing, but optimize the distributed APK.
+                debuggable false
+                minifyEnabled true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            }
+        }
         release {
             minifyEnabled enableReleaseR8
             if (hasReleaseSigning) {

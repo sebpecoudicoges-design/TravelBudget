@@ -55,7 +55,6 @@
       m_assets_b: "Suis la valeur de tes biens, leurs documents, coproprietaires et mouvements d'achat/vente.",
       m_trip_t: "Partage",
       m_trip_b: "Ajoute les participants, les depenses partagees et laisse l'app calculer les soldes.",
-      guideAll: "Guide global",
       guideModule: "Guide module",
       actionWallet: "Ajouter un wallet",
       actionExpense: "Ajouter une depense",
@@ -116,7 +115,6 @@
       m_assets_b: "Track asset value, documents, co-owners and buy/sell movements.",
       m_trip_t: "Split",
       m_trip_b: "Add participants and shared expenses, then let the app compute balances.",
-      guideAll: "Full guide",
       guideModule: "Module guide",
       actionWallet: "Add wallet",
       actionExpense: "Add expense",
@@ -450,7 +448,8 @@
 
   function openFirstSteps() {
     const address = new URL("premiers-pas/index.html", document.baseURI);
-    if (window.tbGetLang?.() === "es") address.searchParams.set("lang", "es");
+    const language = window.tbGetLang?.();
+    if (language === "es" || language === "en") address.searchParams.set("lang", language);
     address.searchParams.set("theme", document.body.classList.contains("theme-dark") || document.documentElement.dataset.theme === "dark" ? "dark" : "light");
     try {
       const key = "tb-first-steps-handoff";
@@ -467,7 +466,7 @@
 
   function start(opts) {
     const mode = opts?.mode || opts?.module || opts?.view || "";
-    if ((window.tbGetLang?.() === "es" || lang() === "fr") && (!mode || mode === "dashboard")) return openFirstSteps();
+    if (!mode || mode === "dashboard") return openFirstSteps();
     if (active) return;
     steps = makeSteps(opts?.mode || opts?.module || opts?.view || "");
     if (!steps.length) return;
@@ -496,10 +495,10 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
           <div style="font-weight:800;">${spanish ? "Volver al tutorial" : t("restart")}</div>
-          <div class="muted" style="margin-top:4px;">${spanish ? "Un ejercicio guiado con datos ficticios. No cambia tu cuenta." : lang() === "en" ? "A short overlay tour of the main app areas." : "Un exercice guidé sur des données fictives, sans modifier ton compte."}</div>
+          <div class="muted" style="margin-top:4px;">${spanish ? "Un ejercicio guiado con datos ficticios. No cambia tu cuenta." : lang() === "en" ? "A guided exercise with fictional data. It does not change your account." : "Un exercice guidé sur des données fictives, sans modifier ton compte."}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir el tutorial Primeros pasos" : lang() === "en" ? t("guideAll") : "Ouvrir le tutoriel Premiers pas"}</button>
+          <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir el tutorial Primeros pasos" : lang() === "en" ? "Open the First steps tutorial" : "Ouvrir le tutoriel Premiers pas"}</button>
           <button class="btn" type="button" data-tour-mode="transactions">${spanish ? "Transacciones" : "Transactions"}</button>
           <button class="btn" type="button" data-tour-mode="analysis">${spanish ? "Análisis" : lang() === "en" ? "Analysis" : "Analyse"}</button>
           <button class="btn" type="button" data-tour-mode="documents">${spanish ? "Documentos" : "Documents"}</button>

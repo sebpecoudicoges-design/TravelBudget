@@ -4,14 +4,14 @@ import { renderAccounting } from '../../src/features/accounting/accountingView.j
 import { buildAccountingReport } from '../../src/features/accounting/accountingRules.js';
 import { canAccessAppView } from '../../src/core/moduleAccessRules.js';
 
-it('uses a lazy runtime, accessible navigation and preserves validation role access', () => {
+it('uses a lazy runtime, accessible navigation and opens Accounting for users', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   expect(html).toContain('id="tab-accounting" type="button"');
   expect(html).toContain('id="accounting-root"');
   expect(html).toContain('.wrap > #view-accounting,');
   expect(fs.readFileSync('src/main.js', 'utf8')).toContain("import('./features/accounting/accountingController.js')");
   expect(fs.readFileSync('public/legacy/js/10_navigation.js', 'utf8')).toContain('["accounting", "tab-accounting", "view-accounting"]');
-  expect(canAccessAppView('accounting', 'user')).toBe(false);
+  expect(canAccessAppView('accounting', 'user')).toBe(true);
   expect(canAccessAppView('accounting', 'admin')).toBe(true);
   expect(canAccessAppView('accounting', 'test')).toBe(true);
 });

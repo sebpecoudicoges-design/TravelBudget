@@ -1,6 +1,9 @@
 import { addCurrencySearch } from './currency-picker.js';
 
 const errors = {
+  threshold: ["Saisis un seuil positif dans la devise affichée.", "Enter a positive threshold in the currency shown."],
+  fx: ["Taux de change indisponible. Le seuil n’a pas été modifié.", "Exchange rate unavailable. Your threshold has not changed."],
+  storage: ["Le seuil n’a pas pu être enregistré sur cet appareil.", "The threshold could not be saved on this device."],
   session: ["Session modifiée. Reconnecte-toi.", "Your session changed. Sign in again."],
   offline: ["Réglages indisponibles. Réessaie en ligne.", "Settings are unavailable. Try again when online."],
   invalid: ["Vérifie la devise, le format international du numéro et la date de naissance.", "Check the currency, international phone number and date of birth."],
@@ -62,7 +65,7 @@ async function saveGuidedAccount(sb, tables, accountId, initial, draft) {
   return verified;
 }
 
-export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, onSave, canOpenTravels, openTravels, language }) {
+export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, onSave, canOpenTravels, openTravels, language, thresholdKey = "travelbudget_cashflow_threshold_eur_v1", fx }) {
   if (!uid || getUid() !== uid || document.querySelector('.tb-guided-account')) return;
   const english = language === 'en';
   const es = language === "es" ? (await import("./account.es.js")).default : null;
@@ -80,6 +83,10 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       <p class="muted">${t("Cette devise sert à lire le compte, indépendamment des devises de tes voyages.", "This is the display currency for your account, independent of your trip currencies.")}</p>
       <label class="field">${t("WhatsApp (facultatif)", "WhatsApp (optional)")}<input name="phone" type="tel" placeholder="${t("+ suivi de l’indicatif", "+ followed by the country code")}"></label>
       <label class="field">${t("Date de naissance (facultatif)", "Date of birth (optional)")}<input name="birth" type="date"></label>
+      <label class="field">${t("Seuil courbe trésorerie", "Cash flow threshold")}
+        <span class="tb-settings-threshold-input"><input name="threshold" type="number" min="1" step="1" aria-describedby="tb-guided-threshold-unit tb-guided-threshold-hint"><span class="muted" id="tb-guided-threshold-unit"></span></span>
+        <small class="muted" id="tb-guided-threshold-hint">${t("Seuil d’alerte du solde projeté, enregistré sur cet appareil.", "Alert level for your projected balance, saved on this device.")}</small>
+      </label>
       <button class="btn primary" type="submit">${t("Enregistrer sur mon compte", "Save to my account")}</button>
     </form>
     <p data-setup-status role="status">${t("Chargement de tes réglages…", "Loading your settings…")}</p>
@@ -106,6 +113,24 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
     }
     currency.value = initial.baseCurrency;
     addCurrencySearch(currency, language);
+    const field = form.elements.threshold;
+    const unit = form.querySelector('#tb-guided-threshold-unit');
+    const readThreshold = () => { try { return localStorage.getItem(thresholdKey); } catch { return null; } };
+    const original = readThreshold();
+    const reference = Number(original) > 0 ? Number(original) : 500;
+    const format = value => Number.isFinite(value) && value > 0 ? String(Math.max(1, Math.round(value))) : '';
+    let shown = '';
+    const updateThreshold = () => {
+      const nextCurrency = currency.value;
+      const changed = field.value !== shown;
+      const next = changed ? format(fx?.(Number(field.value), unit.textContent, nextCurrency)) : '';
+      if (changed && !next) return; // No FX: retain the input and the currency it actually represents.
+      unit.textContent = nextCurrency;
+      shown = format(fx?.(reference, 'EUR', nextCurrency));
+      field.value = changed ? next : shown;
+    };
+    updateThreshold();
+    currency.addEventListener('change', updateThreshold);
     form.hidden = false;
     status.textContent = '';
     let saving = false;
@@ -117,10 +142,23 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       saving = close.disabled = submit.disabled = true;
       status.textContent = t("Enregistrement…", "Saving…");
       try {
+        let nextThreshold = null;
+        if (field.value !== shown) {
+          if (readThreshold() !== original) throw new Error('stale');
+          const amount = Number(field.value);
+          if (!Number.isFinite(amount) || amount <= 0) throw new Error('threshold');
+          const eur = fx?.(amount, unit.textContent, 'EUR');
+          if (!Number.isFinite(eur) || eur <= 0) throw new Error('fx');
+          nextThreshold = String(Math.max(1, Math.round(eur)));
+        }
         const saved = await saveGuidedAccount(sb, tables, uid, initial, {
           baseCurrency: currency.value, birthDate: form.elements.birth.value, phone: form.elements.phone.value,
         });
         if (!dialog.isConnected || getUid() !== uid) return;
+        if (nextThreshold !== null) {
+          if (readThreshold() !== original) throw new Error('stale');
+          try { localStorage.setItem(thresholdKey, nextThreshold); } catch { throw new Error('storage'); }
+        }
         onSave(saved);
         status.remove();
         form.remove();

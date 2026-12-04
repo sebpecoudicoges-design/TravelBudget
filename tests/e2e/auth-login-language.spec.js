@@ -35,6 +35,8 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     const pass = overlay.locator('#auth-pass');
     const confirm = overlay.locator('#auth-pass-confirm');
     await expect(fr).toHaveAttribute('aria-pressed', 'true');
+    await expect(fr.locator('img')).toHaveAttribute('src', '/flag-fr.svg');
+    await expect(en.locator('img')).toHaveAttribute('src', '/flag-en.svg');
     await overlay.locator('#auth-tab-signup').click();
     await email.fill('voyageur@example.test');
     await pass.fill('demo-only');
@@ -80,6 +82,7 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     await expect(email).toHaveValue('voyageur@example.test');
 
     const es = overlay.getByRole('button', { name: 'Español' });
+    await expect(es.locator('img')).toHaveAttribute('src', '/flag-es.svg');
     await es.click();
     await expect(es).toHaveAttribute('aria-pressed', 'true');
     await expect(overlay.getByRole('group', { name: 'Idioma' })).toBeVisible();

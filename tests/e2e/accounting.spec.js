@@ -169,9 +169,9 @@ test('scope isolation, persistence, invalid periods and refresh failure', async 
   await page.locator('.tb-accounting-tabs [data-ac-tab="settings"]').click();
   await expect(page.getByLabel('Autres dettes', { exact: true })).toHaveValue('');
   await page.evaluate(() => { window.sbRole = 'user'; window.syncTabsForRole(); window.showView('accounting'); });
-  await expect(page.locator('#tab-accounting')).toBeHidden();
-  await expect(page.locator('#view-validation')).not.toHaveClass(/hidden/);
-  expect(await page.evaluate(() => window.activeView)).toBe('validation');
+  await expect(page.locator('#tab-accounting')).toBeVisible();
+  await expect(page.locator('.tb-accounting-head')).toBeVisible();
+  expect(await page.evaluate(() => window.activeView)).toBe('accounting');
 });
 
 test('ignores in-flight data after account change and preserves explicitly dated offline snapshot', async ({ page }) => {
@@ -650,8 +650,8 @@ test('Spanish accounting preserves financial balances, account codes and labels 
   expect(await page.evaluate(() => localStorage.getItem('tb-accounting-v1:user-a:trip-a'))).toBe(storage);
 });
 
-test('keeps the sold car depreciation visible after the balance-sheet exit', async ({ page }) => {
-  await setup(page);
+test('keeps the sold car depreciation visible after the balance-sheet exit', async ({ page, isMobile }) => {
+  await setup(page, isMobile ? 390 : 1440, isMobile ? 'dark' : 'light');
   await page.evaluate(() => {
     window.fixture.assets[0].name = 'Voiture de test';
     window.fixture.assets[0].status = 'sold';
@@ -668,4 +668,42 @@ test('keeps the sold car depreciation visible after the balance-sheet exit', asy
   expect(await row.textContent()).toContain('Voiture de test');
   await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
   await expect(page.locator('.tb-accounting-content')).not.toContainText('Voiture de test');
+});
+
+test('renders a legacy co-owner exit once in Compta and Patrimoine', async ({ page, isMobile }) => {
+  await setup(page, isMobile ? 390 : 1440, isMobile ? 'dark' : 'light');
+  await page.evaluate(() => {
+    const car = Object.assign(window.fixture.assets[0], { name: 'Voiture de test', status: 'active',
+      purchase_value: 3600, residual_value: 3200, depreciation_months: 1 });
+    const owners = window.fixture.asset_owners = [
+      { asset_id: 'a', id: 'me', user_id: 'user-a', ownership_percent: 0 },
+      { asset_id: 'a', id: 'other', ownership_percent: 100 },
+    ];
+    const shared = { asset_id: 'a', event_date: '2026-01-31', percent: 50, currency: 'EUR' };
+    const events = window.fixture.asset_ownership_events = [
+      { ...shared, id: 'exit', from_owner_id: 'me', to_owner_id: 'other', event_type: 'transfer_share', amount: 1600, note: 'Trip' },
+      ...owners.map(o => ({ ...shared, id: 'full-' + o.id, from_owner_id: o.id, to_owner_id: null,
+        event_type: 'sell_share', amount: 800, note: '[VENTE_TOTALE] Trip' })),
+    ];
+    window.fixture.asset_transaction_links = [];
+    const panel = document.createElement('div');
+    panel.id = 'asset-regression';
+    document.body.append(panel);
+    window.renderAssetRegression = async () => {
+      const { renderAssetCard } = await import('/src/features/assets/assetView.js');
+      panel.innerHTML = renderAssetCard({ asset: car, owners, events, userId: 'user-a' });
+    };
+  });
+  await page.locator('[data-ac-refresh]').click();
+  await page.locator('.tb-accounting-tabs [data-ac-tab="result"]').click();
+  await page.getByText('681120 · Dotations aux amortissements', { exact: true }).click();
+  await page.locator('.tb-accounting-account[open] .tb-accounting-account > summary').click();
+  const dotation = page.locator('[data-ac-source="depreciation:a:2026-01-31"]');
+  await expect(dotation).toHaveCount(1);
+  await dotation.click();
+  await expect(page.locator('#tb-accounting-detail')).toContainText('200,00 EUR');
+  await expect(page.locator('#tb-accounting-detail')).toContainText('Sans mouvement de trésorerie');
+  await page.evaluate(() => window.renderAssetRegression());
+  await expect(page.locator('#asset-regression')).toContainText('Amortissement cumulé à la cession : 200 EUR');
+  await expect(page.locator('#asset-regression .tb-asset-pnl').nth(1)).toContainText('0 EUR');
 });

@@ -1,0 +1,67 @@
+/* Landing page hierarchy. Product surfaces, typography and controls reuse project tokens. */
+.tb-skip { position: absolute; left: 1rem; top: .5rem; z-index: 40; transform: translateY(-150%); background: var(--tb-surface); padding: .6rem .8rem; }
+.tb-skip:focus { transform: translateY(0); }
+.tb-landing-hero {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: clamp(26px, 4vw, 64px);
+  padding-block: clamp(52px, 7vw, 110px) clamp(36px, 6vw, 85px);
+  align-items: center;
+}
+.tb-landing-hero h1 { max-width: 12ch; font-size: clamp(42px, 4.8vw, 71px); line-height: 1.02; letter-spacing: -.055em; }
+.tb-landing-copy .lead { font-size: clamp(1rem, 1.4vw, 1.165rem); line-height: 1.55; max-width: 39ch; }
+.tb-landing-copy .hero-note { margin: 13px 0 0; font-size: .88rem; }
+.tb-product-shot {
+  min-width: 0; margin: 0; overflow: hidden;
+  border: 1px solid var(--tb-line); border-radius: var(--tb-radius-lg);
+  background: var(--tb-surface); box-shadow: var(--tb-shadow);
+}
+.tb-product-shot figcaption {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem;
+  align-items: center; padding: .7rem 1rem;
+  border-bottom: 1px solid var(--tb-line); font-size: .83rem;
+}
+.tb-product-shot figcaption > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
+.tb-product-shot figcaption i { width: 8px; height: 8px; border-radius: 50%; background: var(--tb-lagoon); }
+.tb-product-shot small { color: var(--tb-ink); font-size: .72rem; opacity: .8; }
+.tb-product-shot img { display: block; width: 100%; height: auto; }
+.tb-landing-features { padding-top: 0; }
+.tb-landing-features .section-head { margin-bottom: 20px; }
+.tb-landing-features .section-head h2 { font-size: clamp(24px, 3vw, 38px); }
+.tb-landing-features .workflow-card b { font-variant-numeric: tabular-nums; }
+.tb-landing-faq h2 { font-size: clamp(24px, 3vw, 38px); }
+.tb-landing-faq details, .tb-landing-journal details {
+  border: 1px solid var(--tb-line); border-radius: var(--tb-radius-md);
+  background: var(--tb-surface); color: var(--tb-ink);
+}
+.tb-landing-faq details + details { margin-top: 12px; }
+.tb-landing-faq summary, .tb-landing-journal summary { cursor: pointer; padding: 18px 22px; font-weight: 750; }
+.tb-landing-faq details p { margin: 0; padding: 0 22px 18px; line-height: 1.55; }
+.tb-landing-journal summary > span { display: inline-flex; flex-direction: column; gap: 6px; vertical-align: middle; }
+.tb-landing-journal summary strong { font-size: clamp(21px, 2.6vw, 30px); letter-spacing: -.025em; }
+.tb-landing-journal summary small { font-weight: 500; font-size: .86rem; }
+.tb-journal-links { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 22px; }
+.tb-landing-journal details .band { padding-block: clamp(26px, 5vw, 55px); }
+:where(section[id], [data-demo-panel][id], [id="main-content"]) { scroll-margin-top: 140px; }
+:where(a, summary, button):focus-visible { outline: 2px solid var(--tb-lagoon); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .tb-landing-hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .tb-landing-hero h1 { max-width: 16ch; }
+  .tb-product-shot { max-width: 730px; }
+}
+@media (max-width: 480px) {
+  .tb-landing-hero { padding-block: 30px 36px; }
+  .tb-landing-hero h1 { font-size: clamp(35px, 11vw, 45px); }
+  .tb-landing-features { padding-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.tb-demo-video-jump { display: inline-block; margin-bottom: 14px; font-weight: 750; text-underline-offset: .18em; }
+.tb-journal-version { display: inline-flex; flex-direction: column; justify-content: center; padding: 0 .7rem; }
+.tb-journal-version small { line-height: 1.15; }
+.tb-hero-alpha { display: inline-block; margin-inline-start: .42em; text-underline-offset: .17em; }
+@media (max-width: 620px) {
+  .nav { gap: 8px; }
+  .nav .brand { gap: 6px; font-size: clamp(.74rem, 3.5vw, .95rem); }
+  .nav .brand img { width: 34px; height: 34px; }
+  .nav .brand span:last-child { display: inline; }
+  .nav-actions { gap: 4px; padding-block: 5px; }
+}

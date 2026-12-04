@@ -156,7 +156,7 @@ describe('settings view extraction contract', () => {
     expect(view).toContain('class="tb-settings-account-proxies" hidden');
     expect(view).not.toContain('Notifications mobile');
     expect(view).not.toContain('id="tb-notif-open-manager"');
-    expect(accountController).toContain("btnAccountSave.onclick = () => safeCall('Tout enregistrer'");
+    expect(accountController).toContain("btnAccountSave.onclick = () => safeCall('Enregistrer le compte'");
     expect(accountController).not.toContain('buildSettingsNotificationPrefs');
     expect(accountController).not.toContain("box.querySelector('#tb-notif-save')");
     expect(premiumTheme).toContain('.tb-settings-account-grid');

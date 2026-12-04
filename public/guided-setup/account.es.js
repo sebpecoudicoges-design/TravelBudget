@@ -1,4 +1,9 @@
 export default {
+  "Cash flow threshold": "Umbral del flujo de caja",
+  "Alert level for your projected balance, saved on this device.": "Nivel de alerta del saldo previsto, guardado en este dispositivo.",
+  "Enter a positive threshold in the currency shown.": "Introduce un umbral positivo en la moneda indicada.",
+  "Exchange rate unavailable. Your threshold has not changed.": "Tipo de cambio no disponible. El umbral no ha cambiado.",
+  "The threshold could not be saved on this device.": "No se pudo guardar el umbral en este dispositivo.",
   "1 of 2 · Your account": "1 de 2 · Tu cuenta",
   "Your account": "Tu cuenta",
   "These settings apply to your real account. Your trips, wallets and transactions stay intact.": "Estos ajustes se aplican a tu cuenta real. Tus viajes, carteras y transacciones no cambian.",

@@ -30,11 +30,13 @@ describe('Android release bundle contract', () => {
     }
   });
 
-  it('keeps R8 explicit and scoped to release builds', () => {
+  it('keeps R8 scoped to the dedicated distribution commands', () => {
     const gradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
     expect(gradle).toContain('providers.gradleProperty("tbEnableR8").orNull == "true"');
     expect(gradle).toMatch(/release\s*\{\s*minifyEnabled enableReleaseR8/);
     expect(gradle).toContain("enableReleaseR8 ? 'proguard-android-optimize.txt' : 'proguard-android.txt'");
+    expect(gradle).toContain('providers.gradleProperty("tbEnableDirectApkR8").orNull == "true"');
+    expect(gradle).toMatch(/debug\s*\{\s*if \(enableDirectApkR8\)\s*\{/);
     expect(gradle).not.toContain('shrinkResources true');
   });
 
@@ -58,7 +60,11 @@ describe('Android release bundle contract', () => {
     }
 
     expect(gradle).toContain('signingConfigs');
-    expect(script).toContain('bundleRelease');
+    expect(script).toContain('"bundleRelease", "-PtbEnableR8=true"');
+    expect(script).toContain("BUNDLE-METADATA/*");
+    expect(script).toContain("proguard.map");
+    expect(debugScript).toContain('"assembleDebug", "-PtbEnableDirectApkR8=true"');
+    expect(debugScript).toContain("outputs\\mapping\\debug\\mapping.txt");
     expect(script).toContain('Signature release manquante');
     expect(script).toContain('-Command "jarsigner.exe" -Arguments @("-verify", "-certs", $TargetBundle)');
     expect(debugScript).toContain('Filter "*.aab"');

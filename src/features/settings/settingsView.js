@@ -129,12 +129,12 @@ export function renderSettingsAccountPanel({
 
         <div class="tb-settings-account-grid">
           <div class="field">
-            <label>${account('email')}</label>
+            <label for="tb-account-email">${account('email')}</label>
             <input id="tb-account-email" type="text" value="—" disabled />
           </div>
 
           <div class="field">
-            <label>WhatsApp</label>
+            <label for="tb-account-whatsapp">WhatsApp</label>
             <input
               id="tb-account-whatsapp"
               type="tel"
@@ -146,41 +146,48 @@ export function renderSettingsAccountPanel({
           </div>
 
           <div class="field">
-            <label>${account('birth_date')}</label>
+            <label for="tb-account-birthdate">${account('birth_date')}</label>
             <input id="tb-account-birthdate" type="date" value="${esc(savedBirthDate)}" />
             <small class="muted" style="display:block;margin-top:6px;line-height:1.3;">${account('birth_hint')}</small>
           </div>
 
           <div class="field">
-            <label>${account('weight')}</label>
+            <label for="tb-account-body-weight">${account('weight')}</label>
             <input id="tb-account-body-weight" type="number" min="1" step="0.1" value="${esc(savedBodyWeight)}" />
           </div>
 
           <div class="field">
-            <label>${account('height')}</label>
+            <label for="tb-account-body-height">${account('height')}</label>
             <input id="tb-account-body-height" type="number" min="60" step="1" value="${esc(savedBodyHeight)}" />
           </div>
 
           <div class="field">
-            <label>${account('base_currency')}</label>
+            <label for="tb-user-basecur">${account('base_currency')}</label>
             <select id="tb-user-basecur">
               ${opts.map((c) => `<option value="${esc(c)}" ${String(c).toUpperCase() === cur ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
           </div>
 
           <div class="field">
-            <label>${account('ui_mode')}</label>
+            <label for="tb-user-uimode">${account('ui_mode')}</label>
             <select id="tb-user-uimode">
               <option value="simple" ${simpleSelected ? 'selected' : ''}>${account('mode.simple')}</option>
               <option value="advanced" ${!simpleSelected ? 'selected' : ''}>${account('mode.advanced')}</option>
             </select>
           </div>
 
+          <div class="field">
+            <label for="tb-user-cfthr">${account('cashflow_threshold')}</label>
+            <div class="tb-settings-threshold-input">
+              <input id="tb-user-cfthr" type="number" min="1" step="1" value="${esc(thresholdDisplay || '')}" aria-describedby="tb-user-cfthr-unit tb-user-cfthr-reference" />
+              <span class="muted" id="tb-user-cfthr-unit">${esc(cur)}</span>
+            </div>
+            <small class="muted" id="tb-user-cfthr-reference">${account('cashflow_reference', { amount: esc(String(thresholdRef)) })}</small>
+          </div>
         </div>
 
         <div class="tb-settings-account-savebar">
-          <div><strong>${account('save_all')}</strong><span class="muted">${account('save_all_help')}</span></div>
-          <button class="btn primary" id="tb-user-account-save" type="button">${account('save_all')}</button>
+          <button class="btn primary" id="tb-user-account-save" type="button">${account('save')}</button>
         </div>
 
         <div class="tb-settings-account-proxies" hidden aria-hidden="true">
@@ -197,7 +204,7 @@ export function renderSettingsAccountPanel({
           <a class="btn" href="/privacy.html" target="_blank" rel="noopener">${account('privacy')}</a>
         </div>
 
-        <div style="margin-top:14px;padding:12px;border:1px solid rgba(220,38,38,.35);border-radius:14px;background:rgba(220,38,38,.05);">
+        <div class="tb-settings-account-danger">
           <strong>${account('deletion_title')}</strong>
           <div class="muted" style="margin-top:4px;line-height:1.4;">
 ${account('deletion_help')}
@@ -209,13 +216,6 @@ ${account('deletion_help')}
           </div>
         </div>
 
-        <div class="tb-settings-account-advanced tb-advanced-only">
-          <div class="field">
-            <label>${account('cashflow_threshold')}</label>
-            <input id="tb-user-cfthr" type="number" min="1" step="1" value="${esc(thresholdDisplay || '')}" />
-          </div>
-          <div class="muted">${account('cashflow_reference', { amount: esc(String(thresholdRef)) })}</div>
-        </div>
       `;
 }
 

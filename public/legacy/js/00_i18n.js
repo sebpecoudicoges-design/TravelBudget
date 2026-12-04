@@ -62,6 +62,11 @@
       "nav.notifications": "Notifications",
       "nav.testing": "Tests",
       "nav.inbox": "À traiter",
+      "access.label": "Accès au module",
+      "access.title": "Module non accessible",
+      "access.description": "Ce module n’est pas disponible avec ton rôle. Les modules de suivi de ton compte restent accessibles.",
+      "access.settings": "Ouvrir mes réglages",
+      "access.help": "Ouvrir l’aide",
       "nav.subscriptions": "Abonnements",
       "nav.trip": "Partage",
       "nav.members": "Membres",
@@ -270,6 +275,11 @@
       "documents.action.save": "Enregistrer",
       "documents.action.close": "Fermer",
       "documents.action.new_tab": "Nouvel onglet",
+      "documents.preview.original": "Ouvrir le fichier",
+      "documents.preview.loading": "Chargement de l’aperçu…",
+      "documents.preview.unavailable": "Aperçu indisponible. Tu peux ouvrir le fichier original.",
+      "documents.preview.previous": "Page précédente",
+      "documents.preview.next": "Page suivante",
       "documents.action.share": "Partager",
       "documents.action.add_tag": "Ajouter tag",
       "documents.action.move": "Déplacer",
@@ -672,8 +682,6 @@
       "settings.account.mode.simple": "Simple",
       "settings.account.mode.advanced": "Avancé",
       "settings.account.save": "Enregistrer",
-      "settings.account.save_all": "Tout enregistrer",
-      "settings.account.save_all_help": "Compte, santé, devise, mode et seuil de trésorerie.",
       "settings.account.save_mode": "Enregistrer mode",
       "settings.account.reset_password": "Réinitialiser le mot de passe",
       "settings.account.cashflow_threshold": "Seuil courbe trésorerie",
@@ -1138,6 +1146,9 @@
       const lang = getLang();
       const selector = document.getElementById("tbSettingsLanguage");
       if (selector) selector.value = lang;
+      document.querySelector(".lang-switch")?.setAttribute("aria-label", t("app.lang"));
+      const flag = document.getElementById("tbSettingsLanguageFlag");
+      if (flag) flag.setAttribute("src", "/flag-" + lang + ".svg");
       for (const code of SUPPORTED_LANGS) {
         const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
         if (!button) continue;

@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="TravelBudget">
   <script>
-    window.TB_VERSION = window.__TB_BUILD = "10.5.403";
+    window.TB_VERSION = window.__TB_BUILD = "10.5.406";
     window.TB_BUILD_LABEL = "V" + window.TB_VERSION;
     console.warn("TB BUILD/TB VERSION " + window.TB_VERSION);
   </script>
@@ -599,6 +599,11 @@
 
     .lang-switch{display:inline-flex;gap:6px;align-items:center;margin-left:8px;}
     .tb-settings-language{max-width:16rem;margin-block-end:12px;}
+    .tb-lang-flag{display:inline-block;flex:none;border-radius:2px;vertical-align:middle;box-shadow:0 0 0 1px rgba(100,116,139,.3);}
+    .tb-settings-language.field{display:grid;}
+    .tb-settings-language > img,.tb-settings-language > select{grid-area:2/1;}
+    .tb-settings-language > img{align-self:center;margin-inline-start:10px;pointer-events:none;z-index:1;}
+    .tb-settings-language > select{width:100%;padding-inline-start:36px;}
     .btn-lang{padding:6px 10px;opacity:.75}
     .btn-lang.is-active{opacity:1;outline:2px solid rgba(255,255,255,.25)}
 
@@ -3522,7 +3527,7 @@
 }
 </style>
 <style id="tb-critical-mobile-navigation">
-  #tb-mobile-nav-toggle { display: none !important; }
+  #tb-mobile-nav-toggle, #tb-mobile-add-transaction { display: none !important; }
   @media (min-width: 1180px) {
     #tb-app-navigation .tab:has(.tb-beta-badge--version) { flex-wrap: wrap; min-height: 43px; row-gap: 0; padding-block: 2px !important; }
     #tb-app-navigation .tab:has(.tb-beta-badge--version) .tab-label { flex: 1 1 calc(100% - 37px); }
@@ -3544,6 +3549,28 @@
       background: var(--tb-surface, #fff);
       border: 1px solid var(--tb-line, #f0dccb);
       box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
+    }
+    #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled {
+      display: inline-flex !important;
+      position: fixed;
+      inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) auto;
+      z-index: 105;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 750;
+      color: #20141a;
+      background: var(--tb-coral, #ff6b4a) !important;
+      border-color: transparent;
+      box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
+    }
+    #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:hover { background: var(--tb-coral-strong, #e94f32) !important; }
+    #tb-mobile-add-transaction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+    body:is(.tb-mobile-nav-open, .tb-auth-visible) #app-root[data-tb-nav-ready] #tb-mobile-add-transaction,
+    body:has(#tb-boot-overlay, .tb-ad-launch, dialog[open], [aria-modal="true"]:not([hidden]), .tb-doc-modal-backdrop, .tb-doc-preview-backdrop, .tb-tour-overlay[style*="block"]) #app-root #tb-mobile-add-transaction {
+      display: none !important;
     }
     #app-root[data-tb-nav-ready] .wrap { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important; }
     body.tb-mobile-nav-open #app-root[data-tb-nav-ready] #tb-app-navigation {
@@ -3804,7 +3831,7 @@
     <symbol id="tb-icon-inbox" viewBox="0 0 24 24"><path d="M4 5h16l2 10h-6l-2 3h-4l-2-3H2L4 5Z"/></symbol>
     <symbol id="tb-icon-notifications" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></symbol>
     <symbol id="tb-icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.4 2.4 0 1 1 3.5 2.1c-.9.5-1.3 1-1.3 2M12 17h.01"/></symbol>
-    <symbol id="tb-icon-trip" viewBox="0 0 24 24"><path d="m3 11 18-7-7 18-3-8-8-3Z"/><path d="m11 14 5-5"/></symbol>
+    <symbol id="tb-icon-sharing" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1m-7.6 6.5 7.6 4.1"/></symbol>
     <symbol id="tb-icon-settings" viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h2m4 0h10M4 18h7m4 0h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></symbol>
     <symbol id="tb-icon-testing" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3M8 14h8"/><path d="M10 17h.01m4 1h.01"/></symbol>
     <symbol id="tb-icon-members" viewBox="0 0 24 24"><path d="M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1a3 3 0 1 0 0-6m-8 9c-4 0-6 2-6 5v2h12v-2c0-3-2-5-6-5Zm8-1c3 0 5 2 5 5v2h-5"/></symbol>
@@ -3816,6 +3843,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       <span>Menu</span>
     </button>
+    <button class="btn primary" id="tb-mobile-add-transaction" type="button" aria-haspopup="dialog" data-t="transactions.action.add_short" disabled>+ Transaction</button>
     <div class="wrap">
       <header>
         <div class="brand">
@@ -3826,10 +3854,10 @@
         </div>
 
         <div class="top-actions">
-          <div class="lang-switch" title="Language">
-            <button class="btn btn-lang" id="tbLangFr" type="button" data-lang="fr">FR</button>
-            <button class="btn btn-lang" id="tbLangEn" type="button" data-lang="en">EN</button>
-            <button class="btn btn-lang" id="tbLangEs" type="button" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+          <div class="lang-switch" role="group" aria-label="Langue">
+            <button class="btn btn-lang" id="tbLangFr" type="button" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="true"><img class="tb-lang-flag" src="/flag-fr.svg" width="18" height="12" alt=""> FR</button>
+            <button class="btn btn-lang" id="tbLangEn" type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false"><img class="tb-lang-flag" src="/flag-en.svg" width="18" height="12" alt=""> EN</button>
+            <button class="btn btn-lang" id="tbLangEs" type="button" data-lang="es" lang="es" aria-label="Español" aria-pressed="false"><img class="tb-lang-flag" src="/flag-es.svg" width="18" height="12" alt=""> ES</button>
           </div>
 
           <button class="btn" onclick="toggleTheme()" data-t="top.theme">Theme</button>
@@ -3846,6 +3874,7 @@
         <button type="button" id="tab-dashboard" class="tab active" aria-current="page" data-icon="🧭" onclick="showView('dashboard')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-dashboard"></use></svg><span class="tab-label" data-t="nav.dashboard">Dashboard</span></button>
         <div class="tab-group-label" data-t="nav.finance">Finances</div>
         <button type="button" id="tab-transactions" class="tab" data-icon="💳" onclick="showView('transactions')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-transactions"></use></svg><span class="tab-label" data-t="nav.transactions">Transactions</span></button>
+        <button type="button" id="tab-trip" class="tab" data-icon="🤝" onclick="showView('trip')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-sharing"></use></svg><span class="tab-label" data-t="nav.trip">Partage</span></button>
         <button type="button" id="tab-subscriptions" class="tab" data-icon="📅" onclick="showView('subscriptions')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-subscriptions"></use></svg><span class="tab-label" data-t="nav.subscriptions">Abonnements</span> <span class="tb-beta-badge tb-beta-badge--version" data-t="common.beta_2">Bêta 2.0</span></button>
         <button type="button" id="tab-analysis" class="tab" data-icon="📊" onclick="showView('analysis')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-analysis"></use></svg><span class="tab-label" data-t="nav.analysis">Analyse</span></button>
         <button type="button" id="tab-assets" class="tab" data-icon="💎" onclick="showView('assets')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-assets"></use></svg><span class="tab-label" data-t="nav.assets">Patrimoine</span> <span class="tb-beta-badge tb-beta-badge--version" data-t="common.beta_2">Bêta 2.0</span></button>
@@ -3857,9 +3886,8 @@
         <div class="tab-group-label" data-t="nav.resources">Ressources</div>
         <button type="button" id="tab-documents" class="tab" data-icon="📁" onclick="showView('documents')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-documents"></use></svg><span class="tab-label" data-t="nav.documents">Documents</span></button>
         <button type="button" id="tab-inbox" class="tab" data-icon="📥" onclick="showView('inbox')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-inbox"></use></svg><span class="tab-label tb-inbox-tab-label" data-t="nav.inbox">À traiter</span></button>
-        <button type="button" id="tab-notifications" class="tab" data-icon="🔔" onclick="showView('notifications')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-notifications"></use></svg><span class="tab-label" data-t="nav.notifications">Notifications</span></button>
+        <button type="button" id="tab-notifications" class="tab" style="display:none" data-icon="🔔" onclick="showView('notifications')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-notifications"></use></svg><span class="tab-label" data-t="nav.notifications">Notifications</span></button>
         <button type="button" id="tab-help" class="tab" data-icon="❓" onclick="showView('help')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-help"></use></svg><span class="tab-label" data-t="nav.help">Aide</span></button>
-        <button type="button" id="tab-trip" class="tab" data-icon="✈️" onclick="showView('trip')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-trip"></use></svg><span class="tab-label" data-t="nav.trip">Partage</span></button>
         <button type="button" id="tab-settings" class="tab" data-icon="⚙️" onclick="showView('settings')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-settings"></use></svg><span class="tab-label" data-t="nav.settings">Settings</span></button>
         <button type="button" id="tab-testing" class="tab" data-icon="🧪" style="display:none" onclick="showView('testing')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-testing"></use></svg><span class="tab-label" data-t="nav.testing">Tests</span></button>
         <button type="button" id="tab-members" class="tab" data-icon="👥" style="display:none" onclick="showView('members')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-members"></use></svg><span class="tab-label" data-t="nav.members">Membres</span></button>
@@ -3893,12 +3921,12 @@
 
       <div id="view-validation" class="hidden">
         <section class="card tb-validation-shell" role="status">
-          <span class="tb-test-kicker">Stabilisation en cours</span>
-          <h2>TravelBudget est en campagne de validation</h2>
-          <p>Les modules sont temporairement reserves aux administrateurs et aux testeurs pendant leur verification module par module. Ton compte et l aide restent accessibles.</p>
+          <span class="tb-test-kicker" data-t="access.label">Accès au module</span>
+          <h2 data-t="access.title">Module non accessible</h2>
+          <p data-t="access.description">Ce module n’est pas disponible avec ton rôle. Les modules de suivi de ton compte restent accessibles.</p>
           <div class="row" style="justify-content:center;gap:10px;">
-            <button class="btn primary" type="button" onclick="showView('settings')">Ouvrir mon compte</button>
-            <button class="btn" type="button" onclick="showView('help')">Ouvrir l aide</button>
+            <button class="btn primary" type="button" onclick="showView('settings')" data-t="access.settings">Ouvrir mes réglages</button>
+            <button class="btn" type="button" onclick="showView('help')" data-t="access.help">Ouvrir l’aide</button>
           </div>
         </section>
       </div>
@@ -3958,17 +3986,6 @@
       <!-- ANALYSIS -->
       <div id="view-analysis" class="hidden">
         <div class="analysis-shell">
-          <div class="analysis-hero">
-            <div class="analysis-glow analysis-glow-a"></div>
-            <div class="analysis-glow analysis-glow-b"></div>
-            <div class="analysis-hero-copy">
-              <div class="analysis-kicker" data-t="analysis.hero.kicker">Analyse budget</div>
-              <h2 data-t="analysis.hero.title">Analyse budget</h2>
-              <p data-t="analysis.hero.body">Une lecture visuelle et vivante de ton voyage : trajectoire, cadence, catégories et signaux de dérive.</p>
-            </div>
-            <div id="analysis-live-pill" class="analysis-live-pill" data-t="common.loading">Chargement…</div>
-          </div>
-
           <div id="analysis-overview-strip" class="analysis-overview-strip"></div>
 
           <div class="analysis-toolbar card">
@@ -4052,6 +4069,7 @@
             <div class="analysis-filter-group">
               <label>&nbsp;</label>
               <button id="analysis-refresh" class="btn primary" type="button" data-t="analysis.refresh">Actualiser</button>
+              <small id="analysis-live-pill" class="muted" role="status" data-t="common.loading">Chargement…</small>
             </div>
           </div>
 
@@ -4255,6 +4273,7 @@
       <div id="view-settings" class="hidden">
         <label class="field tb-settings-language" for="tbSettingsLanguage">
           <span data-t="app.lang">Langue</span>
+          <img id="tbSettingsLanguageFlag" class="tb-lang-flag" src="/flag-fr.svg" width="18" height="12" alt="">
           <select id="tbSettingsLanguage">
             <option value="fr" lang="fr">Français</option>
             <option value="en" lang="en">English</option>
@@ -4583,19 +4602,19 @@
       }
       body.tb-capacitor-app .top-actions .lang-switch{
         display:grid!important;
-        grid-template-columns:1fr 1fr!important;
+        grid-template-columns:repeat(3,minmax(0,1fr))!important;
         gap:3px!important;
         padding:2px!important;
-        width:58px!important;
-        min-width:58px!important;
-        flex:0 0 58px!important;
+        width:88px!important;
+        min-width:88px!important;
+        flex:0 0 88px!important;
         border-radius:999px!important;
         background:rgba(255,255,255,.64)!important;
       }
       body.tb-capacitor-app .top-actions .lang-switch .btn{
         min-height:24px!important;
         padding:3px 4px!important;
-        font-size:9px!important;
+        font-size:0!important;
       }
       body.tb-capacitor-app:not(.tb-view-dashboard) #kpi,
       body.tb-capacitor-app:not(.tb-view-dashboard) .premium-kpi-shell,

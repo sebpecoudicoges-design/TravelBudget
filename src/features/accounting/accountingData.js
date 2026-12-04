@@ -59,7 +59,7 @@ export async function loadAccountingData({ client, userId, travelId }) {
   try {
     for (let i = 0; i < candidates.length; i += 100) {
       ownershipEvents.push(...await readPages(() => client.from('asset_ownership_events')
-        .select('id,asset_id,from_owner_id,to_owner_id,event_type,event_date,percent')
+        .select('id,asset_id,from_owner_id,to_owner_id,event_type,event_date,percent,amount,currency,note,linked_transaction_id')
         .in('asset_id', candidates.slice(i, i + 100))));
     }
   } catch {

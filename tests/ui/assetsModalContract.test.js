@@ -64,8 +64,10 @@ describe('assets shared modal migration', () => {
     expect(viewSource).toContain('Justificatif sans effet budget direct');
   });
 
-  it('loads the document cache before opening metadata from Assets', () => {
+  it('uses a cached document for the current user or loads it before opening metadata from Assets', () => {
     const documentsSource = fs.readFileSync('public/legacy/js/43_documents_ui.js', 'utf8');
-    expect(documentsSource).toMatch(/async function editMeta\(id\)\{\s*await ensureLoaded\(\);/);
+    expect(documentsSource).toMatch(/async function editMeta\(id\)\{\s*const doc = await documentForAction\(id\);\s*if\(ownsDocument\(doc\)\) openInfoModal\(doc\);/);
+    const resolver = documentsSource.split('async function documentForAction(id){')[1].split('function useLocalPdfPreview')[0];
+    expect(resolver).toMatch(/if\(cached\) return ownsDocument\(cached\) \? cached : null;[\s\S]*await ensureLoaded\(\);[\s\S]*return ownsDocument\(loaded\)/);
   });
 });

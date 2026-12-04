@@ -1731,6 +1731,18 @@ async function markTxAsPaid(txId) {
     window.deleteTx = deleteTx;
     window.markTxAsPaid = markTxAsPaid;
     window.openTxDuplicateModal = openTxDuplicateModal;
+    const quickAdd = document.getElementById("tb-mobile-add-transaction");
+    if (quickAdd?.disabled) {
+      quickAdd.addEventListener("click", () => {
+        if (!quickAdd.getClientRects().length) return;
+        const wallet = state.wallets?.find(w => w && w.archived !== true);
+        if (wallet?.id) return openTxModal("expense", wallet.id);
+        const message = _txModalT("transactions.action.wallet_required");
+        if (typeof toastWarn === "function") return toastWarn(message);
+        return alert(message);
+      });
+      quickAdd.disabled = false;
+    }
   } catch (_) {
     // no-op
   }

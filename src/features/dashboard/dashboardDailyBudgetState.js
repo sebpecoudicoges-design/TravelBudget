@@ -43,3 +43,17 @@ export function saveDailyBudgetView(view, storage = null) {
     dailyBudgetStore(storage)?.setItem?.(DAILY_BUDGET_VIEW_KEY, JSON.stringify(view || {}));
   } catch (_) {}
 }
+
+export function resolveDailyBudgetView(saved, { today, periodStart, periodEnd, segmentStart, segmentEnd }) {
+  const mode = saved?.mode === 'voyage' ? 'voyage' : 'segment';
+  const min = mode === 'voyage' ? periodStart : segmentStart || periodStart;
+  const max = mode === 'voyage' ? periodEnd : segmentEnd || periodEnd;
+  const selected = saved?.anchorDay === today && parseISODate(saved.startISO) ? saved.startISO : today;
+  return { mode, startISO: clampDashboardISO(selected, min, max), anchorDay: today };
+}
+
+export function millisecondsToNextDashboardDay(now) {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  return Math.max(1, next.getTime() - now.getTime());
+}

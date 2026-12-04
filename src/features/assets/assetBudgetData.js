@@ -15,7 +15,7 @@ export async function loadAssetBudgetData({ client, state, userId = '', offline 
   try {
     for (let i = 0; i < ids.length; i += 100) {
       for (let n = 0; ; n += 500) {
-        const page = await client.from('asset_ownership_events').select('id,asset_id,from_owner_id,to_owner_id,event_type,event_date,percent')
+        const page = await client.from('asset_ownership_events').select('id,asset_id,from_owner_id,to_owner_id,event_type,event_date,percent,amount,currency,note,linked_transaction_id')
           .in('asset_id', ids.slice(i,i+100)).order('id').range(n,n+499);
         if (page.error) throw page.error;
         events.push(...(page.data || []));
