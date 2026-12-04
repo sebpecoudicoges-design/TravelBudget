@@ -40,6 +40,7 @@ describe('KPI budget periods', () => {
     const html = renderKpiBudgetPeriods(result, { language: 'es' });
     expect(html).toContain('Tipo de cambio no disponible : NZD');
     expect(html).toContain('19 NZD');
+    expect(html).not.toContain('data-budget-tone');
   });
 
   it('groups signed allocations by category and subcategory after FX and reconciles rounded details', () => {
@@ -76,6 +77,44 @@ describe('KPI budget periods', () => {
     const html = renderKpiBudgetPeriods([week]);
     expect(html).toContain('Sans sous-catégorie');
     expect(html).toContain('Patrimoine');
+  });
+
+  it('sorts week and month by signed category totals without comparing different currencies', () => {
+    const transactions = [
+      { id: 'small', category: 'Transport' },
+      { id: 'big', category: 'Logement' },
+      { id: 'refund', category: 'Remboursement' },
+      { id: 'meal', category: 'Alimentation' },
+    ];
+    const entries = {
+      '2026-12-07': { daily: 500, used: 13, baseCurrency: 'EUR', rows: [
+        { txId: 'small', amountBase: 7 }, { txId: 'refund', amountBase: -6 }, { txId: 'big', amountBase: 12 },
+      ] },
+      '2026-12-08': { daily: 500, used: 200, baseCurrency: 'JPY', rows: [{ txId: 'meal', amountBase: 200 }] },
+    };
+    const [, week, month] = kpiBudgetPeriods({
+      dateISO: '2026-12-08', currency: 'EUR', transactions, includesDate: date => Object.hasOwn(entries, date),
+      getDaily: date => entries[date], convert: () => null,
+    });
+    for (const span of [week, month]) {
+      expect(span.categories.map(({ label, amount, currency }) => [label, amount, currency])).toEqual([
+        ['Logement', 12, 'EUR'], ['Transport', 7, 'EUR'], ['Remboursement', -6, 'EUR'], ['Alimentation', 200, 'JPY'],
+      ]);
+    }
+  });
+
+  it.each([
+    [100, 'healthy'], [60, 'healthy'], [59.99, 'watch'],
+    [40, 'watch'], [39.99, 'low'], [10, 'low'], [9.99, 'critical'], [0, 'critical'], [-12, 'critical'],
+  ])('styles %s percent remaining as %s', (remaining, tone) => {
+    const period = { id: 'week', label: 'Cette semaine', currency: 'EUR', budget: 100, remaining, used: 100 - remaining, categories: [], missing: [] };
+    expect(renderKpiBudgetPeriods([period])).toContain(`data-budget-tone="${tone}"`);
+  });
+
+  it('keeps zero goals neutral unless spending has already caused an overrun', () => {
+    const period = { id: 'week', label: 'Cette semaine', currency: 'EUR', budget: 0, remaining: 0, used: 0, categories: [], missing: [] };
+    expect(renderKpiBudgetPeriods([period])).not.toContain('data-budget-tone');
+    expect(renderKpiBudgetPeriods([{ ...period, remaining: -5, used: 5 }])).toContain('data-budget-tone="critical"');
   });
 
   it('rejects an invalid date and keeps steering after every visible period in the same frame', () => {
