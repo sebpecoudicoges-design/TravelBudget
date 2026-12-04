@@ -761,8 +761,6 @@
     "settings.account.mode.simple": "Sencillo",
     "settings.account.mode.advanced": "Avanzado",
     "settings.account.save": "Guardar",
-    "settings.account.save_all": "Guardar todo",
-    "settings.account.save_all_help": "Cuenta, salud, moneda, modo y umbral del flujo de caja.",
     "settings.account.save_mode": "Guardar modo",
     "settings.account.reset_password": "Restablecer contraseña",
     "settings.account.cashflow_threshold": "Umbral del flujo de caja",

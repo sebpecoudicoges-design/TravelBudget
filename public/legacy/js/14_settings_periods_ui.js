@@ -499,7 +499,7 @@ function renderSettings(){
       const thrInBase = (typeof window.safeFxConvert === "function")
         ? window.safeFxConvert(thrEur, "EUR", cur, null)
         : (typeof window.fxConvert === "function" ? window.fxConvert(thrEur, "EUR", cur) : null);
-      const thrDisp = (thrInBase === null || !Number.isFinite(thrInBase)) ? "" : String(Math.round(thrInBase));
+      const thrDisp = Number.isFinite(thrInBase) && thrInBase > 0 ? String(Math.max(1, Math.round(thrInBase))) : "";
       const birthDateKey = TB_CONST?.LS_KEYS?.body_birthdate || "travelbudget_body_birthdate_v1";
       const bodyWeightKey = TB_CONST?.LS_KEYS?.sport_body_weight || "travelbudget_sport_body_weight_v1";
       const bodyHeightKey = TB_CONST?.LS_KEYS?.sport_body_height || "travelbudget_sport_body_height_v1";
@@ -2654,6 +2654,8 @@ async function tbOpenGuidedAccountSetup() {
       tables: TB_CONST.TABLES,
       currencies: window.tbGetAvailableCurrencies?.(),
       language: window.tbGetLang?.() || "fr",
+      thresholdKey: TB_CONST.LS_KEYS.cashflow_threshold_eur,
+      fx: (amount, from, to) => from === to ? amount : window.safeFxConvert?.(amount, from, to, null),
       onSave(saved) {
         state.profile = { ...state.profile, whatsapp_phone_e164: saved.phone };
         state.user = { ...state.user, baseCurrency: saved.baseCurrency, whatsappPhone: saved.phone, birthDate: saved.birthDate };
@@ -2665,6 +2667,7 @@ async function tbOpenGuidedAccountSetup() {
           }
         } catch (_) {}
         try { window.tbSaveOfflineSnapshot?.('settings:guided_account'); } catch (_) {}
+        renderSettings();
       },
       canOpenTravels: () => !document.body.classList.contains('tb-role-restricted'),
       openTravels() {

@@ -43,6 +43,13 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(p('today').locator('.tb-kpi-available strong')).toHaveText('10 EUR');
     await expect(p('week').locator('.tb-kpi-available strong')).toHaveText('250 EUR');
     await expect(p('month').locator('.tb-kpi-available strong')).toHaveText('592 EUR');
+    await expect(p('today')).toHaveAttribute('data-budget-tone', 'low');
+    await expect(p('week')).toHaveAttribute('data-budget-tone', 'healthy');
+    await expect(p('month')).toHaveAttribute('data-budget-tone', 'healthy');
+    await expect(p('today').locator('.tb-kpi-available')).toContainText('16,7');
+    const dailyColor = await p('today').locator('.tb-kpi-available strong').evaluate(el => getComputedStyle(el).color);
+    const weeklyColor = await p('week').locator('.tb-kpi-available strong').evaluate(el => getComputedStyle(el).color);
+    expect(dailyColor).not.toBe(weeklyColor);
     await expect(p('week')).toContainText('110 EUR');
     await p('week').locator('.tb-kpi-spend-detail > summary').click();
     const lodging = p('week').locator('.tb-kpi-category').filter({ hasText: 'Logement' });
@@ -56,6 +63,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(p('month')).not.toContainText('Exclue');
     await p('month').locator('.tb-kpi-spend-detail > summary').click();
     await expect(p('month').locator('.tb-kpi-category').filter({ hasText: 'Alimentation' })).toBeVisible();
+    await expect(p('month').locator('.tb-kpi-category > summary > span')).toHaveText(['Logement', 'Alimentation', 'Transport']);
     await expect(root.locator('[data-kpi-steering]')).toBeVisible();
     expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
     expect(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

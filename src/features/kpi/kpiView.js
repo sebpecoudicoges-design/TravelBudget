@@ -270,9 +270,21 @@ export function renderKpiLayoutEditor({ language = 'fr' } = {}) {
   return `<section class="tb-kpi-editor" id="kpiLayoutEditor" aria-labelledby="kpiLayoutTitle" hidden><div class="tb-kpi-budget-head"><h3 id="kpiLayoutTitle">${t.title}</h3><div class="tb-kpi-edit-actions"><button type="button" class="kpi-input" data-kpi-layout-reset>${t.restore}</button><button type="button" class="kpi-input" data-kpi-layout-close>${t.done}</button></div></div><p class="muted">${t.hint}</p><div class="tb-kpi-settings" data-kpi-settings></div><p class="tb-kpi-sr-only" role="status"></p></section>`;
 }
 
+function kpiBudgetTone(remaining, budget) {
+  // Compare the actual remaining budget, not a rounded display percentage.
+  if (remaining < 0) return 'critical';
+  if (!(budget > 0) || !Number.isFinite(remaining)) return '';
+  if (remaining >= budget * 0.60) return 'healthy';
+  if (remaining >= budget * 0.40) return 'watch';
+  if (remaining >= budget * 0.10) return 'low';
+  return 'critical';
+}
+
 export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDetailsHtml = '' } = {}) {
   const t = kpiLayoutLabels(language);
-  const f = new Intl.NumberFormat({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR', { maximumFractionDigits: 2 });
+  const locale = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR';
+  const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
   const amount = (value, currency) => value == null ? '—' : f.format(value) + ' ' + defaultEsc(currency);
   const [uncategorized, noSubcategory, assets] = {
     fr: ['Sans catégorie', 'Sans sous-catégorie', 'Patrimoine'],
@@ -288,6 +300,9 @@ export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDet
     }).join('');
     const detail = id === 'today' ? (todayDetailsHtml || t.noSpending) : (breakdown || t.noSpending);
     const pct = budget > 0 ? Math.min(100, Math.max(0, 100 * used / budget)) : 0;
-    return `<article class="tb-kpi-budget-period"${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong${remaining < 0 ? ' class="tb-kpi-over-budget"' : ''}>${amount(remaining, currency)}</strong><span class="muted">${t.available}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
+    const tone = kpiBudgetTone(remaining, budget);
+    const badge = tone ? ` data-budget-tone="${tone}"` : '';
+    const share = budget > 0 && Number.isFinite(remaining) ? ` · ${percent.format(remaining / budget)}` : '';
+    return `<article class="tb-kpi-budget-period"${badge}${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong>${amount(remaining, currency)}</strong><span class="muted">${t.available}${share}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
   }).join('');
 }
