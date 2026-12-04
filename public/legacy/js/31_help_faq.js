@@ -331,7 +331,9 @@
 
   function _diagPlatform() {
     try {
-      const isApp = !!window.Capacitor || document.body?.classList?.contains("tb-capacitor-app") || String(location.protocol || "").startsWith("capacitor");
+      const capacitorPlatform = window.Capacitor?.getPlatform?.();
+      const isApp = capacitorPlatform ? capacitorPlatform !== "web"
+        : !!window.Capacitor || document.body?.classList?.contains("tb-capacitor-app") || String(location.protocol || "").startsWith("capacitor");
       const mobile = /android|iphone|ipad|ipod|mobile/i.test(String(navigator.userAgent || "")) || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
       return isApp ? "android_app" : (mobile ? "web_mobile" : "web_desktop");
     } catch (_) {
@@ -366,6 +368,9 @@
     };
   }
 
+  const SUPPORT_FORM = "travelbudget-support";
+  const SUPPORT_ENDPOINT = "/__forms.html";
+  const SUPPORT_RECEIPT = 'name="travelbudget-support-receipt"';
   const SUPPORT_EMAIL = "seb.pecoud.icoges@gmail.com";
   const SUPPORT_LOG_TYPES = new Set([
     "error", "console.error", "window.error", "unhandledrejection",
@@ -398,6 +403,7 @@
     const tx = (fr, en, es) => l === "en" ? en : l === "es" ? es : fr;
     const d = _diagRows();
     const diagnostic = _supportDiagnostic(d);
+    const canUseWebIntake = d.platform !== "android_app" && /^https?:$/.test(location.protocol);
     const title = tx("Contacter le support", "Contact support", "Contactar con soporte");
     const subject = "[TravelBudget] " + title;
     const dialog = document.createElement("dialog");
@@ -407,33 +413,119 @@
     dialog.setAttribute("aria-describedby", "tb-support-hint");
     dialog.innerHTML = `
       <h3 id="tb-support-title">${_esc(title)}</h3>
-      <p id="tb-support-hint">${_esc(tx("Vérifie le message ci-dessous avant de l’ouvrir dans ta messagerie. Rien n’est envoyé par TravelBudget.", "Review the message below before opening your email app. TravelBudget does not send it.", "Revisa el mensaje antes de abrir tu aplicación de correo. TravelBudget no lo envía."))}</p>
-      <p><strong>${_esc(tx("Destinataire", "To", "Para"))} :</strong> ${SUPPORT_EMAIL}</p>
-      <label for="tb-support-comment"><strong>${_esc(tx("Ton commentaire", "Your comment", "Tu comentario"))}</strong></label>
-      <textarea id="tb-support-comment" rows="3" maxlength="250" autofocus placeholder="${_esc(tx("Que s’est-il passé ? Ne saisis pas de données sensibles.", "What happened? Do not include sensitive information.", "¿Qué ocurrió? No incluyas información sensible."))}"></textarea>
-      <label class="tb-support-optin"><input type="checkbox" data-support-include checked><span>${_esc(tx("Inclure le résumé des logs sans données de compte", "Include the log summary without account data", "Incluir el resumen de registros sin datos de la cuenta"))}</span></label>
-      <label for="tb-support-preview"><strong>${_esc(tx("Aperçu du message", "Message preview", "Vista previa del mensaje"))}</strong></label>
-      <textarea id="tb-support-preview" rows="5" readonly></textarea>
-      <div class="tb-support-actions">
-        <button class="btn" type="button" data-support-cancel>${_esc(tx("Annuler", "Cancel", "Cancelar"))}</button>
-        <a class="btn primary" data-support-email>${_esc(tx("Ouvrir le brouillon e-mail", "Open email draft", "Abrir borrador de correo"))}</a>
-      </div>`;
+      <p id="tb-support-hint">${_esc(tx("Vérifie le message ci-dessous. N’indique ni mot de passe, ni données financières.", "Review the message below. Do not include passwords or financial information.", "Revisa el mensaje. No incluyas contraseñas ni datos financieros."))}</p>
+      <form data-support-form>
+        <fieldset data-support-fields>
+          <p data-support-contact hidden><strong>${_esc(tx("Destinataire", "To", "Para"))} :</strong> ${SUPPORT_EMAIL}</p>
+          <label for="tb-support-comment"><strong>${_esc(tx("Ton commentaire", "Your comment", "Tu comentario"))}</strong></label>
+          <textarea id="tb-support-comment" rows="3" maxlength="250" required autofocus></textarea>
+          <div data-support-reply hidden>
+            <label for="tb-support-reply"><strong>${_esc(tx("E-mail pour te répondre (facultatif)", "Reply email (optional)", "Correo para responderte (opcional)"))}</strong></label>
+            <input id="tb-support-reply" type="email" maxlength="254" autocomplete="email">
+          </div>
+          <input name="bot-field" hidden tabindex="-1" autocomplete="off">
+          <label class="tb-support-optin"><input type="checkbox" data-support-include checked><span>${_esc(tx("Inclure le résumé des logs sans données de compte", "Include the log summary without account data", "Incluir el resumen de registros sin datos de la cuenta"))}</span></label>
+          <label for="tb-support-preview"><strong>${_esc(tx("Aperçu du message", "Message preview", "Vista previa del mensaje"))}</strong></label>
+          <textarea id="tb-support-preview" rows="5" readonly></textarea>
+          <p data-support-privacy hidden><a href="/privacy.html#${l === "fr" ? "fr" : "en"}-support" target="_blank" rel="noopener noreferrer">${_esc(tx("Confidentialité de la demande", "Support request privacy", "Privacidad de la solicitud"))}</a></p>
+        </fieldset>
+        <p data-support-status role="status" aria-live="polite"></p>
+        <div class="tb-support-actions">
+          <button class="btn" type="button" data-support-cancel>${_esc(tx("Fermer", "Close", "Cerrar"))}</button>
+          <button class="btn primary" type="submit" data-support-send hidden disabled>${_esc(tx("Envoyer au support", "Send to support", "Enviar a soporte"))}</button>
+          <a class="btn primary" data-support-email hidden>${_esc(tx("Ouvrir le brouillon e-mail", "Open email draft", "Abrir borrador de correo"))}</a>
+        </div>
+      </form>`;
     const comment = dialog.querySelector("#tb-support-comment");
     const include = dialog.querySelector("[data-support-include]");
     const preview = dialog.querySelector("#tb-support-preview");
     const link = dialog.querySelector("[data-support-email]");
+    const form = dialog.querySelector("[data-support-form]");
+    const fields = dialog.querySelector("[data-support-fields]");
+    const address = dialog.querySelector("#tb-support-reply");
+    const send = dialog.querySelector("[data-support-send]");
+    const status = dialog.querySelector("[data-support-status]");
+    const close = dialog.querySelector("[data-support-cancel]");
+    let webReady = false, sending = false, sent = false;
+    function setChannel(ready) {
+      if (!dialog.isConnected) return;
+      webReady = ready;
+      send.hidden = !ready;
+      link.hidden = ready;
+      dialog.querySelector("[data-support-contact]").hidden = ready;
+      dialog.querySelector("[data-support-reply]").hidden = !ready;
+      dialog.querySelector("[data-support-privacy]").hidden = !ready;
+      address.disabled = !ready;
+      status.textContent = ready ? tx("L’envoi passe par le formulaire de support TravelBudget (Netlify).", "This uses the TravelBudget support form (Netlify).", "Envío mediante el formulario de soporte de TravelBudget (Netlify).")
+        : tx("L’envoi direct est disponible sur le web. Si le formulaire est indisponible, utilise le brouillon e-mail.", "Direct submission is available on the web. If the form is unavailable, use the email draft.", "El envío directo está disponible en la web. Si el formulario no está disponible, usa el borrador de correo.");
+      sync();
+    }
     const sync = () => {
       const body = [comment.value.trim(), include.checked ? diagnostic : ""].filter(Boolean).join("\n\n");
       preview.value = body;
+      send.disabled = !webReady || sending || sent || !comment.value.trim();
       link.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(Array.from(body, c => c.length === 1 && /[\uD800-\uDFFF]/.test(c) ? "\uFFFD" : c).join("").replace(/\n/g, "\r\n"))}`;
     };
     comment.addEventListener("input", sync);
     include.addEventListener("change", sync);
-    dialog.querySelector("[data-support-cancel]").addEventListener("click", () => dialog.close());
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (send.disabled || !form.reportValidity()) return;
+      const body = new URLSearchParams({
+        "form-name": SUPPORT_FORM,
+        "bot-field": form.elements.namedItem("bot-field").value,
+        email: address.value.trim(),
+        message: preview.value,
+      });
+      sending = true;
+      fields.disabled = close.disabled = true;
+      sync();
+      status.textContent = tx("Envoi en cours…", "Sending…", "Enviando…");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(SUPPORT_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: body.toString(),
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          signal: controller.signal,
+        });
+        if (!res.ok || !(await res.text()).includes(SUPPORT_RECEIPT)) throw Error("support receipt missing");
+        sent = true;
+        fields.hidden = send.hidden = true;
+        status.textContent = tx("Demande transmise au formulaire de support.", "Request submitted to the support form.", "Solicitud enviada al formulario de soporte.");
+      } catch (_) {
+        status.textContent = tx("Envoi non confirmé. Vérifie ta connexion avant de réessayer. Ton texte est conservé.", "Submission not confirmed. Check your connection before trying again. Your text is still here.", "Envío sin confirmar. Comprueba tu conexión antes de volver a intentarlo. Tu texto sigue aquí.");
+      } finally {
+        clearTimeout(timeout);
+        sending = false;
+        fields.disabled = close.disabled = false;
+        sync();
+        if (sent) close.focus();
+      }
+    });
     sync();
     document.body.append(dialog);
     dialog.showModal();
+    if (!canUseWebIntake) return setChannel(false);
+    status.textContent = tx("Vérification du formulaire…", "Checking the support form…", "Comprobando el formulario…");
+    const verification = new AbortController();
+    const timeout = setTimeout(() => verification.abort(), 5000);
+    dialog.addEventListener("close", () => verification.abort(), { once: true });
+    fetch(SUPPORT_ENDPOINT, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal: verification.signal })
+      .then(async res => {
+        const source = res.ok ? await res.text() : "";
+        const skeleton = new DOMParser().parseFromString(source, "text/html").forms.namedItem(SUPPORT_FORM);
+        // Netlify removes this marker when it registers the static form.
+        setChannel(!!skeleton && !skeleton.hasAttribute("data-netlify") && skeleton.elements.namedItem("form-name")?.value === SUPPORT_FORM);
+      })
+      .catch(() => setChannel(false))
+      .finally(() => clearTimeout(timeout));
   }
 
   function renderDiagnostics(root) {

@@ -77,3 +77,11 @@ Expected result:
 - The script prints file size and SHA-256.
 - Signed builds run `jarsigner -verify -certs`.
 - `versionName` and `versionCode` still derive from `package.json`.
+
+
+## Parcours Aide / support (web)
+
+- Confirmer que Netlify détecte le formulaire `travelbudget-support` (séparé de l’Alpha), avec le honeypot `bot-field`.
+- Vérifier sur le site cible que la réponse au POST du formulaire contient le marqueur de reçu dédié. Utiliser uniquement un commentaire synthétique et, pour tester la réponse, une adresse de test autorisée. Confirmer l’arrivée parmi les demandes vérifiées (ou regarder le dossier Spam), sans publier de données de compte.
+- Si une notification est souhaitée, associer **uniquement** le formulaire de support à l’adresse de support approuvée dans Netlify, en vérifiant le destinataire, le périmètre de l’équipe et l’absence de modification des notifications Alpha.
+- Le paquet Android charge des pages locales et conserve le brouillon e-mail. Un futur envoi direct natif devra utiliser une destination HTTPS fixe et validée sans joindre de session, cookies ou logs bruts. Tester l’acceptation et le reçu avec des données synthétiques sur Android avant de signaler cette prise en charge.

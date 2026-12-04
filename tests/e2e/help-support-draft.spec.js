@@ -7,6 +7,7 @@ for (const [width, theme, lang, title, emailLabel] of [
 ]) {
   test(`support drafts an opt-in, redacted report at ${width}px in ${theme} (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
+    await page.route('**/__forms.html', route => route.fulfill({ status: 404 }));
     await page.route('**/support-test', route => route.fulfill({
       contentType: 'text/html',
       body: '<!doctype html><meta charset="utf-8"><div id="view-help"><div id="help-root"><div class="form-row"></div></div></div>',
@@ -45,6 +46,8 @@ for (const [width, theme, lang, title, emailLabel] of [
     const comment = dialog.locator('#tb-support-comment');
     const include = dialog.getByRole('checkbox');
     const draft = dialog.getByRole('link', { name: emailLabel });
+    await expect(draft).toBeVisible();
+    await expect(dialog.locator('[data-support-send]')).toBeHidden();
     await expect(dialog).toBeVisible();
     expect(await preview.inputValue()).toContain('TravelBudget 10.5.403');
     expect(await preview.inputValue()).toContain('auth.error (warn)');

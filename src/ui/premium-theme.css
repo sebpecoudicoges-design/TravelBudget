@@ -696,6 +696,10 @@ body.theme-dark .tb-feedback--error { border-left-color: var(--tb-danger); }
 .tb-support-draft::backdrop { background: #0f172a70; }
 .tb-support-draft h3 { margin: 0 0 8px; }
 .tb-support-draft p { margin: 0 0 12px; }
+.tb-support-draft fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.tb-support-draft [hidden] { display: none !important; }
+.tb-support-draft [data-support-status] { margin-top: 10px; }
+.tb-support-draft input[type=email] { box-sizing: border-box; display: block; width: 100%; margin: 4px 0 10px; }
 .tb-support-draft textarea { box-sizing: border-box; width: 100%; margin: 4px 0 10px; resize: vertical; font: inherit; }
 .tb-support-optin { display: flex; align-items: start; gap: 8px; margin-bottom: 10px; }
 .tb-support-optin input { flex-shrink: 0; }

@@ -3527,7 +3527,7 @@
 }
 </style>
 <style id="tb-critical-mobile-navigation">
-  #tb-mobile-nav-toggle { display: none !important; }
+  #tb-mobile-nav-toggle, #tb-mobile-add-transaction { display: none !important; }
   @media (min-width: 1180px) {
     #tb-app-navigation .tab:has(.tb-beta-badge--version) { flex-wrap: wrap; min-height: 43px; row-gap: 0; padding-block: 2px !important; }
     #tb-app-navigation .tab:has(.tb-beta-badge--version) .tab-label { flex: 1 1 calc(100% - 37px); }
@@ -3549,6 +3549,28 @@
       background: var(--tb-surface, #fff);
       border: 1px solid var(--tb-line, #f0dccb);
       box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
+    }
+    #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled {
+      display: inline-flex !important;
+      position: fixed;
+      inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) auto;
+      z-index: 105;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 750;
+      color: #20141a;
+      background: var(--tb-coral, #ff6b4a) !important;
+      border-color: transparent;
+      box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
+    }
+    #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:hover { background: var(--tb-coral-strong, #e94f32) !important; }
+    #tb-mobile-add-transaction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+    body:is(.tb-mobile-nav-open, .tb-auth-visible) #app-root[data-tb-nav-ready] #tb-mobile-add-transaction,
+    body:has(#tb-boot-overlay, .tb-ad-launch, dialog[open], [aria-modal="true"]:not([hidden]), .tb-doc-modal-backdrop, .tb-doc-preview-backdrop, .tb-tour-overlay[style*="block"]) #app-root #tb-mobile-add-transaction {
+      display: none !important;
     }
     #app-root[data-tb-nav-ready] .wrap { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important; }
     body.tb-mobile-nav-open #app-root[data-tb-nav-ready] #tb-app-navigation {
@@ -3821,6 +3843,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       <span>Menu</span>
     </button>
+    <button class="btn primary" id="tb-mobile-add-transaction" type="button" aria-haspopup="dialog" data-t="transactions.action.add_short" disabled>+ Transaction</button>
     <div class="wrap">
       <header>
         <div class="brand">

@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `e390c4e726687e928fa50594b0d21d99381dba34`
-> Empreinte du snapshot : `ce777e60fb40d6af5424e3aa7f453ca43e691750556063e2ef0f09143eb98799`
-> Généré le : `2026-12-04T00:57:02.221Z`
+> Commit analysé : `8cf072c1f0917e0dee3821de2b8c564b60c0f514`
+> Empreinte du snapshot : `5fb4894d315a2a1d456b5d83e97dbb19de7876ec3c90113a8c00091a7655e56f`
+> Généré le : `2026-12-04T01:13:11.809Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 234 |
+| Fichiers de tests | 237 |
 | Migrations Supabase | 179 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -393,17 +393,20 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`
@@ -498,17 +501,20 @@ Modules :
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`

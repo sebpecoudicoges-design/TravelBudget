@@ -1,12 +1,12 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
   "version": "10.5.403",
-  "commit": "e390c4e726687e928fa50594b0d21d99381dba34",
-  "generatedAt": "2026-12-04T00:57:02.221Z",
+  "commit": "8cf072c1f0917e0dee3821de2b8c564b60c0f514",
+  "generatedAt": "2026-12-04T01:13:11.809Z",
   "counts": {
     "screens": 18,
     "criticalFeatures": 11,
-    "tests": 234,
+    "tests": 237,
     "migrations": 179,
     "featureModules": 72,
     "coreModules": 28,

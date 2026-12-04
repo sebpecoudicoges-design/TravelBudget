@@ -60,7 +60,8 @@
     "@capacitor/push-notifications": "^8.0.0",
     "@supabase/supabase-js": "2.110.6",
     "apexcharts": "8.4.1",
-    "echarts": "6.1.0"
+    "echarts": "6.1.0",
+    "pdfjs-dist": "6.5.438"
   },
   "engines": {
     "node": ">=24 <25"

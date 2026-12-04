@@ -1,15 +1,17 @@
 {
   "version": 1,
-  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. Les KPI personnalisables ajoutent 9,4 KiB environ au JS differe, sans ajout au JS initial. Les plafonds globaux et dashboard-settings sont ajustes a la mesure ; les deux modules KPI ont aussi leur propre garde. Le detail par categorie ajoute 1,2 KiB au differe, sans surcout initial.",
+  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. Les KPI personnalisables ajoutent 9,4 KiB environ au JS differe, sans ajout au JS initial. Les plafonds globaux et dashboard-settings sont ajustes a la mesure ; les deux modules KPI ont aussi leur propre garde. Le detail par categorie ajoute 1,2 KiB au differe, sans surcout initial. PDF.js est charge uniquement a la demande pour les PDF sur mobile, avec un plafond dedie.",
   "dist": {
     "initialJsMaxKiB": 279,
     "lazyJsMaxKiB": 660.25,
     "totalJsMaxKiB": 936,
     "totalCssMaxKiB": 81.5,
     "mainJsGzipMaxKiB": 110,
-    "vendorJsMaxKiB": 2340
+    "vendorJsMaxKiB": 2340,
+    "deferredPdfMaxKiB": 1840
   },
   "sourceGroups": [
+    { "name": "document-pdf-preview-on-demand", "maxKiB": 4.25, "paths": ["public/document-pdf-preview.mjs"] },
     { "name": "guided-currency-search", "maxKiB": 3, "paths": ["public/guided-setup/currency-picker.js"] },
     { "name": "guided-setup-on-demand", "maxKiB": 10, "paths": ["public/guided-setup/account.js"] },
     {
@@ -254,7 +256,7 @@
     },
     {
       "name": "documents-domain",
-      "maxKiB": 115,
+      "maxKiB": 116,
       "paths": [
         "public/legacy/js/43_documents_ui.js",
         "src/core/documentRules.js",
