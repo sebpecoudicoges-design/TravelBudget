@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `17420611b37dfa0b0080864f1ae7f38bf02dd63a`
-> Empreinte du snapshot : `87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d`
-> Généré le : `2026-12-04T09:18:28.916Z`
+> Commit analysé : `9612f78f48f18bedb478c29754f58b5ee2c8de35`
+> Empreinte du snapshot : `322c193fece08f790b4373283c256921c1fe3ed1ecbb3da9e1b990c0575563be`
+> Généré le : `2026-12-04T23:57:31.833Z`
 
 # Inventaire du projet TravelBudget
 
@@ -12,13 +12,13 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Élément | Valeur |
 |---|---:|
 | Version | `10.5.406` |
-| Écrans déclarés | 18 |
+| Écrans déclarés | 19 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 244 |
-| Migrations Supabase | 180 |
+| Fichiers de tests | 245 |
+| Migrations Supabase | 181 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -76,6 +76,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `settings`
 - `sport`
 - `subscriptions`
+- `support`
 - `testing`
 - `transactions`
 - `trip`
@@ -97,6 +98,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `settings`
 - `sport`
 - `subscriptions`
+- `support`
 - `testing`
 - `transactions`
 - `trip`
@@ -403,6 +405,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -515,6 +518,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -879,6 +883,7 @@ Modules :
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
 - `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
+- `supabase/migrations/20261204235000_support_tickets.sql`
 
 ## Android et budgets de modules
 

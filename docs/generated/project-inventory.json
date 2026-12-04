@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "17420611b37dfa0b0080864f1ae7f38bf02dd63a",
-  "snapshotFingerprint": "87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d",
-  "generatedAt": "2026-12-04T09:18:28.916Z",
+  "commit": "9612f78f48f18bedb478c29754f58b5ee2c8de35",
+  "snapshotFingerprint": "322c193fece08f790b4373283c256921c1fe3ed1ecbb3da9e1b990c0575563be",
+  "generatedAt": "2026-12-04T23:57:31.833Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.406"
@@ -57,6 +57,7 @@
     "settings",
     "sport",
     "subscriptions",
+    "support",
     "testing",
     "transactions",
     "trip",
@@ -77,6 +78,7 @@
     "settings",
     "sport",
     "subscriptions",
+    "support",
     "testing",
     "transactions",
     "trip",
@@ -377,6 +379,7 @@
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/help-support-direct.spec.js",
     "tests/e2e/help-support-draft.spec.js",
+    "tests/e2e/help-support-tickets.spec.js",
     "tests/e2e/kpi-account-scope.spec.js",
     "tests/e2e/kpi-dashboard-followup.spec.js",
     "tests/e2e/kpi-layout-customization.spec.js",
@@ -617,6 +620,7 @@
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/help-support-direct.spec.js",
     "tests/e2e/help-support-draft.spec.js",
+    "tests/e2e/help-support-tickets.spec.js",
     "tests/e2e/kpi-account-scope.spec.js",
     "tests/e2e/kpi-dashboard-followup.spec.js",
     "tests/e2e/kpi-layout-customization.spec.js",
@@ -824,7 +828,8 @@
     "supabase/migrations/20261129042535_financial_portfolio.sql",
     "supabase/migrations/20261129230703_subscription_rule_lifecycle.sql",
     "supabase/migrations/20261202231105_f13_account_write_admission.sql",
-    "supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql"
+    "supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql",
+    "supabase/migrations/20261204235000_support_tickets.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",

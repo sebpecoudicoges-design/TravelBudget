@@ -241,6 +241,7 @@
 
     renderQuickSetup(root);
     renderDiagnostics(root);
+    renderSupportEntrypoints(root);
     try { if (typeof window.tbInjectGuidedTourHelpButton === "function") window.tbInjectGuidedTourHelpButton(); } catch (_) {}
     renderGuides(root);
 
@@ -397,6 +398,26 @@
     ].join("\n");
   }
 
+  function supportActor() { return String(window.sbUser?.id || ""); }
+
+  async function supportRpc(name, args) {
+    if (typeof sb === "undefined" || !supportActor()) throw new Error("support_signed_out");
+    const request = sb.rpc(name, args);
+    const controller = new AbortController();
+    let timeout;
+    try {
+      const outcome = await Promise.race([
+        typeof request.abortSignal === "function" ? request.abortSignal(controller.signal) : request,
+        new Promise((_, reject) => { timeout = setTimeout(() => {
+          controller.abort();
+          reject(new Error("support_timeout"));
+        }, 12000); }),
+      ]);
+      if (outcome.error) throw outcome.error;
+      return outcome.data;
+    } finally { clearTimeout(timeout); }
+  }
+
   function openSupportDraft() {
     if (document.getElementById("tb-support-draft")) return;
     const l = _lang();
@@ -446,17 +467,20 @@
     const send = dialog.querySelector("[data-support-send]");
     const status = dialog.querySelector("[data-support-status]");
     const close = dialog.querySelector("[data-support-cancel]");
-    let webReady = false, sending = false, sent = false;
-    function setChannel(ready) {
+    let webReady = false, inApp = false, sending = false, sent = false, ticketDraft = null;
+    const uid = supportActor();
+    if (uid) include.checked = false;
+    function setChannel(ready, app = false) {
       if (!dialog.isConnected) return;
       webReady = ready;
+      inApp = app;
       send.hidden = !ready;
       link.hidden = ready;
       dialog.querySelector("[data-support-contact]").hidden = ready;
-      dialog.querySelector("[data-support-reply]").hidden = !ready;
+      dialog.querySelector("[data-support-reply]").hidden = !ready || app;
       dialog.querySelector("[data-support-privacy]").hidden = !ready;
-      address.disabled = !ready;
-      status.textContent = ready ? tx("L’envoi passe par le formulaire de support TravelBudget (Netlify).", "This uses the TravelBudget support form (Netlify).", "Envío mediante el formulario de soporte de TravelBudget (Netlify).")
+      address.disabled = !ready || app;
+      status.textContent = app ? tx("Suis la demande et les réponses dans Aide → Mes demandes.", "Follow your request and replies in Help → My requests.", "Consulta tu solicitud y las respuestas en Ayuda → Mis solicitudes.") : ready ? tx("L’envoi passe par le formulaire de support TravelBudget (Netlify).", "This uses the TravelBudget support form (Netlify).", "Envío mediante el formulario de soporte de TravelBudget (Netlify).")
         : tx("L’envoi direct est disponible sur le web. Si le formulaire est indisponible, utilise le brouillon e-mail.", "Direct submission is available on the web. If the form is unavailable, use the email draft.", "El envío directo está disponible en la web. Si el formulario no está disponible, usa el borrador de correo.");
       sync();
     }
@@ -467,6 +491,9 @@
       link.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(Array.from(body, c => c.length === 1 && /[\uD800-\uDFFF]/.test(c) ? "\uFFFD" : c).join("").replace(/\n/g, "\r\n"))}`;
     };
     comment.addEventListener("input", sync);
+    const onScopeChanged = event => { if ((event.detail?.uid || "") !== uid) dialog.close(); };
+    window.addEventListener("tb:auth_scope_changed", onScopeChanged);
+    dialog.addEventListener("close", () => window.removeEventListener("tb:auth_scope_changed", onScopeChanged), { once: true });
     include.addEventListener("change", sync);
     close.addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
@@ -474,6 +501,7 @@
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (send.disabled || !form.reportValidity()) return;
+      if (inApp && supportActor() !== uid) return dialog.close();
       const body = new URLSearchParams({
         "form-name": SUPPORT_FORM,
         "bot-field": form.elements.namedItem("bot-field").value,
@@ -487,6 +515,15 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
+        if (inApp) {
+          const message = comment.value.trim();
+          const summary = include.checked ? diagnostic : null;
+          if (!ticketDraft || ticketDraft.p_body !== message || ticketDraft.p_diagnostic !== summary) {
+            ticketDraft = { p_id: crypto.randomUUID(), p_body: message, p_diagnostic: summary };
+          }
+          const id = await supportRpc("support_create_ticket", ticketDraft);
+          if (id !== ticketDraft.p_id) throw new Error("support_receipt_missing");
+        } else {
         const res = await fetch(SUPPORT_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -496,11 +533,14 @@
           signal: controller.signal,
         });
         if (!res.ok || !(await res.text()).includes(SUPPORT_RECEIPT)) throw Error("support receipt missing");
+        }
         sent = true;
         fields.hidden = send.hidden = true;
-        status.textContent = tx("Demande transmise au formulaire de support.", "Request submitted to the support form.", "Solicitud enviada al formulario de soporte.");
-      } catch (_) {
-        status.textContent = tx("Envoi non confirmé. Vérifie ta connexion avant de réessayer. Ton texte est conservé.", "Submission not confirmed. Check your connection before trying again. Your text is still here.", "Envío sin confirmar. Comprueba tu conexión antes de volver a intentarlo. Tu texto sigue aquí.");
+        status.textContent = inApp ? tx("Demande envoyée. Retrouve-la dans Mes demandes.", "Request sent. Find it in My requests.", "Solicitud enviada. Consúltala en Mis solicitudes.") : tx("Demande transmise au formulaire de support.", "Request submitted to the support form.", "Solicitud enviada al formulario de soporte.");
+      } catch (err) {
+        if (err?.message === "support_daily_limit") {
+          status.textContent = tx("Limite quotidienne atteinte. Réessaie demain.", "Daily limit reached. Try again tomorrow.", "Has alcanzado el límite diario. Inténtalo mañana.");
+        } else status.textContent = tx("Envoi non confirmé. Vérifie ta connexion avant de réessayer. Ton texte est conservé.", "Submission not confirmed. Check your connection before trying again. Your text is still here.", "Envío sin confirmar. Comprueba tu conexión antes de volver a intentarlo. Tu texto sigue aquí.");
       } finally {
         clearTimeout(timeout);
         sending = false;
@@ -512,6 +552,18 @@
     sync();
     document.body.append(dialog);
     dialog.showModal();
+    if (uid) {
+      setChannel(false);
+      status.textContent = tx("Connexion au support…", "Connecting to support…", "Conectando con soporte…");
+      supportRpc("support_list_tickets", { p_admin: false, p_status: null, p_offset: 0 })
+        .then(rows => { if (supportActor() === uid) setChannel(Array.isArray(rows), Array.isArray(rows)); })
+        .catch(() => {
+          if (supportActor() !== uid || !dialog.isConnected) return;
+          setChannel(false);
+          status.textContent = tx("Le suivi dans l’app est indisponible. Tu peux préparer un e-mail.", "In-app support is unavailable. You can prepare an email.", "El soporte en la app no está disponible. Puedes preparar un correo.");
+        });
+      return;
+    }
     if (!canUseWebIntake) return setChannel(false);
     status.textContent = tx("Vérification du formulaire…", "Checking the support form…", "Comprobando el formulario…");
     const verification = new AbortController();
@@ -526,6 +578,238 @@
       })
       .catch(() => setChannel(false))
       .finally(() => clearTimeout(timeout));
+  }
+
+  function renderSupportEntrypoints(root) {
+    let area = root.querySelector("#tb-support-requests");
+    if (!area) {
+      area = document.createElement("div");
+      area.id = "tb-support-requests";
+      area.className = "tb-support-actions";
+      const diag = root.querySelector("#help-diagnostics");
+      if (diag) diag.before(area);
+      else root.prepend(area);
+    }
+    const uid = supportActor();
+    const l = _lang();
+    const key = JSON.stringify([uid,l]);
+    if (area.__supportScope === key) return;
+    area.__supportScope = key;
+    area.replaceChildren();
+    area.hidden = !uid;
+    if (!uid) return;
+    const button = document.createElement("button");
+    button.className = "btn";
+    button.type = "button";
+    button.textContent = l === "es" ? "Mis solicitudes" : l === "en" ? "My requests" : "Mes demandes";
+    button.addEventListener("click", () => openSupportTickets());
+    area.append(button);
+  }
+
+  let dismissSupportAdmin = null;
+  function clearSupportAdmin() {
+    dismissSupportAdmin?.();
+    document.getElementById("support-admin-root")?.replaceChildren();
+  }
+
+  function renderSupportAdmin() {
+    clearSupportAdmin();
+    const root = document.getElementById("support-admin-root");
+    if (root && window.activeView === "support") openSupportTickets(root);
+  }
+
+  function openSupportTickets(host = null) {
+    const admin = !!host;
+    const uid = supportActor();
+    const entitled = () => !!uid && uid === supportActor() &&
+      (!admin || (window.activeView === "support" && String(window.sbRole || "").trim().toLowerCase() === "admin"));
+    if (!entitled() || document.getElementById("tb-ticket-desk")) return;
+    const l = _lang();
+    const tx = (fr, en, es) => l === "en" ? en : l === "es" ? es : fr;
+    const labels = {
+      open: tx("À traiter", "Open", "Pendiente"),
+      waiting_user: tx("En attente de l’utilisateur", "Waiting for user", "En espera del usuario"),
+      closed: tx("Clôturée", "Closed", "Cerrada"),
+    };
+    const title = admin ? tx("Gestion du support", "Support management", "Gestión del soporte") : tx("Mes demandes", "My requests", "Mis solicitudes");
+    const dialog = document.createElement(admin ? "section" : "dialog");
+    dialog.id = "tb-ticket-desk";
+    if (admin) dialog.style.overflowWrap = "anywhere";
+    else {
+      dialog.className = "tb-support-draft";
+      dialog.style.cssText = "width:min(42rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;overflow-wrap:anywhere";
+    }
+    dialog.setAttribute("aria-labelledby", "tb-ticket-title");
+    dialog.innerHTML = `
+      <${admin ? "h2" : "h3"} id="tb-ticket-title">${_esc(title)}</${admin ? "h2" : "h3"}>
+      <div data-ticket-filters class="tb-support-actions">
+        <label for="tb-ticket-filter">${_esc(tx("Statut", "Status", "Estado"))}</label>
+        <select id="tb-ticket-filter"><option value="">${_esc(tx("Tous", "All", "Todos"))}</option>
+          ${Object.entries(labels).map(([value,label]) => `<option value="${value}">${_esc(label)}</option>`).join("")}
+        </select>
+        <button type="button" class="btn" data-ticket-refresh>${_esc(tx("Actualiser", "Refresh", "Actualizar"))}</button>
+      </div>
+      <div data-ticket-content></div>
+      <p data-ticket-status role="status" aria-live="polite"></p>
+      ${admin ? `<details class="tb-support-admin-links">
+        <summary>${_esc(tx("Campagne What’s Left et archives", "What’s Left campaign and archives", "Campaña What’s Left y archivos"))}</summary>
+        <p>${_esc(tx("Les visites et inscriptions à la bêta se suivent dans Netlify. Les anciennes demandes restent dans le formulaire « travelbudget-support ». Les vues des vidéos se lisent sur chaque réseau.", "See visits and beta sign-ups in Netlify. Older support requests are in the travelbudget-support form. Video views are on each platform.", "Consulta las visitas y las inscripciones a la beta en Netlify. Las solicitudes antiguas están en el formulario travelbudget-support. Las vistas de los vídeos se consultan en cada plataforma."))}</p>
+        <div class="tb-support-actions">
+          <a href="https://app.netlify.com/projects/stunning-dieffenbachia-2b2ed0" target="_blank" rel="noopener noreferrer">Netlify</a>
+          <a href="https://www.instagram.com/whatsleftdaily/" target="_blank" rel="noopener noreferrer">Instagram</a>
+          <a href="https://www.tiktok.com/@whatsleftdaily" target="_blank" rel="noopener noreferrer">TikTok</a>
+        </div>
+      </details>` : ""}
+      ${admin ? "" : `<div class="tb-support-actions"><button class="btn" type="button" data-ticket-close>${_esc(tx("Fermer", "Close", "Cerrar"))}</button></div>`}`;
+    const area = dialog.querySelector("[data-ticket-content]");
+    const status = dialog.querySelector("[data-ticket-status]");
+    const filter = dialog.querySelector("#tb-ticket-filter");
+    const filters = dialog.querySelector("[data-ticket-filters]");
+    let generation = 0, writing = false;
+    const pending = tx("Chargement…", "Loading…", "Cargando…");
+    const failure = tx("Le support est indisponible. Réessaie dans un instant.", "Support is unavailable. Try again shortly.", "El soporte no está disponible. Inténtalo en un momento.");
+    const notSent = tx("Action non confirmée. Ton texte reste dans le champ.", "Action not confirmed. Your text is still here.", "Acción sin confirmar. Tu texto sigue en el campo.");
+    const stamp = value => {
+      const date = new Date(value);
+      return Number.isNaN(+date) ? "" : date.toLocaleString(l);
+    };
+    function append(tag, content, parent = area) {
+      const node = document.createElement(tag);
+      node.textContent = content;
+      parent.append(node);
+      return node;
+    }
+    function button(text, handler, parent = area) {
+      const b = append("button", text, parent);
+      b.className = "btn";
+      b.type = "button";
+      b.addEventListener("click", handler);
+      return b;
+    }
+    const dispose = () => {
+      generation++;
+      onRoleChanged.disconnect();
+      window.removeEventListener("tb:auth_scope_changed", onScopeChanged);
+      if (dismissSupportAdmin === dispose) dismissSupportAdmin = null;
+      dialog.remove();
+    };
+    const hide = () => admin ? dispose() : dialog.close();
+    const onScopeChanged = event => { if (!entitled() || (event?.detail && (event.detail.uid || "") !== uid)) hide(); };
+    const onRoleChanged = new MutationObserver(() => onScopeChanged());
+    window.addEventListener("tb:auth_scope_changed", onScopeChanged);
+    onRoleChanged.observe(document.body, { attributes: true, attributeFilter: ["data-tb-role","data-tb-view"] });
+    const close = dialog.querySelector("[data-ticket-close]");
+    close?.addEventListener("click", hide);
+    filter.addEventListener("change", () => list());
+    dialog.querySelector("[data-ticket-refresh]").addEventListener("click", () => list());
+    if (admin) {
+      dismissSupportAdmin = dispose;
+      host.replaceChildren(dialog);
+    } else {
+      dialog.addEventListener("close", dispose, { once: true });
+      dialog.addEventListener("cancel", event => { if (writing) event.preventDefault(); });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    list();
+
+    function active(turn) { return turn === generation && dialog.isConnected && entitled(); }
+
+    async function list(offset = 0) {
+      if (writing || !entitled()) return;
+      const turn = ++generation;
+      filters.hidden = false;
+      area.replaceChildren();
+      status.textContent = pending;
+      try {
+        const tickets = await supportRpc("support_list_tickets", { p_admin: admin, p_status: filter.value || null, p_offset: offset });
+        if (!active(turn)) return;
+        if (!Array.isArray(tickets)) throw new Error("support_list_invalid");
+        if (!tickets.length) status.textContent = tx("Aucune demande pour ce filtre.", "No requests match this filter.", "No hay solicitudes para este filtro.");
+        else status.textContent = "";
+        const listEl = append("ul", "");
+        listEl.style.cssText = "padding:0;list-style:none;display:grid;gap:.65rem";
+        for (const ticket of tickets.slice(0, 20)) {
+          const row = append("li", "", listEl);
+          button(ticket.summary || String(ticket.id).slice(0, 8), () => detail(ticket.id, offset), row).style.cssText = "max-width:100%;white-space:normal;text-align:start";
+          append("small", [labels[ticket.status], "#" + String(ticket.id).slice(0, 8), stamp(ticket.updated_at)].filter(Boolean).join(" · "), row).style.display = "block";
+        }
+        const pagination = append("div", "");
+        pagination.className = "tb-support-actions";
+        if (offset > 0) button(tx("Précédent", "Previous", "Anterior"), () => list(offset - 20), pagination);
+        if (tickets.length > 20) button(tx("Suivant", "Next", "Siguiente"), () => list(offset + 20), pagination);
+      } catch (_) { if (active(turn)) status.textContent = failure; }
+    }
+
+    async function detail(id, offset, confirmed) {
+      if (writing || !entitled()) return;
+      const turn = ++generation;
+      filters.hidden = true;
+      area.replaceChildren();
+      status.textContent = pending;
+      button(tx("Retour aux demandes", "Back to requests", "Volver a las solicitudes"), () => list(offset));
+      try {
+        const ticket = await supportRpc("support_read_ticket", { p_id: id, p_admin: admin });
+        if (!active(turn)) return;
+        if (!ticket || !Array.isArray(ticket.messages)) throw new Error("support_thread_unavailable");
+        append("p", `#${String(ticket.id).slice(0, 8)} · ${labels[ticket.status] || ""}`);
+        const thread = append("ol", "");
+        thread.style.cssText = "padding:0;list-style:none;display:grid;gap:.65rem";
+        for (const message of ticket.messages) {
+          const msg = append("li", "", thread);
+          append("strong", (message.side === "support" ? tx("Support", "Support", "Soporte") :
+            admin ? tx("Utilisateur", "User", "Usuario") : tx("Toi", "You", "Tú")) + " · " + stamp(message.created_at), msg);
+          append("p", message.body, msg).style.whiteSpace = "pre-wrap";
+        }
+        if (ticket.diagnostic) {
+          const logs = append("details", "");
+          append("summary", tx("Résumé technique joint", "Attached technical summary", "Resumen técnico adjunto"), logs);
+          append("pre", ticket.diagnostic, logs).style.whiteSpace = "pre-wrap";
+        }
+        let textarea, reply, statusButton;
+        if (ticket.status !== "closed") {
+          const form = append("form", "");
+          const label = append("label", tx("Ta réponse", "Your reply", "Tu respuesta"), form);
+          textarea = append("textarea", "", label);
+          textarea.required = true;
+          textarea.maxLength = 2000;
+          textarea.rows = 3;
+          reply = append("button", tx("Envoyer dans l’app", "Send in the app", "Enviar en la app"), form);
+          reply.className = "btn";
+          reply.type = "submit";
+          let draft;
+          form.addEventListener("submit", event => {
+            event.preventDefault();
+            const body = textarea.value.trim();
+            if (!body) return;
+            if (!draft || draft.p_body !== body) draft = { p_id: id, p_body: body, p_admin: admin, p_message: crypto.randomUUID() };
+            write("support_reply", draft, tx("Réponse envoyée.", "Reply sent.", "Respuesta enviada."));
+          });
+        }
+        if (admin) statusButton = button(ticket.status === "closed" ? tx("Rouvrir", "Reopen", "Reabrir") : tx("Clôturer", "Close request", "Cerrar solicitud"),
+          () => write("support_set_status", { p_id: id, p_status: ticket.status === "closed" ? "open" : "closed" },
+            tx("Statut mis à jour.", "Status updated.", "Estado actualizado.")));
+        status.textContent = confirmed || "";
+        async function write(name,args,message) {
+          if (!active(turn) || writing) return;
+          const controls = [close, textarea, reply, statusButton, ...area.querySelectorAll("button")].filter(Boolean);
+          writing = true;
+          for (const control of controls) control.disabled = true;
+          status.textContent = tx("Enregistrement…", "Saving…", "Guardando…");
+          let saved = false;
+          try {
+            await supportRpc(name,args);
+            saved = true;
+          } catch (_) {
+            if (active(turn)) status.textContent = notSent;
+          } finally {
+            writing = false;
+            for (const control of controls) control.disabled = false;
+          }
+          if (saved && active(turn)) detail(id,offset,message);
+        }
+      } catch (_) { if (active(turn)) status.textContent = failure; }
+    }
   }
 
   function renderDiagnostics(root) {
@@ -831,6 +1115,8 @@
   }
 
   window.renderHelpFaq = renderHelpFaq;
+  window.renderSupportAdmin = renderSupportAdmin;
+  window.clearSupportAdmin = clearSupportAdmin;
   try {
     window.tbOnLangChange = window.tbOnLangChange || [];
     if (!window.__tbHelpLangBound) {
@@ -839,6 +1125,7 @@
         try {
           const view = document.getElementById("view-help");
           if (view && !view.classList.contains("hidden")) renderHelpFaq();
+          if (window.activeView === "support" && !document.querySelector("#support-admin-root textarea")?.value.trim()) renderSupportAdmin();
         } catch (_) {}
       });
     }
