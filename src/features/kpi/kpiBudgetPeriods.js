@@ -27,7 +27,7 @@ function roundedCategories(buckets) {
         return { label: name, amount: (cents(total) - prior) / 100 };
       });
       return { label, currency, amount: (cents(total) - before) / 100, children };
-    });
+    }).sort((a, b) => b.amount - a.amount); // Only compare amounts in the same currency.
   });
 }
 

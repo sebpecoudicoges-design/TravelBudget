@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. Les KPI personnalisables ajoutent 9,4 KiB environ au JS differe, sans ajout au JS initial. Les plafonds globaux et dashboard-settings sont ajustes a la mesure ; les deux modules KPI ont aussi leur propre garde. Le detail par categorie ajoute 1,2 KiB au differe, sans surcout initial.",
+  "notes": "Budgets en KiB. Ils servent a detecter les regressions de taille et a prioriser les extractions V11. Le module Compta charge sa vue a la demande ; son internationalisation ajoute environ 2.4 KiB de JS lazy, sans augmenter le budget initial. Les KPI personnalisables ajoutent 9,4 KiB environ au JS differe, sans ajout au JS initial. Les plafonds globaux et dashboard-settings sont ajustes a la mesure ; les deux modules KPI ont aussi leur propre garde. Le detail par categorie ajoute 1,2 KiB au differe, sans surcout initial. Les seuils du budget restant ajoutent 0,7 KiB de source dans dashboard-settings ; seul son plafond est releve a 370 KiB.",
   "dist": {
     "initialJsMaxKiB": 279,
     "lazyJsMaxKiB": 660.25,
@@ -128,7 +128,7 @@
     },
     {
       "name": "dashboard-settings",
-      "maxKiB": 369,
+      "maxKiB": 370,
       "paths": [
         "public/legacy/js/11_kpi_render_micro_animation.js",
         "public/legacy/js/11_kpi_controller.js",
