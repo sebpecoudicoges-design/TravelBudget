@@ -1,1 +1,0 @@
-(() => { const params=new URLSearchParams(location.search);const value=params.get('utm_source') ?? params.get('src');const field=document.querySelector('input[name=source]');if(field && ['instagram','tiktok'].includes(value))field.value=value; })();
