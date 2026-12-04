@@ -1,11 +1,11 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "9a91d4b4fada2495b22c0263f774f036dedf487a",
-  "snapshotFingerprint": "7b5a62f7f6e9cc511591b983526d875b730133bed4a74138c6e02ebbbefc4c5a",
-  "generatedAt": "2026-12-04T01:35:04.863Z",
+  "commit": "23812668cba332c5a9eeea9107fb8706a1aaa0df",
+  "snapshotFingerprint": "204b430e52f78cb83b5e1b90442e8e4e50850f82deace317aafc7bb58ed4ace2",
+  "generatedAt": "2026-12-04T01:54:44.151Z",
   "package": {
     "name": "travelbudget",
-    "version": "10.5.403"
+    "version": "10.5.406"
   },
   "npmScripts": {
     "version:sync": "node scripts/sync-version.mjs",
@@ -356,6 +356,7 @@
     "tests/data/testCampaignRepository.test.js",
     "tests/data/tripRepository.test.js",
     "tests/e2e/accounting.spec.js",
+    "tests/e2e/admin-announcement-push.spec.js",
     "tests/e2e/analysis-audit.spec.js",
     "tests/e2e/analysis-language.spec.js",
     "tests/e2e/android-ads.spec.js",
@@ -416,6 +417,7 @@
     "tests/features/analysis/analysisModelCharts.test.js",
     "tests/features/analysis/analysisPeriodRules.test.js",
     "tests/features/analysis/analysisView.test.js",
+    "tests/features/announcements/announcementPushWorker.test.js",
     "tests/features/assets/assetBudgetData.test.js",
     "tests/features/assets/assetView.test.js",
     "tests/features/assistant/assistantAi.test.js",
@@ -590,6 +592,7 @@
   ],
   "playwrightTests": [
     "tests/e2e/accounting.spec.js",
+    "tests/e2e/admin-announcement-push.spec.js",
     "tests/e2e/analysis-audit.spec.js",
     "tests/e2e/analysis-language.spec.js",
     "tests/e2e/android-ads.spec.js",
@@ -813,7 +816,8 @@
     "supabase/migrations/20261107035117_retain_detached_trip_payment_origin.sql",
     "supabase/migrations/20261129042535_financial_portfolio.sql",
     "supabase/migrations/20261129230703_subscription_rule_lifecycle.sql",
-    "supabase/migrations/20261202231105_f13_account_write_admission.sql"
+    "supabase/migrations/20261202231105_f13_account_write_admission.sql",
+    "supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",

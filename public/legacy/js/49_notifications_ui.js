@@ -461,6 +461,77 @@
       </div>`;
     }).join("") || `<div class="muted">Aucun envoi journalise pour l'instant.</div>`;
   }
+  async function renderAnnouncements(root) {
+    const box = root.querySelector("[data-announcement-feed]");
+    const c = client(), actor = uid();
+    if (!box || !actor || !c?.rpc) return;
+    try {
+      const { data, error } = await c.rpc("list_my_announcements");
+      if (error || !box.isConnected || uid() !== actor || !Array.isArray(data) || !data.length) return;
+      const heading = document.createElement("h3");
+      heading.textContent = txt("Annonces TravelBudget", "TravelBudget announcements");
+      box.append(heading);
+      for (const row of data.slice(0,40)) {
+        const card = document.createElement("div");
+        card.className = "tb-notif-feed-card";
+        const title = document.createElement("strong");
+        title.textContent = [row.emoji,row.title].filter(Boolean).join(" ");
+        const body = document.createElement("p");
+        body.textContent = row.body || "";
+        card.append(title,body);
+        if (row.link_url) {
+          try {
+            const url = new URL(row.link_url);
+            if (url.protocol === "https:" && !url.username && !url.password) {
+              const link = document.createElement("a");
+              link.className = "btn";
+              link.href = url.href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = row.link_label || txt("Cliquer ici", "Open link");
+              card.append(link);
+            }
+          } catch (_) {}
+        }
+        box.append(card);
+      }
+      box.hidden = false;
+    } catch (_) {}
+  }
+  async function bindAnnouncementAndroid(root) {
+    if (window.Capacitor?.getPlatform?.() !== "android" || !uid()) return;
+    const box = root.querySelector("[data-announcement-android]");
+    const checkbox = box.querySelector("input"), status = box.querySelector("[role=status]");
+    try { if (!window.tbGetNotificationPrefs) await window.tbLoadLegacyDomain?.("inbox"); } catch (_) {}
+    if (!box.isConnected || !window.tbGetNotificationPrefs || !window.tbSaveNotificationPrefs) return;
+    checkbox.checked = window.tbGetNotificationPrefs().announcementAndroid === true;
+    box.hidden = false;
+    checkbox.addEventListener("change", async () => {
+      const prefs = window.tbGetNotificationPrefs();
+      const wanted = checkbox.checked;
+      checkbox.disabled = true;
+      try {
+        if (navigator.onLine === false || !((await client()?.auth?.getUser?.())?.data?.user)) throw new Error("not_online");
+        await window.tbSaveNotificationPrefs({ ...prefs, announcementAndroid: wanted });
+        if (!wanted) status.textContent = txt("Alertes d’annonce désactivées.", "Announcement alerts disabled.");
+        else if (prefs.serverPush === false) status.textContent = txt("Préférence enregistrée, mais les notifications serveur sont désactivées.", "Saved, but server notifications are disabled.");
+        else {
+          let permission = "";
+          try {
+            await window.tbInitMobilePushNotifications?.();
+            permission = (await window.Capacitor?.Plugins?.PushNotifications?.checkPermissions?.())?.receive || "";
+          } catch (_) {}
+          status.textContent = permission === "granted" ? txt("Préférence enregistrée et autorisation Android accordée.", "Saved and Android permission granted.")
+            : txt("Préférence enregistrée, autorisation Android non confirmée. Vérifie les réglages Android.", "Saved, but Android permission is not confirmed. Check Android settings.");
+        }
+      } catch (_) {
+        checkbox.checked = prefs.announcementAndroid === true;
+        window.tbRememberNotificationPrefs?.(prefs);
+        status.textContent = txt("Enregistrement non confirmé. Réessaie en ligne.", "Save not confirmed. Try again online.");
+      } finally { checkbox.disabled = false; }
+    });
+  }
+
   function ensureNotificationsShell() {
     const nav = document.querySelector(".tabs") || document.querySelector("nav") || document.querySelector(".app-tabs");
     if (nav && !document.getElementById("tab-notifications")) {
@@ -506,6 +577,8 @@
         .tb-notif-preview{border:1px solid rgba(14,165,233,.28);background:linear-gradient(135deg,rgba(14,165,233,.12),rgba(99,102,241,.08));border-radius:16px;padding:13px;display:grid;gap:6px}
         .tb-notif-preview h4{margin:0;font-size:16px}
         .tb-notif-preview p{margin:0;color:var(--text);line-height:1.35}
+        [data-announcement-feed],[data-announcement-android]{margin-bottom:12px;overflow-wrap:anywhere}
+        [data-announcement-feed] p{white-space:pre-line}
         .tb-notif-feed-card,.tb-notif-history-row{border:1px solid var(--border);border-radius:14px;background:var(--panel);padding:11px;display:grid;gap:7px}
         .tb-notif-feed-card>div{display:flex;justify-content:space-between;gap:8px;align-items:center}
         .tb-notif-feed-card h4{margin:0;font-size:14px}.tb-notif-feed-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.35}
@@ -539,6 +612,8 @@
         <div class="tb-notif-kpi"><span class="muted">Envoyees</span><strong>${CACHE.deliveries.length}</strong><small class="muted">journalisees</small></div>
       </div>
       ${CACHE.error ? `<div class="notice warn">${esc(CACHE.error)}</div>` : ""}
+      <section class="tb-notif-card" data-announcement-android hidden><label><input type="checkbox"> ${esc(txt("Recevoir les annonces en alerte Android", "Receive announcements as Android alerts"))}</label><p role="status" class="muted"></p></section>
+      <section class="tb-notif-card" data-announcement-feed hidden></section>
       <div class="tb-notif-grid">
         <section class="tb-notif-card">
           <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:10px;"><h3 style="margin:0;">Modeles</h3><button class="btn primary" data-notif-new type="button">Ajouter</button></div>
@@ -572,6 +647,8 @@
       </div>
     </div>`;
     bind(root);
+    void renderAnnouncements(root);
+    void bindAnnouncementAndroid(root);
   }
   function bind(root) {
     const updateDraftPreview = () => {

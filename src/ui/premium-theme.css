@@ -101,7 +101,7 @@ body:not(.theme-dark) .btn.secondary {
 
 body:not(.theme-dark) .card,
 body:not(.theme-dark) .dashboard-panel,
-body:not(.theme-dark) .kpi-mini-card {
+body:not(.theme-dark) .kpi-mini-card:not([data-budget-tone]) {
   border-color: var(--tb-line) !important;
   background: var(--tb-surface) !important;
   box-shadow: var(--tb-shadow) !important;

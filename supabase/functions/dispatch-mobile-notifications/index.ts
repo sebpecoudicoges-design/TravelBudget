@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { runAnnouncementPushBatch } from "../_shared/announcement-push-worker.mjs";
 
 type Slot = "morning" | "midday" | "evening" | "health" | "manual" | "custom";
 
@@ -389,14 +390,15 @@ async function financeTemplateValues(admin: SupabaseClient, userId: string, date
   };
 }
 
-async function sendPush(payload: Record<string, unknown>) {
+async function sendPush(payload: Record<string, unknown>, force = true) {
   const url = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const secret = Deno.env.get("MOBILE_PUSH_INTERNAL_SECRET") || "";
   const resp = await fetch(`${url}/functions/v1/send-mobile-notification`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: anonKey, "x-tb-notification-secret": secret },
-    body: JSON.stringify({ ...payload, force: true }),
+    body: JSON.stringify({ ...payload, force }),
+    ...(force ? {} : { signal: AbortSignal.timeout(8000) }),
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(String(data?.error || `send-mobile-notification HTTP ${resp.status}`));
@@ -417,6 +419,31 @@ Deno.serve(async (req: Request) => {
     const requestedSlot = String(payload?.slot || "").toLowerCase();
     const dryRun = payload?.dry_run === true;
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+    let announcements = null;
+    if (!dryRun && (!requestedSlot || requestedSlot === "announcements")) {
+      try {
+        announcements = await runAnnouncementPushBatch({
+          claim: async () => {
+            const { data, error } = await admin.rpc("claim_announcement_push_batch");
+            if (error) throw error;
+            return data || [];
+          },
+          send: (message: Record<string, unknown>) => sendPush(message, false),
+          finish: async (row: { campaign_id: string; user_id: string }, outcome: string) => {
+            const { data, error } = await admin.rpc("finish_announcement_push", {
+              p_campaign_id: row.campaign_id, p_user_id: row.user_id, p_outcome: outcome,
+            });
+            if (error) throw error;
+            return data === true;
+          },
+        });
+      } catch (_) {
+        // Leave scheduled personal notifications operational during phased deployment.
+        if (requestedSlot === "announcements") return json({ ok: false, error: "announcement_queue_unavailable" }, 503);
+        console.warn("[TB announcements] queue unavailable");
+      }
+    }
+    if (requestedSlot === "announcements") return json({ ok: true, dry_run: dryRun, announcements });
     const { data: settingsRows, error } = await admin.from("settings").select("user_id,notification_prefs").not("notification_prefs", "is", null);
     if (error) throw error;
 
@@ -529,7 +556,7 @@ Deno.serve(async (req: Request) => {
       await admin.from("mobile_notification_deliveries").insert({ user_id: row.user_id, notification_key: notificationKey, slot, sent_for_date: parts.date, status: "sent", title, body, payload: { source: "daily_budget", tone: message.tone } });
       results.push({ user_id: row.user_id, slot, sent: send.sent || 0, failed: send.failed || 0 });
     }
-    return json({ ok: true, dry_run: dryRun, checked: settingsRows?.length || 0, results });
+    return json({ ok: true, dry_run: dryRun, checked: settingsRows?.length || 0, results, announcements });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
   }

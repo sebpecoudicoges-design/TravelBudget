@@ -63,13 +63,14 @@ export function renderKpiMiniCard({
   valueHtml = '',
   footerHtml = '',
   extraHtml = '',
+  budgetStatus,
   compact = false,
   hidden = false,
   id = '',
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
-  return `<div class="kpi-mini-card"${kpiCardAttributes(id, title, safe)}${hidden ? ' style="display:none;"' : ''}><div class="muted kpi-mini-title">${safe(title)}</div>${valueHtml ? `<div class="kpi-mini-value${compact ? ' compact' : ''}">${valueHtml}</div>` : ''}${footerHtml ? `<div class="muted kpi-mini-footer">${footerHtml}</div>` : ''}${extraHtml || ''}</div>`;
+  return `<div class="kpi-mini-card"${kpiBudgetAttributes(budgetStatus)}${kpiCardAttributes(id, title, safe)}${hidden ? ' style="display:none;"' : ''}><div class="muted kpi-mini-title">${safe(title)}</div>${valueHtml ? `<div class="kpi-mini-value${compact ? ' compact' : ''}">${valueHtml}</div>` : ''}${footerHtml ? `<div class="muted kpi-mini-footer">${footerHtml}</div>` : ''}${extraHtml || ''}</div>`;
 }
 
 export function renderKpiCards({
@@ -270,14 +271,11 @@ export function renderKpiLayoutEditor({ language = 'fr' } = {}) {
   return `<section class="tb-kpi-editor" id="kpiLayoutEditor" aria-labelledby="kpiLayoutTitle" hidden><div class="tb-kpi-budget-head"><h3 id="kpiLayoutTitle">${t.title}</h3><div class="tb-kpi-edit-actions"><button type="button" class="kpi-input" data-kpi-layout-reset>${t.restore}</button><button type="button" class="kpi-input" data-kpi-layout-close>${t.done}</button></div></div><p class="muted">${t.hint}</p><div class="tb-kpi-settings" data-kpi-settings></div><p class="tb-kpi-sr-only" role="status"></p></section>`;
 }
 
-function kpiBudgetTone(remaining, budget) {
-  // Compare the actual remaining budget, not a rounded display percentage.
-  if (remaining < 0) return 'critical';
-  if (!(budget > 0) || !Number.isFinite(remaining)) return '';
-  if (remaining >= budget * 0.60) return 'healthy';
-  if (remaining >= budget * 0.40) return 'watch';
-  if (remaining >= budget * 0.10) return 'low';
-  return 'critical';
+function kpiBudgetAttributes({ remaining, budget } = {}) {
+  if (!Number.isFinite(remaining) || (remaining >= 0 && !(budget > 0))) return '';
+  const ratio = remaining < 0 ? 0 : remaining / budget;
+  const tone = ratio >= .60 ? 'healthy' : ratio >= .40 ? 'watch' : ratio >= .10 ? 'low' : 'critical';
+  return ` data-budget-tone="${tone}"`;
 }
 
 export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDetailsHtml = '' } = {}) {
@@ -300,9 +298,7 @@ export function renderKpiBudgetPeriods(periods = [], { language = 'fr', todayDet
     }).join('');
     const detail = id === 'today' ? (todayDetailsHtml || t.noSpending) : (breakdown || t.noSpending);
     const pct = budget > 0 ? Math.min(100, Math.max(0, 100 * used / budget)) : 0;
-    const tone = kpiBudgetTone(remaining, budget);
-    const badge = tone ? ` data-budget-tone="${tone}"` : '';
     const share = budget > 0 && Number.isFinite(remaining) ? ` · ${percent.format(remaining / budget)}` : '';
-    return `<article class="tb-kpi-budget-period"${badge}${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong>${amount(remaining, currency)}</strong><span class="muted">${t.available}${share}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
+    return `<article class="tb-kpi-budget-period"${kpiBudgetAttributes(period)}${kpiCardAttributes(id, label, defaultEsc)}><div class="tb-kpi-budget-head"><div><h4>${defaultEsc(label)}</h4><div class="muted tb-kpi-budget-date">${defaultEsc(range)}</div></div><div class="tb-kpi-available"><strong>${amount(remaining, currency)}</strong><span class="muted">${t.available}${share}</span></div></div>${budget == null ? `<p class="muted tb-kpi-budget-date">${missing.length ? t.fx + ' : ' + defaultEsc(missing.join(', ')) : t.empty}</p>` : `<progress aria-label="${t.spending}" max="100" value="${pct}"></progress><div class="tb-kpi-budget-legend muted"><span>${t.spending} <b>${amount(used, currency)}</b></span><span>${t.budget} <b>${amount(budget, currency)}</b></span></div>`}<details class="tb-kpi-spend-detail"><summary>${t.details}</summary>${detail}</details></article>`;
   }).join('');
 }

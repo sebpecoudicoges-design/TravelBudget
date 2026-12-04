@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `9a91d4b4fada2495b22c0263f774f036dedf487a`
-> Empreinte du snapshot : `7b5a62f7f6e9cc511591b983526d875b730133bed4a74138c6e02ebbbefc4c5a`
-> Généré le : `2026-12-04T01:35:04.863Z`
+> Commit analysé : `23812668cba332c5a9eeea9107fb8706a1aaa0df`
+> Empreinte du snapshot : `204b430e52f78cb83b5e1b90442e8e4e50850f82deace317aafc7bb58ed4ace2`
+> Généré le : `2026-12-04T01:54:44.151Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,14 +11,14 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.403` |
+| Version | `10.5.406` |
 | Écrans déclarés | 18 |
 | Scripts legacy référencés | 55 |
 | Modules core | 28 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 238 |
-| Migrations Supabase | 179 |
+| Fichiers de tests | 240 |
+| Migrations Supabase | 180 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -382,6 +382,7 @@ Modules :
 ### Parcours Playwright
 
 - `tests/e2e/accounting.spec.js`
+- `tests/e2e/admin-announcement-push.spec.js`
 - `tests/e2e/analysis-audit.spec.js`
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
@@ -491,6 +492,7 @@ Modules :
 - `tests/data/testCampaignRepository.test.js`
 - `tests/data/tripRepository.test.js`
 - `tests/e2e/accounting.spec.js`
+- `tests/e2e/admin-announcement-push.spec.js`
 - `tests/e2e/analysis-audit.spec.js`
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
@@ -551,6 +553,7 @@ Modules :
 - `tests/features/analysis/analysisModelCharts.test.js`
 - `tests/features/analysis/analysisPeriodRules.test.js`
 - `tests/features/analysis/analysisView.test.js`
+- `tests/features/announcements/announcementPushWorker.test.js`
 - `tests/features/assets/assetBudgetData.test.js`
 - `tests/features/assets/assetView.test.js`
 - `tests/features/assistant/assistantAi.test.js`
@@ -868,6 +871,7 @@ Modules :
 - `supabase/migrations/20261129042535_financial_portfolio.sql`
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
+- `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
 
 ## Android et budgets de modules
 

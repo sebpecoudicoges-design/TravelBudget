@@ -1190,7 +1190,7 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
 
   const kpiCardsHTML = window.TBKpiView?.renderKpiCards?.({
     cards: [
-      { id: "available", title: T("kpi.available_budget"), valueHtml: `${budgetToday.toFixed(0)} <span class="muted kpi-mini-unit">${escapeHTML(base)}</span>`, footerHtml: escapeHTML(T("kpi.today")) },
+      { id: "available", title: T("kpi.available_budget"), budgetStatus: budgetPeriods[0], valueHtml: `${budgetToday.toFixed(0)} <span class="muted kpi-mini-unit">${escapeHTML(base)}</span>`, footerHtml: escapeHTML(T("kpi.today")) },
       { id: "wallet", title: _lang === "en" ? "Wallet total" : "Total wallets", valueHtml: `${escapeHTML(fmtKPICompact(walletTotalEUR))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: `≈ ${escapeHTML(fmtKPICompact(walletTotalBase))} ${escapeHTML(displayCur)}` },
       { id: "sport", title: _lang === "en" ? "Sport logged" : "Sport fait", valueHtml: `${Math.round(activityToday.sportKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.sportCount)} ${_lang === "en" ? "workout(s)" : "séance(s)"}` },
       { id: "work", title: _lang === "en" ? "Work logged" : "Travail fait", valueHtml: `${Math.round(activityToday.workKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.workMinutes / 60 * 10) / 10}h · ${Math.round(activityToday.workCount)} ${_lang === "en" ? "day(s)" : "journée(s)"}` },

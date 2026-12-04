@@ -66,6 +66,28 @@ function _ensureMembersAdminDOM() {
       </div>
 
       <div class="card" style="margin-top:12px;">
+        <h3>Annonces TravelBudget</h3>
+        <p class="muted">Annonce dans Notifications, avec alerte Android facultative pour les comptes qui l’ont activée.</p>
+        <form id="admin-announcement" class="form-row">
+          <div class="field"><label for="aa-target">Destinataires</label><select id="aa-target" name="target">
+            <option value="test">Test : mon compte</option><option value="admins">Administrateurs</option><option value="all">Tous les comptes (web et Android)</option>
+          </select></div>
+          <div class="field"><label for="aa-title">Titre</label><input id="aa-title" name="title" maxlength="120" required></div>
+          <div class="field"><label for="aa-emoji">Emoji (facultatif)</label><input id="aa-emoji" name="emoji" maxlength="12" placeholder="📣"></div>
+          <div class="field"><label for="aa-body">Message</label><textarea id="aa-body" name="body" rows="3" maxlength="500" required></textarea></div>
+          <div class="field"><label for="aa-url">Lien HTTPS facultatif</label><input id="aa-url" type="url" name="url" maxlength="2048"></div>
+          <div class="field"><label for="aa-label">Texte du lien</label><input id="aa-label" name="linkLabel" maxlength="60" placeholder="Cliquer ici"></div>
+          <label><input type="checkbox" name="android"> Ajouter une alerte système Android (message neutre, ouvre Notifications)</label>
+          <p><button class="btn" type="submit">Vérifier et prévisualiser</button></p>
+          <div data-aa-preview hidden class="field" style="overflow-wrap:anywhere">
+            <strong data-aa-title></strong><p data-aa-body></p><small data-aa-link></small>
+            <button class="btn primary" type="button" data-aa-confirm disabled>Publier</button>
+          </div>
+          <p data-aa-status role="status" class="muted"></p>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
         <div style="font-weight:700;margin-bottom:8px;">Liste des comptes</div>
         <div id="admin-users-list">Loading...</div>
       </div>
@@ -96,6 +118,100 @@ function _ensureMembersAdminDOM() {
   document.getElementById("admin-mobile-notifications-refresh-btn")?.addEventListener("click", adminRefreshMobileNotifications);
   document.getElementById("admin-mobile-notification-create-btn")?.addEventListener("click", adminCreateMobileNotification);
   document.getElementById("admin-mobile-notification-test-btn")?.addEventListener("click", adminSendMobilePushTest);
+  bindAdminAnnouncement(document.getElementById("admin-announcement"));
+}
+
+function bindAdminAnnouncement(form) {
+  if (!form) return;
+  const target = selector => form.querySelector(selector);
+  const preview = target("[data-aa-preview]"), confirmButton = target("[data-aa-confirm]");
+  const status = target("[data-aa-status]"), verify = target('button[type="submit"]');
+  const fields = form.elements;
+  let snapshot = null, version = 0, busy = false;
+  function resetPreview() {
+    snapshot = null;
+    version++;
+    preview.hidden = confirmButton.disabled = true;
+    status.textContent = "";
+    verify.disabled = false;
+  }
+  function draft() {
+    const value = name => fields.namedItem(name).value.trim();
+    let url = value("url");
+    if (url) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || url.includes(String.fromCharCode(92))) throw new Error("https_required");
+      url = parsed.href;
+    }
+    return { p_target: value("target"), p_title: value("title"), p_emoji: value("emoji"), p_body: value("body"),
+      p_url: url, p_link_label: url ? value("linkLabel") || "Cliquer ici" : "", p_android: fields.namedItem("android").checked };
+  }
+  form.addEventListener("input", resetPreview);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    resetPreview();
+    const current = version;
+    let reviewed;
+    try { reviewed = draft(); } catch (_) { status.textContent = "Utilise un lien HTTPS valide et sans identifiants."; return; }
+    if (!reviewed.p_title || !reviewed.p_body) return;
+    verify.disabled = true;
+    status.textContent = "Vérification des destinataires…";
+    try {
+      const { data, error } = await sb.rpc("admin_preview_announcement", { p_target: reviewed.p_target });
+      if (current !== version) return;
+      if (error || !Number.isInteger(data?.in_app) || !Number.isInteger(data?.android)) throw new Error("preview_unavailable");
+      if (!data.in_app) { status.textContent = "Aucun compte ne correspond à cette sélection."; return; }
+      if (reviewed.p_android && data.android_available !== true) {
+        status.textContent = "Push Android non activé pour cette sélection. Décoche l’alerte pour publier seulement dans l’app.";
+        return;
+      }
+      snapshot = { ...reviewed, p_id: crypto.randomUUID(), p_expected_in_app: data.in_app, p_expected_android: reviewed.p_android ? data.android : 0 };
+      target("[data-aa-title]").textContent = [reviewed.p_emoji,reviewed.p_title].filter(Boolean).join(" ");
+      target("[data-aa-body]").textContent = reviewed.p_body;
+      target("[data-aa-link]").textContent = reviewed.p_url ? `${reviewed.p_link_label} : ${reviewed.p_url}` : "";
+      confirmButton.textContent = `Publier : ${snapshot.p_expected_in_app} compte(s), ${snapshot.p_expected_android} éligible(s) au push`;
+      preview.hidden = confirmButton.disabled = false;
+      status.textContent = "Vérifie la portée et le message avant de publier.";
+    } catch (_) {
+      if (current === version) status.textContent = "Publication indisponible : service non activé ou accès administrateur requis.";
+    } finally {
+      if (current === version) verify.disabled = false;
+    }
+  });
+  confirmButton.addEventListener("click", async () => {
+    if (!snapshot || busy) return;
+    const approved = snapshot;
+    const { p_id, p_expected_in_app, p_expected_android, ...fieldsApproved } = approved;
+    try { if (JSON.stringify(draft()) !== JSON.stringify(fieldsApproved)) return resetPreview(); } catch (_) { return resetPreview(); }
+    busy = true;
+    Array.from(fields).forEach(field => { field.disabled = true; });
+    status.textContent = "Publication en cours…";
+    let keep = true;
+    try {
+      const { data, error } = await sb.rpc("admin_publish_announcement", approved);
+      if (error?.message === "announcement_audience_changed" || error?.message === "announcement_android_disabled") {
+        keep = false;
+        resetPreview();
+        status.textContent = "La sélection ou la disponibilité du push a changé : refais la prévisualisation.";
+        return;
+      }
+      if (error || data?.id !== p_id || data?.target !== approved.p_target || data?.in_app !== p_expected_in_app
+        || data?.android_queued !== p_expected_android || !["sent","archived"].includes(data.status)) throw new Error("publication_not_confirmed");
+      keep = false;
+      form.reset();
+      resetPreview();
+      status.textContent = data.status === "archived" ? "Cette annonce a déjà été publiée puis archivée."
+        : `Publié dans Notifications pour ${data.in_app} compte(s). ${data.android_queued} alerte(s) Android en file pour le prochain passage horaire (ou les suivants si nécessaire).`;
+      void adminRefreshMobileNotifications();
+    } catch (_) {
+      status.textContent = "Publication non confirmée. Réutilise le même bouton pour vérifier sans doublon.";
+    } finally {
+      busy = false;
+      Array.from(fields).forEach(field => { field.disabled = keep; });
+      confirmButton.disabled = !keep;
+    }
+  });
 }
 
 function _setStatus(txt) {

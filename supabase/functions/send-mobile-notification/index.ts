@@ -151,6 +151,7 @@ async function caller(req: Request, url: string, anonKey: string, serviceRoleKey
 
 function fcmBody(token: string, payload: Required<Pick<PushPayload, "title" | "body">> & PushPayload) {
   const notificationKey = String(payload.notification_key || payload.data?.notificationKey || payload.data?.notification_key || `${payload.source || "app"}:${Date.now()}`);
+  const isAnnouncement = payload.source === "admin_announcement";
   const data = stringifyData({
     ...(payload.data || {}),
     notificationKey,
@@ -171,7 +172,7 @@ function fcmBody(token: string, payload: Required<Pick<PushPayload, "title" | "b
         priority: "HIGH",
         notification: {
           channel_id: "travelbudget",
-          click_action: "OPEN_TRAVELBUDGET",
+          ...(isAnnouncement ? { tag: notificationKey } : { click_action: "OPEN_TRAVELBUDGET" }),
         },
       },
     },
@@ -182,6 +183,7 @@ function prefKeyForPayload(payload: PushPayload) {
   const source = String(payload.source || payload.data?.source || "").toLowerCase();
   const view = String(payload.view || payload.data?.view || "").toLowerCase();
   const kind = String(payload.data?.kind || "").toLowerCase();
+  if (source === "admin_announcement") return "announcementAndroid";
   if (source.includes("daily") || kind.includes("daily")) return "dailyBudget";
   if (source.includes("low_budget") || source.includes("low-budget") || kind.includes("low_budget")) return "lowBudget";
   if (source.includes("trip") || kind.includes("trip") || view === "trip") return "trip";
@@ -191,6 +193,7 @@ function prefKeyForPayload(payload: PushPayload) {
 
 function prefEnabled(rawPrefs: unknown, key: string) {
   const prefs = rawPrefs && typeof rawPrefs === "object" ? rawPrefs as Record<string, unknown> : {};
+  if (key === "announcementAndroid") return prefs.announcementAndroid === true && prefs.serverPush !== false;
   if (key === "dailyBudget") return prefs.dailyBudget === true;
   if (key === "trip") return prefs.trip !== false;
   if (key === "lowBudget") return prefs.lowBudget !== false;
@@ -213,6 +216,19 @@ Deno.serve(async (req: Request) => {
     const auth = await caller(req, supabaseUrl, anonKey, serviceRoleKey);
     if (auth.mode === "none") return json({ error: "Unauthorized" }, 401);
 
+    const isAnnouncement = prefKeyForPayload(payload) === "announcementAndroid";
+    if (isAnnouncement) {
+      if (auth.mode !== "internal" || payload.force) return json({ error: "Announcement dispatcher required" }, 403);
+      const id = String(payload.data?.announcement_id || "");
+      if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) return json({ error: "Invalid announcement" }, 400);
+      // Never forward arbitrary links, views or caller-supplied extra data from announcement pushes.
+      payload.title = "TravelBudget";
+      payload.body = "Une nouvelle annonce est disponible. Ouvre Notifications pour la lire.";
+      payload.source = "admin_announcement";
+      payload.view = "notifications";
+      payload.notification_key = `announcement:${id}`;
+      payload.data = { announcement_id: id };
+    }
     const targetUserId = String(payload.user_id || auth.userId || "").trim();
     if (!targetUserId) return json({ error: "Missing user_id" }, 400);
     if (auth.mode === "user" && targetUserId !== auth.userId && !auth.isAdmin) {
@@ -240,19 +256,24 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const { data: tokens, error: tokenError } = await adminClient
-      .from("mobile_push_tokens")
-      .select("id,token")
-      .eq("user_id", targetUserId)
-      .is("revoked_at", null)
-      .order("last_seen_at", { ascending: false })
-      .limit(20);
+    let tokenQuery = adminClient.from("mobile_push_tokens").select("id,token")
+      .eq("user_id", targetUserId).is("revoked_at", null);
+    if (isAnnouncement) tokenQuery = tokenQuery.eq("platform", "android");
+    const { data: tokens, error: tokenError } = await tokenQuery.order("last_seen_at", { ascending: false }).limit(20);
 
     if (tokenError) throw tokenError;
     if (!tokens?.length) return json({ ok: true, sent: 0, failed: 0, message: "No active mobile token" });
 
     if (payload.dry_run) {
       return json({ ok: true, dry_run: true, token_count: tokens.length });
+    }
+
+    if (isAnnouncement) {
+      const { data, error } = await adminClient.rpc("begin_announcement_push", {
+        p_campaign_id: payload.data?.announcement_id, p_user_id: targetUserId,
+      });
+      if (error) throw error;
+      if (data !== true) return json({ ok: true, sent: 0, failed: 0, skipped: true });
     }
 
     const { token: accessToken, projectId } = await getAccessToken();

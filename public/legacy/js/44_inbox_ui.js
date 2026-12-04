@@ -200,6 +200,7 @@
       eveningSummary: src.eveningSummary === true,
       dailyBudgetTime: time,
       serverPush: src.serverPush !== false,
+      announcementAndroid: src.announcementAndroid === true,
       lowBudget: src.lowBudget !== false,
       localDevice: src.localDevice === true,
       emojis: src.emojis !== false,
@@ -230,7 +231,7 @@
     } catch(_) {}
     syncPreferenceDrivenNotifications();
     try { if (normalized.localDevice) initLocalNotifications(); } catch(_) {}
-    try { if (normalized.localDevice) initMobilePushNotifications(true); } catch(_) {}
+    try { if (normalized.localDevice || normalized.announcementAndroid) initMobilePushNotifications(); } catch(_) {}
     return normalized;
   }
 
@@ -297,7 +298,7 @@
 
   async function initMobilePushNotifications(force){
     const prefs = getNotificationPrefs();
-    if (!force && prefs.localDevice !== true) return false;
+    if (!force && prefs.localDevice !== true && !(prefs.announcementAndroid && prefs.serverPush)) return false;
     if (!isNativeApp()) return false;
     const PushNotifications = pushPlugin();
     if (!PushNotifications?.requestPermissions || !PushNotifications?.register) return false;
@@ -305,7 +306,7 @@
     window.__tbPushInitStarted = true;
     try {
       const permission = await PushNotifications.requestPermissions();
-      if (permission?.receive !== 'granted') return false;
+      if (permission?.receive !== 'granted') { window.__tbPushInitStarted = false; return false; }
       try {
         if (PushNotifications.createChannel) {
           await PushNotifications.createChannel({
@@ -319,7 +320,6 @@
       } catch(e) {
         console.warn('[TB][push] channel setup failed', e?.message || e);
       }
-      await PushNotifications.register();
       if (!window.__tbPushListenersReady) {
         window.__tbPushListenersReady = true;
         PushNotifications.addListener('registration', async (token) => {
@@ -339,10 +339,12 @@
               view: data.view,
             });
             syncNotificationCenter();
-            if (data.view && typeof window.showView === 'function') window.showView(data.view);
+            const view = data.source === 'admin_announcement' ? 'notifications' : data.view;
+            if (view && typeof window.showView === 'function') window.showView(view);
           } catch(_) {}
         });
       }
+      await PushNotifications.register();
       return true;
     } catch(e) {
       window.__tbPushInitStarted = false;
