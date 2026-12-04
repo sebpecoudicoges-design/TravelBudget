@@ -1,0 +1,169 @@
+{
+  "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
+  "version": "10.5.406",
+  "commit": "17420611b37dfa0b0080864f1ae7f38bf02dd63a",
+  "generatedAt": "2026-12-04T09:18:28.916Z",
+  "counts": {
+    "screens": 18,
+    "criticalFeatures": 11,
+    "tests": 244,
+    "migrations": 180,
+    "featureModules": 72,
+    "coreModules": 29,
+    "dataModules": 14,
+    "edgeFunctions": 15
+  },
+  "domains": [
+    "accounting",
+    "analysis",
+    "assets",
+    "assistant",
+    "dashboard",
+    "documents",
+    "inbox",
+    "kpi",
+    "nutrition",
+    "portfolio",
+    "settings",
+    "sport",
+    "subscriptions",
+    "testing",
+    "transactions",
+    "trip",
+    "work"
+  ],
+  "criticalFeatures": [
+    {
+      "id": "analysis.budget-actual",
+      "impacts": {
+        "wallet": "none",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "required",
+        "offline": "possible",
+        "android": "required"
+      },
+      "document": "docs/features/budget-analysis.md"
+    },
+    {
+      "id": "assets.movement",
+      "impacts": {
+        "wallet": "required",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "possible",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/asset-movement.md"
+    },
+    {
+      "id": "budget.daily",
+      "impacts": {
+        "wallet": "possible",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "required",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/daily-budget.md"
+    },
+    {
+      "id": "budget.subscription",
+      "impacts": {
+        "wallet": "possible",
+        "dailyBudget": "possible",
+        "analysis": "required",
+        "trip": "none",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/subscriptions.md"
+    },
+    {
+      "id": "budget.transaction",
+      "impacts": {
+        "wallet": "required",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "required",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/transactions.md"
+    },
+    {
+      "id": "nutrition.meal",
+      "impacts": {
+        "wallet": "none",
+        "dailyBudget": "none",
+        "analysis": "kpi",
+        "trip": "none",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/nutrition-meal.md"
+    },
+    {
+      "id": "sport.session",
+      "impacts": {
+        "wallet": "none",
+        "dailyBudget": "none",
+        "analysis": "kpi",
+        "trip": "none",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/sport-session.md"
+    },
+    {
+      "id": "sync.offline",
+      "impacts": {
+        "wallet": "required",
+        "dailyBudget": "required",
+        "analysis": "possible",
+        "trip": "required",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/offline-sync.md"
+    },
+    {
+      "id": "trip.budget-link",
+      "impacts": {
+        "wallet": "required",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "required",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/trip-budget-link.md"
+    },
+    {
+      "id": "wallet.balance",
+      "impacts": {
+        "wallet": "required",
+        "dailyBudget": "possible",
+        "analysis": "possible",
+        "trip": "possible",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/wallet-balance.md"
+    },
+    {
+      "id": "work.income",
+      "impacts": {
+        "wallet": "possible",
+        "dailyBudget": "required",
+        "analysis": "required",
+        "trip": "none",
+        "offline": "required",
+        "android": "required"
+      },
+      "document": "docs/features/work-income.md"
+    }
+  ]
+}

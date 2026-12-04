@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ serviceWorkers:'block' });
+test('Patrimoine reconciles a fictional retirement portfolio without writing to Wallet or Budget', async ({ page }) => {
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.goto('/?freeze=1');
+  await page.waitForFunction(() => window.__tbBootReady && window.__TB_BOOT_COMPLETED__);
+  await page.evaluate(() => {
+    window.sbUser = { id:'portfolio-user' };
+    window.sbRole = 'admin';
+    window.tbIsOfflineMode = () => false;
+    window.tbSetLang('fr');
+    window.state.user = { baseCurrency:'AUD' };
+    const rows = {};
+    window.portfolioWrites = [];
+    window.sb = { from(table) {
+      let scope, revision, write, insert;
+      const q = {
+        select() { return q; }, neq() { return q; }, in() { return q; }, order() { return q; }, limit() { return q; },
+        eq(k,v) { if (k === 'user_id') scope=v; if (k === 'revision') revision=v; return q; },
+        insert(v) { write=v; insert=true; return q; }, update(v) { write=v; return q; },
+        then(resolve){ resolve({data:[]}); },
+        async maybeSingle() {
+          if (table !== 'financial_portfolios') return {data:null};
+          const id = scope || write?.user_id;
+          if (write) {
+            if (insert && rows[id]) return {error:{code:'23505'}};
+            if (!insert && rows[id]?.revision !== revision) return {data:null};
+            rows[id]={...rows[id],...write};
+            window.portfolioWrites.push(table);
+          }
+          return {data:rows[id] || null};
+        }
+      };
+      return q;
+    } };
+    window.showView('assets');
+    document.querySelector('#app-root').style.display='block';
+    document.querySelector('#auth-overlay').style.display='none';
+    document.body.classList.remove('tb-auth-visible');
+  });
+  const panel = page.locator('#tb-financial-portfolio');
+  await expect(page.locator('#tb-patrimoine #tb-financial-portfolio')).toHaveCount(1);
+  await expect(page.locator('#tb-patrimoine #assets-root')).toHaveCount(1);
+  await page.getByRole('button',{name:'Ajouter un placement'}).click();
+  const dialog = page.getByRole('dialog');
+  const creation = dialog.locator('[data-portfolio-new]');
+  await creation.locator('[name=label]').fill('Rest Super fictif');
+  await creation.locator('[name=currency]').fill('AUD');
+  await creation.locator('[name=date]').fill('2026-01-01');
+  await creation.locator('[name=amount]').fill('2000');
+  await creation.getByRole('button',{name:'Créer le placement'}).click();
+  const card = panel.locator('article');
+  await expect(card).toContainText('Rest Super fictif');
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('#assets-root [data-tb-unified-assets] .tb-financial-asset-card')).toContainText('Rest Super fictif');
+  await expect(card.locator('form,details')).toHaveCount(0);
+  await expect(card.locator('.tb-asset-chart canvas')).toBeVisible();
+  await card.getByRole('button',{name:'Mouvements'}).click();
+  const form = dialog.locator('form');
+  async function entry(kind,date,value,writes) {
+    await form.locator('[name=kind]').selectOption(kind);
+    await form.locator('[name=date]').fill(date);
+    await form.locator('[name=amount]').fill(value);
+    await form.getByRole('button',{name:'Enregistrer',exact:true}).click();
+    await expect.poll(() => page.evaluate(() => window.portfolioWrites.length)).toBe(writes);
+    await expect(form.locator('[name=amount]')).toHaveValue('');
+  }
+  await entry('employer','2026-01-02','300',2);
+  await entry('external','2026-01-02','100',3);
+  await entry('fees','2026-01-03','15',4);
+  await entry('snapshot','2026-01-04','2450',5);
+  await expect(dialog).toContainText('Écart à expliquer entre relevés : 65,00');
+  await dialog.getByRole('button',{name:'Fermer'}).click();
+  await expect(card.getByRole('button',{name:'Mouvements'})).toBeFocused();
+  const history = card.locator('[data-portfolio-history]');
+  await expect(history.locator('.tb-asset-chart canvas')).toBeVisible();
+  await expect(history.locator('[data-history-detail]')).toContainText('04/01/2026');
+  await expect(history.locator('[data-history-detail]')).toContainText('Écart de relevé non expliqué : +65,00');
+  await history.locator('[data-history-date]').selectOption('1');
+  await expect(history.locator('[data-history-detail]')).toContainText('Apport employeur : +300,00');
+  const chart = history.locator('.tb-asset-chart');
+  const appearance = await chart.evaluate(el => {
+    const p = window.echarts.getInstanceByDom(el), series = p.getOption().series[0];
+    return { length:series.data.length, smooth:series.smooth, symbol:series.symbol, color:series.lineStyle.color };
+  });
+  expect(appearance).toEqual({length:5,smooth:false,symbol:'circle',color:'#0891b2'});
+  const x = await chart.evaluate(el => window.echarts.getInstanceByDom(el).convertToPixel({xAxisIndex:0},3));
+  await chart.hover({position:{x,y:40}});
+  await expect.poll(()=>chart.evaluate(el=>{
+    const chart=window.echarts.getInstanceByDom(el);
+    return chart.getOption().tooltip[0].formatter([{dataIndex:3}]);
+  })).toContain('Frais : -15,00');
+  await chart.click({position:{x,y:40}});
+  await expect(history.locator('[data-history-detail]')).toContainText('Frais : -15,00');
+
+  await card.getByRole('button',{name:'Retrait et fiscalité'}).click();
+  await dialog.locator('[name=taxRate]').fill('65');
+  await dialog.locator('[name=eligibleFrom]').fill('2027-05-09');
+  await dialog.getByRole('button',{name:'Enregistrer'}).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(card.getByRole('button',{name:'Retrait et fiscalité'})).toBeFocused();
+  await expect(card).toContainText('857,50');
+  await expect(card.locator('.tb-asset-primary')).toContainText('Net estimé au retrait');
+  await expect(card.locator('.tb-asset-primary')).toContainText('857,50');
+  await expect(card.locator('.tb-asset-metrics').getByText('Solde brut actuel')).toBeVisible();
+  await expect(card).toContainText('09/05/2027');
+  await expect(card.locator('.tb-portfolio-legend')).toContainText('Net estimé au retrait');
+  const lines = await card.locator('.tb-asset-chart').evaluate(el => window.echarts.getInstanceByDom(el)
+    .getOption().series.map(s=>({ values:s.data, line:s.lineStyle.type ?? 'solid' })));
+  expect(lines.map(l=>l.values.at(-1))).toEqual([2450,857.5]);
+  expect(lines[1].line).toBe('dashed');
+  await history.locator('[data-history-date]').selectOption('1');
+  await expect(history.locator('[data-history-detail]')).toContainText('Net estimé au retrait : 840,00');
+  await card.getByRole('button',{name:'Retrait et fiscalité'}).click();
+  await expect(dialog.locator('[name=taxRate]')).toHaveValue('65');
+  await expect(dialog.locator('[name=taxableShare]')).toHaveValue('100');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await page.evaluate(() => window.renderAssets('retest unified grid'));
+  await expect(page.locator('#assets-root [data-tb-unified-assets] [data-portfolio-card]')).toHaveCount(1);
+  await expect(card).toContainText('2 450,00');
+  const widths = await card.evaluate(el=>({
+    card:el.getBoundingClientRect().width, grid:el.closest('[data-tb-unified-assets]').clientWidth, screen:innerWidth,
+  }));
+  if (widths.grid >= 700) expect(widths.card).toBeLessThan(widths.grid * 0.61);
+  if (widths.screen <= 600) expect(widths.card).toBeGreaterThan(widths.grid - 3);
+  expect(await page.evaluate(() => [...new Set(window.portfolioWrites)])).toEqual(['financial_portfolios']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => { window.sbUser={id:'different-user'}; window.dispatchEvent(new Event('tb:auth_scope_changed')); });
+  await expect(card).toHaveCount(0);
+});

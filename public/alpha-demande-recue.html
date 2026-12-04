@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Demande Alpha reçue · TravelBudget</title>
+  <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg" />
+  <link rel="stylesheet" href="/project-alpha.css" />
+</head>
+<body class="receipt-page">
+  <main class="alpha-panel">
+    <strong>TravelBudget · Alpha Android</strong>
+    <h1>Ta demande a bien été envoyée</h1>
+    <p>Ce n’est pas encore une inscription au test. Une fois ton adresse autorisée, tu pourras rejoindre le test depuis Google Play avec ce même compte.</p>
+    <p><a href="/projet.html#alpha-fermee" id="alpha-back">Retour à la page projet</a></p>
+    <p><a href="/" id="alpha-web">Ouvrir l’application web gratuite</a></p>
+  </main>
+  <script>
+    // Netlify may serve the registered (French) success document at the English POST URL.
+    if (/^\/alpha-request-received(?:\.html)?\/?$/.test(window.location.pathname)) {
+      document.documentElement.lang = 'en';
+      document.title = 'Alpha request sent · TravelBudget';
+      document.querySelector('main strong').textContent = 'TravelBudget · Android alpha';
+      document.querySelector('main h1').textContent = 'Your request has been sent';
+      document.querySelector('main p').textContent = 'You’re not enrolled yet. Once your email has been approved, you can join the test on Google Play using the same account.';
+      const back = document.getElementById('alpha-back');
+      back.href = '/projet.html?lang=en#alpha-fermee';
+      back.textContent = 'Back to the project page';
+      document.getElementById('alpha-web').textContent = 'Open the free web app';
+    }
+  </script>
+</body>
+</html>

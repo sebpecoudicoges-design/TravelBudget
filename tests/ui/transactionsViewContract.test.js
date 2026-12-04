@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+
+describe('transactions view extraction contract', () => {
+  const main = fs.readFileSync('src/main.js', 'utf8');
+  const index = fs.readFileSync('index.html', 'utf8');
+  const legacy = fs.readFileSync('public/legacy/js/13_transactions_view.js', 'utf8');
+  const view = fs.readFileSync('src/features/transactions/transactionView.js', 'utf8');
+  const theme = fs.readFileSync('src/ui/premium-theme.css', 'utf8');
+
+  it('exposes the Transactions view module to the legacy runtime', () => {
+    expect(main).toContain("import * as transactionView from './features/transactions/transactionView.js'");
+    expect(main).toContain('window.TBTransactionView');
+    expect(main).toContain('...transactionView');
+  });
+
+  it('delegates the Transactions help panel rendering and keeps actions hook-based', () => {
+    expect(legacy).toContain('window.TBTransactionView?.renderTransactionsHelpPanel');
+    expect(legacy).toContain('data-tx-action="open-help"');
+    expect(legacy).not.toContain("onclick=\"showView('help')\"");
+    expect(legacy).not.toContain('wrap.style.padding =');
+    expect(legacy).not.toContain('transactions.help.title")}</div>');
+    expect(view).toContain('export function renderTransactionsHelpPanel');
+    expect(view).toContain('class="tb-ob-head"');
+    expect(view).toContain('class="tb-ob-actions"');
+    expect(view).not.toContain('onclick=');
+  });
+
+  it('keeps the Transactions filter workspace styled by the premium theme', () => {
+    expect(index).toContain('class="card toolbar-card tx-filters-card tx-workspace-card"');
+    expect(index).not.toContain('class="card toolbar-card tx-filters-card tx-workspace-card" style=');
+    expect(index).not.toContain('.tx-filters-card .field[style*="min-width:220px"]');
+    expect(index).toContain('id="f-from"');
+    expect(index).toContain('id="f-wallet"');
+    expect(index).toContain('id="f-category"');
+    expect(index).toContain('id="f-q"');
+    expect(index).toContain('class="field tx-filter-search"');
+    expect(index).toContain('.tx-filters-card .tx-filter-search');
+    expect(index).toContain('body.tb-capacitor-app[data-tb-view="transactions"] .tx-filters-card');
+    expect(theme).toContain('body:not(.theme-dark) .tx-workspace-card');
+    expect(theme).toContain('backdrop-filter: blur(14px)');
+  });
+
+  it('keeps bulk selection able to link or unlink a subscription atomically', () => {
+    expect(legacy).toContain('id="tx-bulk-subscription"');
+    expect(legacy).toContain('applyBulkTxSubscription');
+    expect(legacy).toContain('link_transactions_to_recurring_rule');
+    expect(legacy).toContain('generated_confirm');
+    expect(legacy).toContain('_txBulkSubscriptions');
+    expect(legacy).toContain('transactions.bulk.subscription.mismatch_confirm');
+    expect(legacy).not.toContain('_txBulkCompatibleSubscriptions');
+    expect(legacy).not.toContain('generated_blocked');
+  });
+
+  it('does not offer payment or editing actions for source-managed Trip rows', () => {
+    expect(legacy).toContain("const sourceLock = window.Core?.transactionGuards?.getTransactionLockState");
+    expect(legacy).toContain("const isTripManaged = sourceLock.kind === 'trip_linked'");
+    expect(legacy).toContain('!sourceLock.locked && !tx.payNow');
+    expect(legacy).toContain("sourceLock.locked ? '' : `<button class=\"btn small\" type=\"button\" onclick=\"openTxDuplicateModal");
+    expect(legacy).toContain('if (isRecurring && st === "confirmed")');
+    expect(legacy).not.toContain('if (st === "confirmed") recurringTags.push');
+  });
+});
