@@ -691,6 +691,17 @@ body.theme-dark .tb-feedback--error { border-left-color: var(--tb-danger); }
 .tb-help-diag-help summary { cursor: pointer; font-weight: 850; color: var(--tb-lagoon); }
 .tb-help-diag-help p { margin: 8px 0 0; color: var(--tb-muted); line-height: 1.5; }
 
+/* Help diagnostics: review before opening an external email draft. */
+.tb-support-draft { box-sizing: border-box; width: min(100% - 24px, 520px); max-height: 90vh; margin: auto; padding: 16px; overflow: auto; overflow-wrap: anywhere; border: 1px solid var(--tb-line); border-radius: var(--tb-radius-md); background: var(--tb-surface); color: var(--tb-ink); }
+.tb-support-draft::backdrop { background: #0f172a70; }
+.tb-support-draft h3 { margin: 0 0 8px; }
+.tb-support-draft p { margin: 0 0 12px; }
+.tb-support-draft textarea { box-sizing: border-box; width: 100%; margin: 4px 0 10px; resize: vertical; font: inherit; }
+.tb-support-optin { display: flex; align-items: start; gap: 8px; margin-bottom: 10px; }
+.tb-support-optin input { flex-shrink: 0; }
+.tb-support-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+body.theme-dark .tb-support-draft { background: var(--panel); color: var(--text); border-color: var(--border); }
+
 .tb-doc-sidebar { border-color: var(--tb-line) !important; background: linear-gradient(180deg, var(--tb-surface), var(--tb-surface-soft)) !important; }
 .tb-doc-sidebar-head { padding-bottom: 12px; border-bottom: 1px solid var(--tb-line); }
 .tb-doc-sidebar-title { display: flex; align-items: center; gap: 9px; min-width: 0; }

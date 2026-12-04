@@ -27,6 +27,7 @@ for (const { width, dark } of [{ width: 1440, dark: false }, { width: 390, dark:
     const language = page.locator('#tbSettingsLanguage');
     await language.selectOption('es');
     await expect(language).toHaveValue('es');
+    await expect(page.locator('#tbSettingsLanguageFlag')).toHaveAttribute('src', '/flag-es.svg');
     await expect(page.locator('label[for="tbSettingsLanguage"] span')).toHaveText('Idioma');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect.poll(() => page.evaluate(() => localStorage.getItem('tb_lang_v1'))).toBe('es');

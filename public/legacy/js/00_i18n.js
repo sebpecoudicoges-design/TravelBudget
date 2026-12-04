@@ -1138,6 +1138,9 @@
       const lang = getLang();
       const selector = document.getElementById("tbSettingsLanguage");
       if (selector) selector.value = lang;
+      document.querySelector(".lang-switch")?.setAttribute("aria-label", t("app.lang"));
+      const flag = document.getElementById("tbSettingsLanguageFlag");
+      if (flag) flag.setAttribute("src", "/flag-" + lang + ".svg");
       for (const code of SUPPORTED_LANGS) {
         const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
         if (!button) continue;

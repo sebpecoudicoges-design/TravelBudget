@@ -366,6 +366,76 @@
     };
   }
 
+  const SUPPORT_EMAIL = "seb.pecoud.icoges@gmail.com";
+  const SUPPORT_LOG_TYPES = new Set([
+    "error", "console.error", "window.error", "unhandledrejection",
+    "render", "render_async", "auth.error", "supabase.fetch.error",
+    "fx_snapshot_update", "fx_snapshot_exception",
+  ]);
+  const SUPPORT_LOG_LEVELS = new Set(["error", "warn", "info"]);
+
+  function _supportDiagnostic(d) {
+    // Only send allowlisted technical fields. Free-text errors, URLs, stacks,
+    // payloads and identifiers can contain account or transaction data.
+    const version = /^\d{1,3}(?:\.\d{1,6}){1,3}$/.test(d.version) ? d.version : "unknown";
+    const recent = d.logs.slice(-5).reverse().map(row => {
+      const kind = SUPPORT_LOG_TYPES.has(row?.type) ? row.type : "error";
+      const level = SUPPORT_LOG_LEVELS.has(row?.severity) ? row.severity : "error";
+      const date = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}(?:\.\d{1,3})?Z$/.exec(row?.created_at || row?.ts || "");
+      return `${date ? date[1] + " " + date[2] + " UTC · " : ""}${kind} (${level})`;
+    });
+    return [
+      `TravelBudget ${version} · ${d.platform}`,
+      `Network: ${d.net.online ? "online" : "offline"} · Offline mode: ${d.net.offlineMode ? "on" : "off"}`,
+      `Pending actions: ${Math.max(0, Math.trunc(d.queueCount) || 0)} · Pending logs: ${d.pendingLogs.length}`,
+      ...recent,
+    ].join("\n");
+  }
+
+  function openSupportDraft() {
+    if (document.getElementById("tb-support-draft")) return;
+    const l = _lang();
+    const tx = (fr, en, es) => l === "en" ? en : l === "es" ? es : fr;
+    const d = _diagRows();
+    const diagnostic = _supportDiagnostic(d);
+    const title = tx("Contacter le support", "Contact support", "Contactar con soporte");
+    const subject = "[TravelBudget] " + title;
+    const dialog = document.createElement("dialog");
+    dialog.id = "tb-support-draft";
+    dialog.className = "tb-support-draft";
+    dialog.setAttribute("aria-labelledby", "tb-support-title");
+    dialog.setAttribute("aria-describedby", "tb-support-hint");
+    dialog.innerHTML = `
+      <h3 id="tb-support-title">${_esc(title)}</h3>
+      <p id="tb-support-hint">${_esc(tx("Vérifie le message ci-dessous avant de l’ouvrir dans ta messagerie. Rien n’est envoyé par TravelBudget.", "Review the message below before opening your email app. TravelBudget does not send it.", "Revisa el mensaje antes de abrir tu aplicación de correo. TravelBudget no lo envía."))}</p>
+      <p><strong>${_esc(tx("Destinataire", "To", "Para"))} :</strong> ${SUPPORT_EMAIL}</p>
+      <label for="tb-support-comment"><strong>${_esc(tx("Ton commentaire", "Your comment", "Tu comentario"))}</strong></label>
+      <textarea id="tb-support-comment" rows="3" maxlength="250" autofocus placeholder="${_esc(tx("Que s’est-il passé ? Ne saisis pas de données sensibles.", "What happened? Do not include sensitive information.", "¿Qué ocurrió? No incluyas información sensible."))}"></textarea>
+      <label class="tb-support-optin"><input type="checkbox" data-support-include checked><span>${_esc(tx("Inclure le résumé des logs sans données de compte", "Include the log summary without account data", "Incluir el resumen de registros sin datos de la cuenta"))}</span></label>
+      <label for="tb-support-preview"><strong>${_esc(tx("Aperçu du message", "Message preview", "Vista previa del mensaje"))}</strong></label>
+      <textarea id="tb-support-preview" rows="5" readonly></textarea>
+      <div class="tb-support-actions">
+        <button class="btn" type="button" data-support-cancel>${_esc(tx("Annuler", "Cancel", "Cancelar"))}</button>
+        <a class="btn primary" data-support-email>${_esc(tx("Ouvrir le brouillon e-mail", "Open email draft", "Abrir borrador de correo"))}</a>
+      </div>`;
+    const comment = dialog.querySelector("#tb-support-comment");
+    const include = dialog.querySelector("[data-support-include]");
+    const preview = dialog.querySelector("#tb-support-preview");
+    const link = dialog.querySelector("[data-support-email]");
+    const sync = () => {
+      const body = [comment.value.trim(), include.checked ? diagnostic : ""].filter(Boolean).join("\n\n");
+      preview.value = body;
+      link.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(Array.from(body, c => c.length === 1 && /[\uD800-\uDFFF]/.test(c) ? "\uFFFD" : c).join("").replace(/\n/g, "\r\n"))}`;
+    };
+    comment.addEventListener("input", sync);
+    include.addEventListener("change", sync);
+    dialog.querySelector("[data-support-cancel]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    sync();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   function renderDiagnostics(root) {
     let diag = document.getElementById("help-diagnostics");
     if (!diag) {
@@ -378,7 +448,7 @@
     const l = _lang();
     const tx = (fr, en) => l === "en" ? en : fr;
     const d = _diagRows();
-    const supportHref = `mailto:seb.pecoud.icoges@gmail.com?subject=${encodeURIComponent(`[TravelBudget ${d.version}] Support diagnostic`)}`;
+    const contactLabel = l === "es" ? "Contactar con soporte" : tx("Contacter le support", "Contact support");
     const recent = d.logs.slice(-4).reverse();
     const pendingActionLabel = (item) => {
       const kind = String(item?.kind || "");
@@ -417,12 +487,12 @@
           <button class="btn" type="button" data-diag-clear-failed>${_esc(tx("Retirer erreurs action", "Remove failed actions"))}</button>
           <button class="btn danger" type="button" data-diag-clear-trip>${_esc(tx("Vider conflits Trip", "Clear Trip conflicts"))}</button>
           <button class="btn" type="button" data-diag-export>${_esc(tx("Exporter logs", "Export logs"))}</button>
-          <a class="btn" href="${_esc(supportHref)}">${_esc(tx("Contacter le support", "Contact support"))}</a>
+          <button class="btn" type="button" data-diag-support>${_esc(contactLabel)}</button>
           <button class="btn" type="button" data-diag-clear>${_esc(tx("Vider logs locaux", "Clear local logs"))}</button>
         </div>
         <details class="tb-help-diag-help">
           <summary>${_esc(tx("À quoi sert ce diagnostic ?", "What is this diagnostic for?"))}</summary>
-          <p>${_esc(tx("Il indique la version, la plateforme, la connexion et les actions encore en attente sur cet appareil. En cas de problème, exporte les logs puis joins-les au message envoyé au support. Les boutons de nettoyage agissent seulement sur les files locales de cet appareil.", "It shows the version, platform, connection and actions still pending on this device. If a problem occurs, export the logs and attach them to your support message. Cleanup buttons only affect local queues on this device."))}</p>
+          <p>${_esc(tx("Il indique la version, la plateforme, la connexion et les actions encore en attente sur cet appareil. En cas de problème, ouvre le formulaire de contact pour vérifier le résumé des logs et ajouter un commentaire. L’export complet reste disponible séparément. Les boutons de nettoyage agissent seulement sur les files locales de cet appareil.", "It shows the version, platform, connection and actions still pending on this device. If a problem occurs, open the support form to review the log summary and add a comment. Full export remains available separately. Cleanup buttons only affect local queues on this device."))}</p>
         </details>
         <div style="margin-bottom:12px;">
           <div class="muted" style="font-size:12px;font-weight:800;margin-bottom:6px;">${_esc(tx("Actions en attente", "Pending actions"))}</div>
@@ -448,6 +518,7 @@
         const target = ev.target && ev.target.closest && ev.target.closest("button");
         if (!target) return;
         if (target.hasAttribute("data-diag-refresh")) return renderDiagnostics(root);
+        if (target.hasAttribute("data-diag-support")) return openSupportDraft();
         if (target.hasAttribute("data-diag-export")) {
           if (window.__errorBus && typeof window.__errorBus.exportFile === "function") window.__errorBus.exportFile();
           return;

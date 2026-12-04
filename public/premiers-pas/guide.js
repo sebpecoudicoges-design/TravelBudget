@@ -3,18 +3,32 @@ import { addCurrencySearch } from '../guided-setup/currency-picker.js';
 (async () => {
 'use strict';
 const params=new URLSearchParams(location.search);
-const es=params.get('lang')==='es'?await import('./guide.es.js').catch(() => null):null;
-const language=es?'es':'fr';
-const locale=es?'es-ES':'fr-FR';
-const guideText=source=>es&&Object.hasOwn(es.copy,source)?es.copy[source]:source;
-if(es){
+const translations={
+ en:()=>import('./guide.en.js'),
+ es:()=>import('./guide.es.js'),
+};
+const locales={fr:'fr-FR',en:'en-GB',es:'es-ES'};
+const preferred=()=>{try{return localStorage.getItem('tb_lang_v1');}catch{return null;}};
+const initial=[params.get('lang'),preferred()].find(code=>Object.hasOwn(locales,code))||'fr';
+let dictionary=Object.hasOwn(translations,initial)?await translations[initial]().catch(()=>null):null;
+let language=dictionary?initial:'fr', locale=locales[language];
+const guideText=source=>dictionary&&Object.hasOwn(dictionary.copy,source)?dictionary.copy[source]:source;
+const staticText=['.badge','.guide-return a','#calendar-label','#cal-clear','#cal-close','footer'];
+const staticAria=['.guide-return','#tape','#story','#cal-prev','#cal-next'];
+const originalText=Object.fromEntries(staticText.map(selector=>[selector,document.querySelector(selector).textContent]));
+const originalAria=Object.fromEntries(staticAria.map(selector=>[selector,document.querySelector(selector).getAttribute('aria-label')]));
+const originalTitle=document.title;
+const languageGroup=document.querySelector('.guide-language');
+const languageLabel={fr:'Langue',en:'Language',es:'Idioma'};
+const yearLabel={fr:'Année',en:'Year',es:'Año'};
+function translateChrome(){
  document.documentElement.lang=language;
- document.title=es.text.title;
- for(const [selector, value] of Object.entries(es.text)){
-  if(selector!=='title') document.querySelector(selector).textContent=value;
- }
- for(const [selector, value] of Object.entries(es.aria)) document.querySelector(selector).setAttribute('aria-label',value);
- document.querySelector('#cal-year-wrap').firstChild.textContent='Año';
+ document.title=dictionary?.text.title||originalTitle;
+ for(const selector of staticText) document.querySelector(selector).textContent=dictionary?.text[selector]||originalText[selector];
+ for(const selector of staticAria) document.querySelector(selector).setAttribute('aria-label',dictionary?.aria[selector]||originalAria[selector]);
+ document.querySelector('#cal-year-wrap').firstChild.textContent=yearLabel[language];
+ languageGroup.setAttribute('aria-label',languageLabel[language]);
+ for(const button of languageGroup.querySelectorAll('[data-guide-language]')) button.setAttribute('aria-pressed',String(button.dataset.guideLanguage===language));
 }
 const q=(id)=>document.getElementById(id), main=q('main'), story=q('story');
 const key='travelbudget-first-steps-demo-v1';
@@ -42,7 +56,7 @@ function moveExample(entry,oldJourney,newJourney){
 }
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({v:1,s}));}catch{}};
 const switchTo=(n)=>{resumeDraft=s.draft?.step===n?s.draft:null;delete s.draft;s.step=n;s.paused=false;save();render();q('title')?.focus();};
-const labels=[guideText('Voyage'),guideText('Compte'),guideText('Opération'),guideText('Trip'),guideText('Partage')];
+const stepKeys=['Voyage','Compte','Opération','Trip','Partage'];
 const field=(label,name,val,attrs='')=>{
  const input='<input id="input-'+name+'" name="'+name+'" value="'+esc(val)+'" '+attrs+'>';
  if(!attrs.includes('type="date"'))return '<label class="field"><span>'+label+'</span>'+input+'</label>';
@@ -52,10 +66,7 @@ const field=(label,name,val,attrs='')=>{
 const select=(label,name,options,active)=>'<label class="field">'+label+'<select name="'+name+'">'+options.map(([id,l])=>'<option value="'+esc(id)+'" '+(id===active?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';
 const check=(name,label,is)=>'<label class="check"><input type="checkbox" name="'+name+'" '+(is?'checked':'')+'><span>'+label+'</span></label>';
 // Choice of example destinations, not an exhaustive production catalogue.
-const countries={NZ:[guideText('Nouvelle-Zélande'),'NZD'],AU:[guideText('Australie'),'AUD'],FR:['France','EUR'],PF:[guideText('Polynésie française'),'XPF'],GB:[guideText('Royaume-Uni'),'GBP'],US:[guideText('États-Unis'),'USD'],CA:['Canada','CAD'],JP:[guideText('Japon'),'JPY'],TH:[guideText('Thaïlande'),'THB'],VN:['Vietnam','VND'],ID:[guideText('Indonésie'),'IDR'],CH:[guideText('Suisse'),'CHF'],OTHER:[guideText('Autre pays'),'']};
-const countryChoices=Object.entries(countries).map(([code,[label]])=>[code,label]);
-const names=new Intl.DisplayNames([language],{type:'currency'});
-const curChoices=(Intl.supportedValuesOf?.('currency')||[...new Set(Object.values(countries).map(x=>x[1]).filter(Boolean))]).map(code=>[code,code+' · '+names.of(code)]);
+let countries,countryChoices,curChoices,categories,subcategories;
 const countryName=code=>countries[code]?.[0]||'';
 const accountEmail=(()=>{
  const ticket=location.hash.slice(1);
@@ -103,16 +114,22 @@ function journeyLegs(j){
 }
 const currencyAt=(j,day)=>journeyLegs(j).find(([,a,b])=>inDates(day,a,b))?.[4]||j.currency;
 
-const categories={
+function translateChoices(){
+countries={NZ:[guideText('Nouvelle-Zélande'),'NZD'],AU:[guideText('Australie'),'AUD'],FR:['France','EUR'],PF:[guideText('Polynésie française'),'XPF'],GB:[guideText('Royaume-Uni'),'GBP'],US:[guideText('États-Unis'),'USD'],CA:['Canada','CAD'],JP:[guideText('Japon'),'JPY'],TH:[guideText('Thaïlande'),'THB'],VN:['Vietnam','VND'],ID:[guideText('Indonésie'),'IDR'],CH:[guideText('Suisse'),'CHF'],OTHER:[guideText('Autre pays'),'']};
+countryChoices=Object.entries(countries).map(([code,[label]])=>[code,label]);
+const names=new Intl.DisplayNames([language],{type:'currency'});
+curChoices=(Intl.supportedValuesOf?.('currency')||[...new Set(Object.values(countries).map(x=>x[1]).filter(Boolean))]).map(code=>[code,code+' · '+names.of(code)]);
+categories={
  expense:[['meal',guideText('Repas')],['lodging',guideText('Logement')],['transport','Transport'],['activity',guideText('Activités')],['other',guideText('Autre dépense')]],
  income:[['refund',guideText('Remboursement de dépense')],['ordinary',guideText('Autre entrée')]],
 };
-const subcategories={
+subcategories={
  meal:[['restaurant',guideText('Restaurant / café')],['groceries',guideText('Courses')]], lodging:[['hotel',guideText('Hôtel / auberge')],['camping','Camping']],
  transport:[['fuel',guideText('Carburant')],['ticket',guideText('Billet / trajet')]], activity:[['visit',guideText('Visite')],['hike',guideText('Randonnée')]],
  other:[['other',guideText('Autre')]], refund:[['refund-meal',guideText('Repas')],['refund-lodging',guideText('Logement')],['refund-transport','Transport']],
  ordinary:[['salary',guideText('Revenu')],['other-income',guideText('Autre entrée')]],
 };
+}
 const subChoices=cat=>[['',guideText('Aucune (facultatif)')],...(subcategories[cat]||[])];
 const btn=(label,action,type='button',cls='')=>'<button class="btn '+cls+'" type="'+type+'" '+(action?'data-action="'+action+'"':'')+'>'+label+'</button>';
 const money=(n)=>'type="number" step=".01" min="'+n+'" required';
@@ -142,7 +159,7 @@ function draftForm(kind){
  const anchor=demoDay(s.journey);
  const d=ids(kind)||{kind:'expense',amount:kind==='personal'?18:120,paid:true,out:false,date:anchor,start:anchor,end:anchor,custom:false,category:kind==='share'?'lodging':'meal',subcategory:kind==='share'?'hotel':'restaurant'};
  const c=operationWallet(kind,d).currency;
- return '<form id="'+kind+'"><div class="fields">'+select('Type','kind',[['expense',guideText('Dépense')],['income',guideText('Entrée / remboursement')]],d.kind)+
+ return '<form id="'+kind+'"><div class="fields">'+select(guideText('Type'),'kind',[['expense',guideText('Dépense')],['income',guideText('Entrée / remboursement')]],d.kind)+
  (kind==='share'?select(guideText('Wallet du paiement'),'walletId',[['main',s.wallet.name+' · '+s.wallet.currency],['local',guideText('Espèces (exemple) · ')+sharedWallet('local').currency]],d.walletId||'main')+
  guideText('<label class="field">Devise du wallet<input id="share-currency" value="')+esc(c)+guideText('" readonly aria-describedby="share-currency-help"></label><p class="currency-note full" id="share-currency-help">La devise suit le wallet choisi. Pour en changer, choisis un autre wallet. Vérifie le montant après le changement.</p>'):'')+
  pairedMoney(guideText('Montant · <span id="operation-unit">')+esc(c)+'</span>','amount',d.amount,money('.01'),guideText('Équivalent pour le budget'),'fx-amount')+
@@ -181,7 +198,7 @@ function setupJourneyDefaults(){
 }
 function render(){
  const stage=s.paused?0:s.step;
- const progressSteps=stage>=7?[guideText('Réglages du compte'),guideText('Premier voyage'),guideText('Récapitulatif')]:labels;
+ const progressSteps=stage>=7?[guideText('Réglages du compte'),guideText('Premier voyage'),guideText('Récapitulatif')]:stepKeys.map(guideText);
  const current=stage>=7?stage-6:stage;
  q('tape').innerHTML=progressSteps.map((l,i)=>'<li '+(current===i+1?'aria-current="step"':i+1<current?'class="done"':'')+'>'+(i+1<current?'✓':i+1)+' '+l+'</li>').join('');
  let html='';
@@ -197,7 +214,7 @@ function render(){
  }else if(stage===2){
    const d=s.wallet||{name:guideText('Carte voyage'),kind:'bank',balance:300,currency:baseCurrency()};
    html=hd(guideText('2 · Compte'),guideText('Ajoute ton moyen de paiement'),guideText('Un compte représente une carte ou tes espèces. Son solde n’est pas ton objectif de dépenses.'));
-   html+='<form id="wallet"><div class="fields">'+field(guideText('Nom du compte'),'name',d.name,'maxlength="55" required')+select('Type','kind',[['bank',guideText('Carte / compte')],['cash',guideText('Espèces')]],d.kind)+select(guideText('Devise du moyen de paiement'),'walletCurrency',curChoices,d.currency)+pairedMoney(guideText('Solde de départ · <span id="wallet-unit">')+esc(d.currency)+'</span>','balance',d.balance,'type="number" step=".01" required',guideText('Équivalent en devise de base'),'fx-wallet')+guideText('</div><p class="hint">Ici, le solde est fictif. Dans l’app, tu choisis celui de ton compte.</p>')+err+act(guideText('Créer mon compte dans la démo'))+'</form>';
+   html+='<form id="wallet"><div class="fields">'+field(guideText('Nom du compte'),'name',d.name,'maxlength="55" required')+select(guideText('Type'),'kind',[['bank',guideText('Carte / compte')],['cash',guideText('Espèces')]],d.kind)+select(guideText('Devise du moyen de paiement'),'walletCurrency',curChoices,d.currency)+pairedMoney(guideText('Solde de départ · <span id="wallet-unit">')+esc(d.currency)+'</span>','balance',d.balance,'type="number" step=".01" required',guideText('Équivalent en devise de base'),'fx-wallet')+guideText('</div><p class="hint">Ici, le solde est fictif. Dans l’app, tu choisis celui de ton compte.</p>')+err+act(guideText('Créer mon compte dans la démo'))+'</form>';
  }else if(stage===3){
    html=hd(guideText('3 · Opération'),guideText('Saisis une première dépense'),guideText('Depuis ')+esc(s.wallet.name)+guideText(', essaie un déjeuner ou une entrée. Observe les effets avant de valider.'))+draftForm('personal');
  }else if(stage===4){
@@ -259,7 +276,8 @@ function render(){
        else el.value=resumeDraft.fields[el.name];
      }
    }
-   if(form.id==='journey'){q('leg-fields').hidden=!form.elements.hasLeg.checked;if(resumeDraft.details)form.querySelector('details').open=true;}
+   if(form.id==='journey')q('leg-fields').hidden=!form.elements.hasLeg.checked;
+   if(resumeDraft.details&&form.querySelector('details'))form.querySelector('details').open=true;
  }
  resumeDraft=null;
  addCurrencySearch(main.querySelector('select[name=demoBase],select[name=baseCurrency]'),language);
@@ -565,5 +583,29 @@ main.addEventListener('click',e=>{
    f.elements.kind.dispatchEvent(new Event('change'));
  }
 });
+let languageChange=0;
+languageGroup.addEventListener('click',async event=>{
+ const code=event.target.closest('[data-guide-language]')?.dataset.guideLanguage;
+ if(!Object.hasOwn(locales,code))return;
+ const change=++languageChange;
+ if(code===language)return;
+ let next=null;
+ try{if(Object.hasOwn(translations,code))next=await translations[code]();}catch{return;}
+ if(change!==languageChange)return;
+ // Capture current edits only in memory, including profile fields. No save or reload.
+ const form=main.querySelector('form');
+ if(form) resumeDraft={details:!!form.querySelector('details')?.open,
+   fields:Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))};
+ const basePicker=main.querySelector('[name=demoBase]');
+ if(basePicker)s.demoBase=basePicker.value||baseCurrency();
+ dictionary=next;language=code;locale=locales[code];
+ const url=new URL(location.href);
+ url.searchParams.set('lang',code);
+ history.replaceState(history.state,'',url);
+ try{localStorage.setItem('tb_lang_v1',code);}catch{}
+ translateChrome();translateChoices();render();
+});
+translateChrome();
+translateChoices();
 render();
 })();

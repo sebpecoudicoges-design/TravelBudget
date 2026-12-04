@@ -18,7 +18,9 @@ describe('Help view contract', () => {
     expect(help).toContain('Contacter le support');
     expect(help).toContain('seb.pecoud.icoges@gmail.com');
     expect(help).toContain('À quoi sert ce diagnostic ?');
-    expect(help).toContain('exporte les logs puis joins-les');
+    expect(help).toContain('data-diag-export');
+    expect(help).toContain('data-diag-support');
+    expect(help).toContain('Ouvrir le brouillon e-mail');
   });
 
   it('links to the Analyse summary without advertising the disabled FX widget', () => {

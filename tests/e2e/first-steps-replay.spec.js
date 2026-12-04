@@ -41,7 +41,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark'], [320, 'light']]) {
       app: localStorage.getItem('tb-test-normal-app-sentinel'),
       stored: localStorage.getItem('travelbudget-first-steps-demo-v1')
     }))).toMatchObject({ app: 'keep', stored: expect.not.stringContaining('00012345678') });
-    expect(requests.every(([method, path]) => method === 'GET' && (/^\/premiers-pas\//.test(path) || ['/pwa-icon.svg', '/guided-setup/currency-picker.js'].includes(path)))).toBe(true);
+    expect(requests.every(([method, path]) => method === 'GET' && (/^\/premiers-pas\//.test(path) || ['/pwa-icon.svg', '/flag-fr.svg', '/flag-en.svg', '/flag-es.svg', '/guided-setup/currency-picker.js'].includes(path)))).toBe(true);
   });
 }
 
@@ -65,6 +65,18 @@ test('a connected French account can replay from Help without resetting the prof
   expect(await page.evaluate(() => localStorage.getItem('travelbudget-first-steps-demo-v1'))).not.toContain('startup@example.invalid');
   await page.reload();
   await expect(email).toHaveValue('');
+});
+
+test('English Help opens the same first steps tutorial', async ({ page, baseURL }) => {
+  await installConnectedFixture(page, baseURL);
+  await page.addInitScript(() => localStorage.setItem('tb_lang_v1', 'en'));
+  await page.goto('/?freeze=1');
+  await expect(page.locator('#tab-help')).toBeVisible({ timeout: 20_000 });
+  await page.locator('#tab-help').click();
+  await page.getByRole('button', { name: 'Open the First steps tutorial' }).click();
+  await expect(page).toHaveURL(/premiers-pas\/index\.html\?lang=en/);
+  await expect(page.getByRole('heading', { name: 'Your trip, your budget' })).toBeVisible();
+  await expect(page.locator('[data-guide-language=en]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('leaving the exercise saves real Settings only after explicit confirmation', async ({ page, baseURL }) => {
@@ -233,3 +245,45 @@ for (const width of [1440, 390]) test('Spanish tutorial opens from Help and comp
   expect(writes).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('travelbudget-first-steps-demo-v1'))).not.toContain('startup@example.invalid');
 });
+
+for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
+  test(`switches first steps language without losing in-progress fields (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(`/premiers-pas/index.html?theme=${theme}`);
+    const control = code => page.locator(`[data-guide-language="${code}"]`);
+    for (const code of ['fr', 'en', 'es']) {
+      const img = control(code).locator('img');
+      await expect(img).toBeVisible();
+      await expect.poll(() => img.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    }
+    await page.locator('[name=demoBase]').selectOption('AUD');
+    await control('en').click();
+    await expect(page.getByRole('heading', { name: 'Your trip, your budget' })).toBeVisible();
+    await expect(control('en')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[name=demoBase]')).toHaveValue('AUD');
+    await page.getByRole('button', { name: 'Start the demo' }).click();
+    const journey = page.locator('#journey');
+    await journey.locator('[name=name]').fill('Trip draft');
+    await journey.locator('[name=goal]').fill('71');
+    await journey.locator('summary').click();
+    await control('es').click();
+    await expect(page.getByRole('heading', { name: 'Define tu presupuesto' })).toBeVisible();
+    await expect(journey.locator('[name=name]')).toHaveValue('Trip draft');
+    await expect(journey.locator('[name=goal]')).toHaveValue('71');
+    await expect(journey.locator('details')).toHaveJSProperty('open', true);
+    await control('fr').click();
+    await expect(page.getByRole('heading', { name: 'Donne un cadre à ton budget' })).toBeVisible();
+    await expect(journey.locator('[name=name]')).toHaveValue('Trip draft');
+    await expect(page).toHaveURL(/theme=(light|dark)&lang=fr/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await control('en').click();
+    for (const id of ['journey', 'wallet', 'personal']) await page.locator(`#${id} button[type=submit]`).click();
+    await page.getByRole('button', { name: 'Finish without sharing costs' }).click();
+    await page.getByRole('button', { name: 'Try my settings and first trip' }).click();
+    await page.getByLabel('WhatsApp (optional)').fill('+00012345678');
+    await control('es').click();
+    await expect(page.getByLabel('WhatsApp (opcional)')).toHaveValue('+00012345678');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('tb_lang_v1'))).toBe('es');
+    expect(await page.evaluate(() => localStorage.getItem('travelbudget-first-steps-demo-v1'))).not.toContain('00012345678');
+  });
+}
