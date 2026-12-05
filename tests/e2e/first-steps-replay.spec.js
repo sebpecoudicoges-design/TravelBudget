@@ -76,7 +76,7 @@ test('English Help opens the same first steps tutorial', async ({ page, baseURL 
   await page.getByRole('button', { name: 'Open the First steps tutorial' }).click();
   await expect(page).toHaveURL(/premiers-pas\/index\.html\?lang=en/);
   await expect(page.getByRole('heading', { name: 'Your trip, your budget' })).toBeVisible();
-  await expect(page.locator('[data-guide-language=en]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#tbGuideLanguage')).toHaveValue('en');
 });
 
 test('leaving the exercise saves real Settings only after explicit confirmation', async ({ page, baseURL }) => {
@@ -250,40 +250,76 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
   test(`switches first steps language without losing in-progress fields (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(`/premiers-pas/index.html?theme=${theme}`);
-    const control = code => page.locator(`[data-guide-language="${code}"]`);
-    for (const code of ['fr', 'en', 'es']) {
-      const img = control(code).locator('img');
-      await expect(img).toBeVisible();
-      await expect.poll(() => img.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-    }
+    const language = page.locator('#tbGuideLanguage');
+    await expect(language.locator('option')).toHaveText(['Français', 'English', 'Español']);
     await page.locator('[name=demoBase]').selectOption('AUD');
-    await control('en').click();
+    await language.selectOption('en');
     await expect(page.getByRole('heading', { name: 'Your trip, your budget' })).toBeVisible();
-    await expect(control('en')).toHaveAttribute('aria-pressed', 'true');
+    await expect(language).toHaveValue('en');
     await expect(page.locator('[name=demoBase]')).toHaveValue('AUD');
     await page.getByRole('button', { name: 'Start the demo' }).click();
     const journey = page.locator('#journey');
     await journey.locator('[name=name]').fill('Trip draft');
     await journey.locator('[name=goal]').fill('71');
     await journey.locator('summary').click();
-    await control('es').click();
+    await language.selectOption('es');
     await expect(page.getByRole('heading', { name: 'Define tu presupuesto' })).toBeVisible();
     await expect(journey.locator('[name=name]')).toHaveValue('Trip draft');
     await expect(journey.locator('[name=goal]')).toHaveValue('71');
     await expect(journey.locator('details')).toHaveJSProperty('open', true);
-    await control('fr').click();
+    await language.selectOption('fr');
     await expect(page.getByRole('heading', { name: 'Donne un cadre à ton budget' })).toBeVisible();
     await expect(journey.locator('[name=name]')).toHaveValue('Trip draft');
     await expect(page).toHaveURL(/theme=(light|dark)&lang=fr/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await control('en').click();
+    await language.selectOption('en');
     for (const id of ['journey', 'wallet', 'personal']) await page.locator(`#${id} button[type=submit]`).click();
     await page.getByRole('button', { name: 'Finish without sharing costs' }).click();
     await page.getByRole('button', { name: 'Try my settings and first trip' }).click();
     await page.getByLabel('WhatsApp (optional)').fill('+00012345678');
-    await control('es').click();
+    await language.selectOption('es');
     await expect(page.getByLabel('WhatsApp (opcional)')).toHaveValue('+00012345678');
     await expect.poll(() => page.evaluate(() => localStorage.getItem('tb_lang_v1'))).toBe('es');
     expect(await page.evaluate(() => localStorage.getItem('travelbudget-first-steps-demo-v1'))).not.toContain('00012345678');
+  });
+}
+
+test('Help links a single First steps tutorial and four independent practice guides', async ({ page, baseURL }) => {
+  await installConnectedFixture(page, baseURL);
+  await page.addInitScript(() => localStorage.setItem('tb_lang_v1', 'es'));
+  await page.goto('/?freeze=1');
+  await page.locator('#tab-help').click({timeout: 20000});
+  await expect(page.getByRole('button',{name:'Abrir el tutorial Primeros pasos'})).toHaveCount(1);
+  const guides = page.locator('#help-guides');
+  await expect(guides.getByRole('button',{name:'Practicar'})).toHaveCount(4);
+  await guides.getByRole('article').filter({hasText:'Encontrar un documento'}).getByRole('button',{name:'Practicar'}).click();
+  await expect(page).toHaveURL(/premiers-pas\/pratique\.html\?guide=documents&lang=es/);
+  await expect(page.getByRole('heading',{name:'Encontrar un documento'})).toBeVisible();
+});
+
+for (const width of [320, 1440]) {
+  test(`advanced guide lets you practise, correct an answer, switch language and retry (${width}px)`, async ({ page, baseURL }) => {
+    const requests = [];
+    page.on('request',r=>requests.push([r.method(),r.url()]));
+    await page.setViewportSize({width,height:830});
+    await page.goto('/premiers-pas/pratique.html?guide=analysis&lang=fr&theme=dark');
+    await expect(page.getByRole('heading',{name:'Lire son budget'})).toBeVisible();
+    await page.getByRole('button',{name:'Commencer'}).click();
+    await expect(page.locator('[aria-current=step]')).toHaveText('2 · Essayer');
+    const choices=page.locator('#exercise button');
+    await choices.first().click();
+    await expect(page.getByRole('status')).toContainText('réessaie');
+    await choices.last().click();
+    await expect(page.locator('[aria-current=step]')).toHaveText('3 · Comprendre');
+    await expect(page.locator('#exercise')).toContainText('Il reste 160 €');
+    await page.getByRole('combobox',{name:'Langue'}).selectOption('en');
+    await expect(page.getByRole('heading',{name:'Read your budget'})).toBeVisible();
+    await expect(page.locator('[aria-current=step]')).toHaveText('3 · Takeaway');
+    await expect(page.locator('#exercise')).toContainText('You have €160 left');
+    await page.getByRole('button',{name:'Start again'}).click();
+    await expect(page.locator('[aria-current=step]')).toHaveText('1 · Overview');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    expect(requests.every(([method,url])=>method==='GET' && new URL(url).origin===baseURL)).toBe(true);
+    expect(await page.evaluate(()=>localStorage.getItem('travelbudget-first-steps-demo-v1'))).toBeNull();
   });
 }

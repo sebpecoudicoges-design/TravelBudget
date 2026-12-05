@@ -11,7 +11,17 @@ window.__TB_SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 
 function tbSupabaseFetch(input, init) {
   const url = String(typeof input === "string" ? input : (input && input.url) || "");
-  const isProjectRequest = !!url && url.indexOf(SUPABASE_URL) === 0;
+  let endpoint;
+  try { endpoint = new URL(url); } catch (_) {}
+  const isProjectRequest = endpoint?.origin === SUPABASE_URL;
+  const operation = isProjectRequest ? ({
+    auth: "auth", rest: endpoint.pathname.startsWith("/rest/v1/rpc/") ? "rpc" : "rest",
+    storage: "storage", functions: "functions",
+  })[endpoint.pathname.split("/")[1]] : null;
+  const method = String(init?.method || input?.method || "GET").toUpperCase();
+  const clock = () => globalThis.performance?.now?.() ?? Date.now();
+  const start = clock();
+  const technical = (status) => ({ operation, method, status, duration: clock() - start });
   try {
     if (isProjectRequest && typeof window.tbIsOfflineMode === "function" && window.tbIsOfflineMode()) {
       return Promise.reject(new TypeError("Offline mode: Supabase request skipped"));
@@ -23,6 +33,11 @@ function tbSupabaseFetch(input, init) {
         window.tbClearNetworkUnavailable();
       }
     } catch (_) {}
+    if (operation && res.status >= 400 && !endpoint.pathname.startsWith("/rest/v1/app_error_logs")) {
+      try {
+        window.__errorBus?.push?.({ type: "supabase.fetch.error", message: "Supabase HTTP " + res.status, localOnly: true, technical: technical(res.status) });
+      } catch (_) {}
+    }
     return res;
   }).catch((err) => {
     try {
@@ -32,12 +47,12 @@ function tbSupabaseFetch(input, init) {
       }
     } catch (_) {}
     try {
-      if (isProjectRequest && window.__errorBus && typeof window.__errorBus.push === "function") {
+      if (operation && !endpoint.pathname.startsWith("/rest/v1/app_error_logs") && err?.name !== "AbortError" && !init?.signal?.aborted && !input?.signal?.aborted && window.__errorBus && typeof window.__errorBus.push === "function") {
         window.__errorBus.push({
           type: "supabase.fetch.error",
           message: err?.message || String(err),
           error: err,
-          details: { url: url.replace(/\?.*$/, "?...") },
+          technical: technical(null),
         });
       }
     } catch (_) {}

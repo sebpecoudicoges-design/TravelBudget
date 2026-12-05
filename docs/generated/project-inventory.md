@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `e273ef9e258397bffd644c86be4b8f5456e8424e`
-> Empreinte du snapshot : `066968966e90f0035b09722055538e099612dde51197f6f0d3c98ebed732ee6b`
-> Généré le : `2026-12-05T00:10:44.307Z`
+> Commit analysé : `73ddebcce9ffe3dd4d9841b4d098c23a34829d8c`
+> Empreinte du snapshot : `86c065aba763825abadb3f74477acd9d36c70782892e42a5588f123e230ad889`
+> Généré le : `2026-12-05T07:44:33.437Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,14 +11,14 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.406` |
+| Version | `10.5.407` |
 | Écrans déclarés | 19 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 246 |
-| Migrations Supabase | 181 |
+| Fichiers de tests | 248 |
+| Migrations Supabase | 185 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -333,6 +333,7 @@ Modules :
 - `tests/ui/analysisFilterViewContract.test.js`
 - `tests/ui/analysisViewContract.test.js`
 - `tests/ui/androidAdsContract.test.js`
+- `tests/ui/androidPushTapContract.test.js`
 - `tests/ui/androidReleaseBundleContract.test.js`
 - `tests/ui/androidSecurityContract.test.js`
 - `tests/ui/architectureDocsContract.test.js`
@@ -357,7 +358,6 @@ Modules :
 - `tests/ui/projectPageVisualContract.test.js`
 - `tests/ui/publicLinksContract.test.js`
 - `tests/ui/recurringRulesSubcategoriesContract.test.js`
-- `tests/ui/repereBrandContract.test.js`
 - `tests/ui/settingsModalContract.test.js`
 - `tests/ui/settingsViewContract.test.js`
 - `tests/ui/sportDomainContract.test.js`
@@ -379,6 +379,7 @@ Modules :
 - `tests/ui/tripModalContract.test.js`
 - `tests/ui/versionSyncContract.test.js`
 - `tests/ui/visualSystemContract.test.js`
+- `tests/ui/whatsLeftBrandContract.test.js`
 - `tests/ui/workCareerModalContract.test.js`
 - `tests/ui/workDomainContract.test.js`
 
@@ -432,6 +433,7 @@ Modules :
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
 - `tests/e2e/web-analysis-release.spec.js`
+- `tests/e2e/whats-left-brand.spec.js`
 
 ### Tous les fichiers de tests
 
@@ -545,6 +547,7 @@ Modules :
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
 - `tests/e2e/web-analysis-release.spec.js`
+- `tests/e2e/whats-left-brand.spec.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`
 - `tests/features/accounting/accountingData.test.js`
 - `tests/features/accounting/accountingDebts.test.js`
@@ -628,6 +631,7 @@ Modules :
 - `tests/ui/analysisFilterViewContract.test.js`
 - `tests/ui/analysisViewContract.test.js`
 - `tests/ui/androidAdsContract.test.js`
+- `tests/ui/androidPushTapContract.test.js`
 - `tests/ui/androidReleaseBundleContract.test.js`
 - `tests/ui/androidSecurityContract.test.js`
 - `tests/ui/architectureDocsContract.test.js`
@@ -656,7 +660,6 @@ Modules :
 - `tests/ui/projectPageVisualContract.test.js`
 - `tests/ui/publicLinksContract.test.js`
 - `tests/ui/recurringRulesSubcategoriesContract.test.js`
-- `tests/ui/repereBrandContract.test.js`
 - `tests/ui/settingsModalContract.test.js`
 - `tests/ui/settingsViewContract.test.js`
 - `tests/ui/sportDomainContract.test.js`
@@ -679,6 +682,7 @@ Modules :
 - `tests/ui/tripModalContract.test.js`
 - `tests/ui/versionSyncContract.test.js`
 - `tests/ui/visualSystemContract.test.js`
+- `tests/ui/whatsLeftBrandContract.test.js`
 - `tests/ui/workCareerModalContract.test.js`
 - `tests/ui/workDomainContract.test.js`
 
@@ -885,6 +889,10 @@ Modules :
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
 - `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
 - `supabase/migrations/20261205000835_support_tickets.sql`
+- `supabase/migrations/20261205073000_support_diagnostic_context.sql`
+- `supabase/migrations/20261205074500_support_admin_member_roles.sql`
+- `supabase/migrations/20261205075500_announcement_play_audience.sql`
+- `supabase/migrations/20261205081000_recipient_open_announcement.sql`
 
 ## Android et budgets de modules
 
@@ -914,6 +922,7 @@ Modules :
 - `docs/ANDROID_FINANCIAL_AUDIT_2026_11_25.md`
 - `docs/ANDROID_RELEASE_OPTIMIZATION.md`
 - `docs/ANDROID_SECURITY_10_5_373.md`
+- `docs/ANNOUNCEMENT_PLAY_AUDIENCE.md`
 - `docs/ARCHITECTURE_DECISIONS.md`
 - `docs/ASSISTANT_AI_OPERATIONS.md`
 - `docs/AUDIT_PROGRESS_2026_11_25.md`

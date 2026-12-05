@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TravelBudgetAdsPlugin.class);
+        registerPlugin(TravelBudgetDistributionPlugin.class);
         super.onCreate(savedInstanceState);
         if (PlayFlexibleUpdates.isPlayInstall(this)) {
             playUpdates = new PlayFlexibleUpdates(this);

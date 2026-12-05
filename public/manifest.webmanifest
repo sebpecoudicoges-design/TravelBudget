@@ -1,13 +1,13 @@
 {
-  "name": "TravelBudget",
-  "short_name": "TravelBudget",
+  "name": "What’s Left",
+  "short_name": "What’s Left",
   "description": "Travel budget, wallets, trips, documents and sport tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f8fafc",
-  "theme_color": "#163b8f",
+  "theme_color": "#104447",
   "icons": [
     {
       "src": "/pwa-icon.svg",

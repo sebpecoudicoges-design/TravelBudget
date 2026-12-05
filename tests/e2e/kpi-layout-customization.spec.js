@@ -101,6 +101,20 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
     expect(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await root.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+    const steering = root.locator('[data-kpi-steering]');
+    const steeringSettings = root.getByRole('group', {name:'Pilotage',exact:true});
+    const recommendation = steeringSettings.getByRole('checkbox', {name:'Recommandation',exact:true});
+    await recommendation.uncheck();
+    await expect(steering.locator('[data-tb-kpi-id=steering-decision]')).toBeHidden();
+    await expect(steering.locator('[data-tb-kpi-id=steering-budget]')).toBeVisible();
+    expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
+    for (const checkbox of await steeringSettings.getByRole('checkbox').all()) await checkbox.uncheck();
+    await expect(steering).toBeHidden();
+    expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
+    await page.evaluate(() => window.renderKPI());
+    await expect(steering).toBeHidden();
+    expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
+
     await root.getByRole('checkbox', { name: 'Aujourd’hui', exact: true }).uncheck();
     await root.getByRole('button', { name: 'Monter : Ce mois-ci', exact: true }).click();
     expect(await visible()).toEqual(['Ce mois-ci', 'Cette semaine']);
@@ -116,6 +130,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await root.getByRole('button', { name: 'Terminer', exact: true }).click();
     expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
     await expect(root.locator('[data-tb-kpi-id=wallet]')).toBeVisible();
+    await expect(steering).toBeVisible();
     await expect(root.locator('#kpiLayoutEditor')).toBeHidden();
   });
 }

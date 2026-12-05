@@ -29,7 +29,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(page.locator('[data-i18n="release.edgeTypes"]')).toContainText('aucun déploiement serveur');
     await expect(journal.locator('.tb-journal-version strong')).toContainText(version);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.locator('[data-lang="en"]:visible').click();
+    await page.locator('#project-language').selectOption('en');
     await expect(download).toContainText(`APK ${apkVersion}`);
     await expect(page.locator('[data-i18n="release.uploadSafety"]')).toContainText('no longer deletes');
     await expect(page.locator('[data-i18n="release.edgeTypes"]')).toContainText('no server deployment');

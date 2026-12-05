@@ -42,7 +42,7 @@ for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(value('personal')).toHaveText('30 NZD');
     await expect(value('left')).toHaveText('120 NZD');
 
-    await page.locator('[data-lang="en"]:visible').click();
+    await page.locator('#project-language').selectOption('en');
     await expect(demo.getByRole('heading', { name: 'Dinner in Taupō, two budgets.' })).toBeVisible();
     await expect(value('left')).toHaveText('120 NZD');
     await demo.getByRole('button', { name: 'Start over' }).click();
@@ -95,10 +95,9 @@ for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
     await expect(page).toHaveURL(/#alpha-fermee$/);
     const section = page.locator('#alpha-fermee');
     await expect(section.getByRole('heading', { name: 'Test Alpha fermé sur Google Play' })).toBeInViewport();
-    const language = page.locator(`[data-lang="${lang}"]:visible`);
-    await expect(language.locator('img')).toHaveJSProperty('complete', true);
-    await language.click();
-    await expect(language).toHaveAttribute('aria-pressed', 'true');
+    const language = page.locator('#project-language');
+    await language.selectOption(lang);
+    await expect(language).toHaveValue(lang);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await expect(section).toContainText('10.5.405');
     await expect(section).toContainText('6 / 14');
@@ -199,9 +198,9 @@ for (const [width, colorScheme] of [[1440, 'dark'], [390, 'light']]) {
     await review();
     await confirm();
     await expect(journeys.locator('dd')).toHaveText(['Reçu de transport', 'Dépense Trip']);
-    await page.locator('[data-lang="en"]:visible').click();
+    await page.locator('#project-language').selectOption('en');
     await expect(journeys.locator('dd')).toHaveText(['Transport receipt', 'Trip expense']);
-    await page.locator('[data-lang="fr"]:visible').click();
+    await page.locator('#project-language').selectOption('fr');
 
     await open('Sport');
     await review();
@@ -233,7 +232,7 @@ test('Android download and Play closed alpha are distinct in both languages', as
   await expect(page.locator('#app')).toContainText('Les deux installations sont distinctes.');
   await expect(page.locator('#trust')).toContainText('Alpha fermée active');
   await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+-[^/]+debug\.apk$/);
-  await page.locator('[data-lang="en"]:visible').click();
+  await page.locator('#project-language').selectOption('en');
   await expect(page.locator('#app')).toContainText('They are separate installations.');
   await expect(page.locator('#trust')).toContainText('Closed alpha active');
   await expect(page.locator('main')).not.toContainText('BudgetPacker');
@@ -259,4 +258,50 @@ test('landing leads with a real product capture, with support material behind th
     await expect(page.locator('#app [data-apk-shortcut]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+});
+
+for (const width of [1440, 390]) {
+  test(`Spanish project page, interactive demo and Alpha receipt stay localized (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/projet.html');
+    const language = page.locator('#project-language');
+    await language.selectOption({ label: 'Español' });
+    await expect(page).toHaveURL(/lang=es/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.getByRole('heading', { name: 'Mantén tu presupuesto de viaje bajo control.' })).toBeVisible();
+    await expect(language).toHaveValue('es');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await page.getByRole('link', { name: 'Tipos de cambio', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Cambiar dinero sin tocar la reserva' })).toBeVisible();
+    await page.getByRole('button', { name: 'Revisar los datos' }).click();
+    await page.getByRole('button', { name: 'Confirmar la simulación' }).click();
+    await expect(page.getByText('Equivalente simulado', { exact: true })).toBeVisible();
+
+    await page.goto('/projet.html?lang=es#alpha-fermee');
+    await expect(page.getByRole('heading', { name: 'Prueba alfa cerrada en Google Play' })).toBeVisible();
+    await expect(page.locator('[data-alpha-privacy]')).toHaveAttribute('href', '/privacy.html#en-alpha');
+    let submitted;
+    await page.route('**/alpha-solicitud-recibida', async route => {
+      expect(route.request().method()).toBe('POST');
+      submitted = Object.fromEntries(new URLSearchParams(route.request().postData()));
+      const receipt = await route.fetch({ url: new URL('/alpha-solicitud-recibida.html',route.request().url()).href, method: 'GET' });
+      await route.fulfill({ response: receipt });
+    });
+    await page.locator('#alpha-email').fill('alpha-test@example.test');
+    await page.getByRole('button', { name: 'Enviar mi solicitud' }).click();
+    await expect(page.getByRole('heading', { name: 'Hemos recibido tu solicitud' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    expect(submitted).toEqual({ 'form-name': 'travelbudget-alpha', language: 'es', 'bot-field': '', email: 'alpha-test@example.test' });
+  });
+}
+
+test('French What’s Left copy keeps attribution and waitlist form values intact', async ({ page }) => {
+  await page.goto('/whats-left/index.html?lang=fr&utm_source=tiktok');
+  await expect(page.getByRole('heading', { name: /Combien peux-tu encore dépenser/ })).toBeVisible();
+  await expect(page.locator('input[name=source]')).toHaveValue('tiktok');
+  await expect(page.locator('form[name=whats-left-waitlist]')).toHaveAttribute('action','/whats-left/thanks/');
+  expect(await page.locator('select[name=preference] option').evaluateAll(options => options.map(option => option.value))).toEqual(['','beta','launch','both']);
+  await page.goto('/whats-left/privacy/index.html?lang=fr');
+  await expect(page.getByRole('heading', { name: 'Confidentialité de la liste d’attente' })).toBeVisible();
 });

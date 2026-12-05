@@ -5,6 +5,7 @@
    ========================= */
 (function () {
   const MAX_MEMORY = 100;
+  const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
   const MAX_STORED = 250;
   const LS_KEY = "travelbudget_error_logs_v2";
   const SYNC_LOCK_MS = 20000;
@@ -147,22 +148,51 @@
     };
   }
 
+  function _fresh(row, now = Date.now()) {
+    const ts = Date.parse(row?.created_at || "");
+    return Number.isFinite(ts) && ts > now - RETENTION_MS && ts <= now + 60_000;
+  }
+
+  function _purgeMemory(now) {
+    for (let i = _buf.length - 1; i >= 0; i--) if (!_fresh(_buf[i], now)) _buf.splice(i, 1);
+    for (const [key, at] of _lastPushByKey) if (now - at >= 30000) _lastPushByKey.delete(key);
+  }
+
   function _readStored() {
+    const now = Date.now();
+    _purgeMemory(now);
     try {
-      const arr = JSON.parse(localStorage.getItem(LS_KEY) || "[]");
-      return Array.isArray(arr) ? arr.filter(Boolean) : [];
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      const kept = Array.isArray(arr) ? arr.filter(row => _fresh(row, now)).slice(-MAX_STORED) : [];
+      if (!kept.length || kept.length !== arr.length) _writeStored(kept);
+      return kept;
     } catch (_) {
+      try { localStorage.removeItem(LS_KEY); } catch (_) {}
       return [];
     }
   }
 
   function _writeStored(rows) {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify((Array.isArray(rows) ? rows : []).slice(-MAX_STORED)));
+      const now = Date.now();
+      const kept = (Array.isArray(rows) ? rows : []).filter(row => _fresh(row, now)).slice(-MAX_STORED);
+      if (kept.length) localStorage.setItem(LS_KEY, JSON.stringify(kept));
+      else localStorage.removeItem(LS_KEY);
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  function _safeTechnical(info) {
+    if (!info) return null;
+    const operation = ["auth", "rpc", "rest", "storage", "functions"].includes(info.operation) ? info.operation : null;
+    const method = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(info.method) ? info.method : null;
+    const status = Number.isInteger(info.status) && info.status >= 400 && info.status <= 599 ? info.status : null;
+    const duration = Number.isFinite(info.duration) ? Math.min(999999, Math.max(0, Math.round(info.duration))) : null;
+    return operation && method && duration !== null ? { operation, method, status, duration } : null;
   }
 
   function _normalizeEntry(entry) {
@@ -179,6 +209,8 @@
       colno: e.colno || null,
       severity: String(e.severity || "error"),
       details: e.details ? _redactJson(e.details) : (plain ? _redactJson(plain) : null),
+      technical: _safeTechnical(e.technical),
+      localOnly: e.localOnly === true,
       synced: false,
     });
   }
@@ -197,7 +229,7 @@
       stored.push(row);
       _writeStored(stored);
       try {
-        window.dispatchEvent(new CustomEvent("tb:error_log_changed", { detail: { count: stored.filter((x) => !x.synced).length } }));
+        window.dispatchEvent(new CustomEvent("tb:error_log_changed", { detail: { count: stored.filter((x) => !x.synced && !x.localOnly).length } }));
       } catch (_) {}
       scheduleSync("push");
       return row;
@@ -207,11 +239,16 @@
   }
 
   function get() {
-    return _readStored().concat(_buf).slice(-MAX_STORED);
+    const stored = _readStored();
+    const owner = _user().user_id;
+    const visible = (row) => !row.user_id || String(row.user_id) === String(owner);
+    const entries = new Map([..._buf, ...stored].filter(visible).map(row => [row.id, row]));
+    return [...entries.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-MAX_STORED);
   }
 
   function pending() {
-    return _readStored().filter((x) => x && !x.synced);
+    const owner = _user().user_id;
+    return _readStored().filter((row) => !row.synced && !row.localOnly && (!row.user_id || String(row.user_id) === String(owner)));
   }
 
   function _payload(row, currentUserId) {
@@ -256,7 +293,7 @@
     const storedRows = _readStored();
     const rows = storedRows.filter((row) => !row?.user_id || String(row.user_id) === String(currentUserId));
     if (rows.length !== storedRows.length) _writeStored(rows);
-    const todo = rows.filter((x) => x && !x.synced).slice(0, 25);
+    const todo = rows.filter((x) => x && !x.synced && !x.localOnly).slice(0, 25);
     if (!todo.length) return { ok: true, synced: 0 };
     if (!String(reason || "").includes("online") && !String(reason || "").includes("diagnostic")) {
       const looksOffline = todo.some((x) => x && (x.offline === true || x.online === false));
@@ -274,9 +311,9 @@
         .upsert(payload, { onConflict: "id", ignoreDuplicates: true });
       if (error) throw error;
       const synced = new Set(todo.map((x) => String(x.id)));
-      const next = rows.map((x) => synced.has(String(x.id)) ? { ...x, synced: true, synced_at: _now() } : x);
+      const next = _readStored().map((x) => synced.has(String(x.id)) ? { ...x, synced: true, synced_at: _now() } : x);
       _writeStored(next);
-      try { window.dispatchEvent(new CustomEvent("tb:error_log_changed", { detail: { count: next.filter((x) => !x.synced).length } })); } catch (_) {}
+      try { window.dispatchEvent(new CustomEvent("tb:error_log_changed", { detail: { count: next.filter((x) => !x.synced && !x.localOnly).length } })); } catch (_) {}
       return { ok: true, synced: todo.length };
     } catch (e) {
       // Do not recursively log logger failures; keep rows local until the table/RLS exists.
@@ -345,6 +382,7 @@
   function clearLocal() {
     try {
       _buf.length = 0;
+      _lastPushByKey.clear();
       localStorage.removeItem(LS_KEY);
       try { window.dispatchEvent(new CustomEvent("tb:error_log_changed", { detail: { count: 0 } })); } catch (_) {}
       return true;
@@ -414,5 +452,8 @@
 
   installGlobalHandlers();
   installConsoleCapture();
-  setInterval(() => scheduleSync("interval"), SYNC_LOCK_MS);
+  _readStored();
+  window.addEventListener("pageshow", _readStored);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) _readStored(); });
+  setInterval(() => { _readStored(); scheduleSync("interval"); }, SYNC_LOCK_MS);
 })();

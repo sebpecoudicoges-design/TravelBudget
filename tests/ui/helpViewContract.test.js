@@ -18,7 +18,7 @@ describe('Help view contract', () => {
 
   it('explains diagnostics and exposes a direct support path', () => {
     expect(help).toContain('Contacter le support');
-    expect(help).toContain('seb.pecoud.icoges@gmail.com');
+    expect(help).toContain('SUPPORT_EMAIL');
     expect(help).toContain('À quoi sert ce diagnostic ?');
     expect(help).toContain('data-diag-export');
     expect(help).toContain('data-diag-support');
@@ -36,8 +36,9 @@ describe('Help view contract', () => {
   });
 
   it('links to the Analyse summary without advertising the disabled FX widget', () => {
-    expect(help).toContain('target: "#analysis-summary"');
-    expect(help).toContain('cmd: "analysis_budget"');
+    expect(help).toContain('["analysis", "▥"');
+    expect(help).toContain('view === "analysis" ? "#analysis-summary"');
+    expect(help).toContain('data-help-practice');
     expect(help).not.toContain('analysis_fx');
   });
 

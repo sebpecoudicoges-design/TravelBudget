@@ -237,13 +237,15 @@ function tbEnsureAuthMarkup() {
             <li></li>
           </ul>
         </div>
-        <p class="auth-muted" style="color:rgba(255,255,255,.70);"><img src="/pwa-icon.svg" width="20" height="20" alt="" style="vertical-align:middle;margin-right:.4rem">TravelBudget · ${window.TB_BUILD_LABEL || "V10"}</p>
+        <p class="auth-muted" style="color:rgba(255,255,255,.70);"><img src="/pwa-icon.svg" width="20" height="20" alt="" style="vertical-align:middle;margin-right:.4rem">What’s Left · ${window.TB_BUILD_LABEL || "V10"}</p>
       </section>
       <section class="auth-panel">
-        <div class="tb-auth-language" role="group" aria-label="${tbAuthText("Langue", "Language", "Idioma")}">
-          <button type="button" data-auth-lang="fr" lang="fr" aria-label="Français" aria-pressed="false"><img class="tb-lang-flag" src="/flag-fr.svg" width="18" height="12" alt=""> FR</button>
-          <button type="button" data-auth-lang="en" lang="en" aria-label="English" aria-pressed="false"><img class="tb-lang-flag" src="/flag-en.svg" width="18" height="12" alt=""> EN</button>
-          <button type="button" data-auth-lang="es" lang="es" aria-label="Español" aria-pressed="false"><img class="tb-lang-flag" src="/flag-es.svg" width="18" height="12" alt=""> ES</button>
+        <div class="tb-auth-language">
+          <select id="tbAuthLanguage" class="tb-language-select" aria-label="${tbAuthText("Langue", "Language", "Idioma")}">
+            <option value="fr" lang="fr">Français</option>
+            <option value="en" lang="en">English</option>
+            <option value="es" lang="es">Español</option>
+          </select>
         </div>
         <div class="auth-tabs" role="tablist">
           <button id="auth-tab-signin" class="auth-tab" type="button" onclick="setAuthMode('signin')"></button>
@@ -277,24 +279,18 @@ function tbEnsureAuthMarkup() {
         <p class="auth-muted auth-provider-note"></p>
       </section>
     </div>`;
-  const language = box.querySelector(".tb-auth-language");
-  for (const button of language.querySelectorAll("[data-auth-lang]")) {
-    button.addEventListener("click", () => {
-      if (button.dataset.authLang) window.tbSetLang(button.dataset.authLang);
-    });
-  }
+  const language = box.querySelector("#tbAuthLanguage");
+  language.addEventListener("change", () => window.tbSetLang(language.value).then(tbRefreshAuthLanguage));
   (window.tbOnLangChange || []).push(tbRefreshAuthLanguage);
   tbRefreshAuthLanguage();
 }
 
 function tbRefreshAuthLanguage() {
-  const language = document.querySelector(".tb-auth-language");
+  const language = document.getElementById("tbAuthLanguage");
   if (!language) return;
   const lang = window.tbGetLang();
   language.setAttribute("aria-label", tbAuthText("Langue", "Language", "Idioma"));
-  for (const button of language.querySelectorAll("[data-auth-lang]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.authLang === lang));
-  }
+  language.value = lang;
   const texts = [
     ['label[for="auth-email"]', "Email", "Email", "Correo electrónico"],
     ["#auth-subtitle", "Connecte-toi pour retrouver tes voyages, wallets, documents, partages et analyses.", "Sign in to access your trips, wallets, documents, shared expenses and analysis.", "Inicia sesión para ver tus viajes, carteras, documentos, gastos compartidos y análisis."],

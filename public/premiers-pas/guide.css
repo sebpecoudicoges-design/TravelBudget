@@ -40,6 +40,5 @@ html[data-theme=dark] .btn.primary{background:var(--accent);color:#142d29}
 .guide-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;margin-bottom:14px}
 .guide-controls .guide-return{margin:0}
 .guide-language{display:flex;gap:5px;flex-wrap:wrap}
-.guide-language button{display:flex;align-items:center;gap:5px;min-width:44px;min-height:44px;padding:0 8px;font-size:.78rem;font-weight:750;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px}
-.guide-language button[aria-pressed=true]{color:var(--ink);background:var(--mint);text-decoration:underline;text-underline-offset:3px}
-.guide-language img{border-radius:2px;box-shadow:0 0 0 1px rgba(100,116,139,.3)}
+.guide-language select{min-height:44px;max-width:100%;padding:0 8px;font-size:.95rem;font-weight:750;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.guide-language select:focus-visible{outline:2px solid currentColor;outline-offset:2px}

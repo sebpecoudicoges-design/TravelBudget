@@ -111,3 +111,27 @@ test('admin can open both separate enrollment lists and return to help tickets',
   await expect(page.getByText('Aucune demande pour ce filtre.')).toBeVisible();
   await expect(page.getByText('testeur@example.test',{exact:true})).toHaveCount(0);
 });
+
+test('an opted-in member can send safe error context without a comment', async ({page})=>{
+  await setup(page);
+  await page.evaluate(()=>{
+    window.__errorBus = {get:()=>[{
+      type:'supabase.fetch.error', severity:'error', view:'documents', created_at:'2026-12-05T07:00:00Z',
+      message:'private-filename.pdf', url:'https://example.test/private-filename.pdf?private',
+      technical:{operation:'storage',method:'GET',status:403,duration:220},
+    }]};
+  });
+  await page.getByRole('button',{name:'Contacter le support',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  const send=dialog.getByRole('button',{name:'Envoyer au support'});
+  await expect(send).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await expect(dialog.getByLabel('Aperçu du message')).toHaveValue(/documents · storage GET · HTTP 403 · 220 ms/);
+  await expect(dialog.getByLabel('Aperçu du message')).not.toHaveValue(/private-filename/);
+  await send.click();
+  await expect(dialog.getByRole('status')).toHaveText(/Demande envoyée/);
+  const sent=await page.evaluate(()=>window.__calls.find(([name])=>name==='support_create_ticket')[1]);
+  expect(sent.p_body).toBe('Diagnostic technique sans commentaire.');
+  expect(sent.p_diagnostic).toContain('Context: documents · storage GET · HTTP 403 · 220 ms');
+  expect(sent.p_diagnostic).not.toContain('private-filename');
+});

@@ -1,0 +1,9 @@
+.guide-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.guide-language select{min-height:44px;max-width:100%;padding:0 8px;font-size:.95rem;font-weight:750;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px}
+#exercise .actions + .hint{margin-top:12px}
+#exercise .actions:empty{display:none}
+#exercise h1:focus{outline:none}
+@media (max-width:710px){
+  #context{grid-row:1}
+  #context .tile strong{font-size:1rem}
+}

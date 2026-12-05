@@ -395,6 +395,17 @@
       `Network: ${d.net.online ? "online" : "offline"} · Offline mode: ${d.net.offlineMode ? "on" : "off"}`,
       `Pending actions: ${Math.max(0, Math.trunc(d.queueCount) || 0)} · Pending logs: ${d.pendingLogs.length}`,
       ...recent,
+      ...(() => {
+        const row = d.logs.at(-1);
+        const view = ["dashboard", "transactions", "documents", "trip", "analysis", "assets", "accounting", "subscriptions", "settings", "help", "inbox", "notifications", "members", "support", "sport", "work", "nutrition"].includes(row?.view) ? row.view : "unknown";
+        const t = row?.technical;
+        const operation = ["auth", "rpc", "rest", "storage", "functions"].includes(t?.operation) ? t.operation : null;
+        const method = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(t?.method) ? t.method : null;
+        const duration = Number.isInteger(t?.duration) && t.duration >= 0 && t.duration <= 999999 ? t.duration : null;
+        const status = Number.isInteger(t?.status) && t.status >= 400 && t.status <= 599 ? t.status : "none";
+        if (operation && method && duration !== null) return [`Context: ${view} · ${operation} ${method} · HTTP ${status} · ${duration} ms`];
+        return view !== "unknown" ? [`Context: ${view}`] : [];
+      })(),
     ].join("\n");
   }
 
@@ -423,7 +434,7 @@
     const l = _lang();
     const tx = (fr, en, es) => l === "en" ? en : l === "es" ? es : fr;
     const d = _diagRows();
-    const diagnostic = _supportDiagnostic(d);
+    let diagnostic = _supportDiagnostic(d);
     const canUseWebIntake = d.platform !== "android_app" && /^https?:$/.test(location.protocol);
     const title = tx("Contacter le support", "Contact support", "Contactar con soporte");
     const subject = "[TravelBudget] " + title;
@@ -485,9 +496,11 @@
       sync();
     }
     const sync = () => {
+      const hasDiagnostic = inApp && include.checked && _diagRows().logs.length > 0;
+      comment.required = !hasDiagnostic;
       const body = [comment.value.trim(), include.checked ? diagnostic : ""].filter(Boolean).join("\n\n");
       preview.value = body;
-      send.disabled = !webReady || sending || sent || !comment.value.trim();
+      send.disabled = !webReady || sending || sent || (!comment.value.trim() && !hasDiagnostic);
       link.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(Array.from(body, c => c.length === 1 && /[\uD800-\uDFFF]/.test(c) ? "\uFFFD" : c).join("").replace(/\n/g, "\r\n"))}`;
     };
     comment.addEventListener("input", sync);
@@ -500,6 +513,8 @@
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
     form.addEventListener("submit", async event => {
       event.preventDefault();
+      diagnostic = _supportDiagnostic(_diagRows());
+      sync();
       if (send.disabled || !form.reportValidity()) return;
       if (inApp && supportActor() !== uid) return dialog.close();
       const body = new URLSearchParams({
@@ -516,7 +531,7 @@
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
         if (inApp) {
-          const message = comment.value.trim();
+          const message = comment.value.trim() || tx("Diagnostic technique sans commentaire.", "Technical diagnostic without a comment.", "Diagnóstico técnico sin comentario.");
           const summary = include.checked ? diagnostic : null;
           if (!ticketDraft || ticketDraft.p_body !== message || ticketDraft.p_diagnostic !== summary) {
             ticketDraft = { p_id: crypto.randomUUID(), p_body: message, p_diagnostic: summary };
@@ -1047,146 +1062,59 @@
   function renderGuides(root) {
     let guides = document.getElementById("help-guides");
     if (!guides) {
-      guides = document.createElement("div");
+      guides = document.createElement("section");
       guides.id = "help-guides";
-      guides.style.marginTop = "12px";
-      guides.style.marginBottom = "12px";
+      guides.style.marginBlock = "12px";
       root.insertBefore(guides, root.querySelector(".form-row"));
     }
     const l = _lang();
-    const tx = (fr, en) => l === "en" ? en : fr;
-    const guideDefs = [
-      {
-        kt: "help.guide.create_trip.title",
-        kb: "help.guide.create_trip.body",
-        action: "settings",
-        target: "#s-period-name",
-        cmds: [
-          { cmd: "settings_trip", label: tx("Paramétrer voyage", "Set trip") },
-          { cmd: "settings_periods", label: tx("Périodes", "Periods") }
-        ]
-      },
-      {
-        kt: "help.guide.wallets.title",
-        kb: "help.guide.wallets.body",
-        action: "dashboard",
-        target: "#wallets-container",
-        cmds: [
-          { cmd: "wallet_create", label: tx("Ajouter wallet", "Add wallet") },
-          { cmd: "tx_add_expense", label: tx("Ajouter dépense", "Add expense") },
-          { cmd: "tx_add_income", label: tx("Ajouter entrée", "Add income") }
-        ]
-      },
-      {
-        kt: "help.guide.transactions.title",
-        kb: "help.guide.transactions.body",
-        action: "transactions",
-        target: "#view-transactions",
-        cmds: [
-          { cmd: "tx_add_expense", label: tx("Ajouter transaction", "Add transaction") },
-          { cmd: "tx_edit_first", label: tx("Modifier une ligne", "Edit a row") },
-          { cmd: "tx_bulk", label: tx("Classement en lot", "Bulk classify") }
-        ]
-      },
-      {
-        kt: "help.guide.analysis.title",
-        kb: "help.guide.analysis.body",
-        action: "analysis",
-        target: "#analysis-summary",
-        cmds: [
-          { cmd: "analysis_budget", label: tx("Lire budget", "Read budget") }
-        ]
-      },
-      {
-        kt: "help.guide.recurring.title",
-        kb: "help.guide.recurring.body",
-        action: "subscriptions",
-        target: "#subscriptions-root",
-        cmds: [
-          { cmd: "recurring_create", label: tx("Nouvelle règle", "New rule") },
-          { cmd: "recurring_list", label: tx("Voir règles", "View rules") }
-        ]
-      },
-      {
-        kt: "help.guide.documents.title",
-        kb: "help.guide.documents.body",
-        action: "documents",
-        target: "#documents-root",
-        cmds: [
-          { cmd: "documents_upload", label: tx("Ajouter document", "Add document") },
-          { cmd: "documents_tags", label: tx("Tags / dossiers", "Tags / folders") }
-        ]
-      },
-      {
-        kt: "help.guide.assets.title",
-        kb: "help.guide.assets.body",
-        action: "assets",
-        target: "#assets-root",
-        cmds: [
-          { cmd: "asset_create", label: tx("Ajouter un actif", "Add asset") },
-          { cmd: "asset_docs", label: tx("Documents liés", "Linked docs") }
-        ]
-      },
-      {
-        kt: "help.guide.trip.title",
-        kb: "help.guide.trip.body",
-        action: "trip",
-        target: "#trip-root",
-        cmds: [
-          { cmd: "trip_member", label: tx("Ajouter membre", "Add member") },
-          { cmd: "trip_expense", label: tx("Ajouter dépense", "Add expense") },
-          { cmd: "trip_balances", label: tx("Soldes", "Balances") }
-        ]
-      }
+    const tx = (fr, en, es) => l === "es" ? es : l === "en" ? en : fr;
+    const sections = [
+      ["analysis", "▥", tx("Lire son budget", "Read your budget", "Consultar tu presupuesto"), tx("Comparer le budget et les dépenses de la même période.", "Compare budget and spending over the same period.", "Compara el presupuesto y los gastos del mismo periodo.")],
+      ["subscriptions", "↻", tx("Prévoir un abonnement", "Plan for a subscription", "Prever una suscripción"), tx("Choisir le bon rythme et comprendre les prochaines échéances.", "Set the right frequency and understand the next due dates.", "Elige la frecuencia adecuada y consulta los próximos vencimientos.")],
+      ["documents", "▤", tx("Retrouver un document", "Find a document", "Encontrar un documento"), tx("Choisir un libellé utile et retrouver une facture.", "Choose a useful label and find an invoice.", "Elige una etiqueta útil y encuentra una factura.")],
+      ["assets", "◇", tx("Lire son patrimoine", "Read your assets", "Consultar tu patrimonio"), tx("Distinguer le prix d’achat de la valeur actuelle d’un bien.", "Tell an asset’s purchase price from its current value.", "Distingue el precio de compra del valor actual de un bien.")],
     ];
-    const label = (action) => {
-      if (action === "settings") return _t("help.action.open_settings");
-      if (action === "dashboard") return _t("help.action.open_dashboard");
-      if (action === "trip") return _t("help.action.open_trip");
-      if (action === "transactions") return _t("assistant.action.transactions");
-      if (action === "analysis") return _t("assistant.action.analysis");
-      if (action === "documents") return _t("assistant.action.documents");
-      if (action === "assets") return _t("assistant.action.assets");
-      return action;
-    };
-    const guideLabel = _lang() === "en" ? "Interactive guide" : "Guide interactif";
+    const shortcuts = [
+      ["settings", tx("Paramètres du voyage", "Trip settings", "Ajustes del viaje")],
+      ["dashboard", tx("Portefeuilles", "Wallets", "Carteras")],
+      ["transactions", tx("Transactions", "Transactions", "Transacciones")],
+      ["trip", tx("Partage", "Sharing", "Viajes compartidos")],
+    ];
+    const badge = tx("Simulation · données fictives", "Simulation · fictional data", "Simulación · datos ficticios");
     guides.innerHTML = `
-      <div style="font-weight:700; margin-bottom:10px;">${_esc(_t("help.guides.title"))}</div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px;">
-        ${guideDefs.map(g => `
-          <div class="help-guide-card">
-            <div style="font-weight:600; margin-bottom:6px;">${_esc(_t(g.kt))}</div>
-            <div class="muted" style="margin-bottom:10px;">${_t(g.kb)}</div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn" style="padding:6px 10px; font-size:12px;" data-help-action="${_esc(g.action)}" data-help-target="${_esc(g.target)}">${_esc(label(g.action))}</button>
-              <button class="btn primary" style="padding:6px 10px; font-size:12px;" data-help-tour="${_esc(g.action)}">${_esc(guideLabel)}</button>
-              ${(g.cmds || []).map(cmd => `<button class="btn" style="padding:6px 10px; font-size:12px;" data-help-cmd="${_esc(cmd.cmd)}">${_esc(cmd.label)}</button>`).join("")}
+      <h3 style="margin:0 0 4px;">${_esc(tx("Guides interactifs", "Interactive guides", "Guías interactivas"))}</h3>
+      <p class="muted" style="margin:0 0 12px;">${_esc(tx("Après Premiers pas, entraîne-toi sur un sujet précis. Tes données ne sont jamais utilisées.", "After First steps, practise a specific task. Your account data is never used.", "Después de Primeros pasos, practica una tarea concreta. No se usan los datos de tu cuenta."))}</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;">
+        ${sections.map(([mode, icon, title, description]) => `
+          <article class="help-guide-card">
+            <small class="muted">${_esc(badge)}</small>
+            <h4 style="margin:.35em 0;"><span aria-hidden="true">${icon} </span>${_esc(title)}</h4>
+            <p class="muted" style="margin:0 0 9px;">${_esc(description)}</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn primary" style="min-height:44px" data-help-practice="${mode}">${_esc(tx("S’entraîner", "Practise", "Practicar"))}</button>
+              <button type="button" class="btn" style="min-height:44px" data-help-action="${mode}">${_esc(tx("Ouvrir le module", "Open module", "Abrir módulo"))}</button>
             </div>
-          </div>`).join("")}
+          </article>`).join("")}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" aria-label="${_esc(tx("Accès directs aux modules", "Module shortcuts", "Accesos directos a los módulos"))}">
+        ${shortcuts.map(([mode, title]) => `<button type="button" class="btn" style="min-height:44px" data-help-action="${mode}">${_esc(title)}</button>`).join("")}
       </div>`;
-    if (!guides.__tbBound) {
-      guides.__tbBound = true;
-      guides.addEventListener("click", ev => {
-        const btn = ev.target && ev.target.closest && ev.target.closest("[data-help-action]");
-        const tourBtn = ev.target && ev.target.closest && ev.target.closest("[data-help-tour]");
-        const cmdBtn = ev.target && ev.target.closest && ev.target.closest("[data-help-cmd]");
-        if (cmdBtn) {
-          ev.preventDefault();
-          _runHelpCommand(cmdBtn.getAttribute("data-help-cmd") || "");
-          return;
-        }
-        if (tourBtn) {
-          ev.preventDefault();
-          const mode = tourBtn.getAttribute("data-help-tour") || "";
-          try {
-            if (typeof window.tbStartGuidedTour === "function") window.tbStartGuidedTour({ mode: mode });
-            else _runHelpAction(mode, "");
-          } catch (_) {}
-          return;
-        }
+    if (!guides.__tbPracticeBound) {
+      guides.__tbPracticeBound = true;
+      guides.addEventListener("click", event => {
+        const btn = event.target?.closest("[data-help-practice],[data-help-action]");
         if (!btn) return;
-        ev.preventDefault();
-        _runHelpAction(btn.getAttribute("data-help-action") || "", btn.getAttribute("data-help-target") || "");
+        if (btn.dataset.helpPractice) {
+          const url = new URL("/premiers-pas/pratique.html", location.origin);
+          url.searchParams.set("guide", btn.dataset.helpPractice);
+          url.searchParams.set("lang", _lang());
+          if (document.body.classList.contains("theme-dark")) url.searchParams.set("theme", "dark");
+          location.assign(url.href);
+        } else {
+          const view = btn.dataset.helpAction;
+          _runHelpAction(view, view === "analysis" ? "#analysis-summary" : "");
+        }
       });
     }
   }
@@ -1231,132 +1159,6 @@
   function _runHelpAction(action, targetSel) {
     try { if (typeof window.showView === "function" && action) showView(action); } catch (_) {}
     _scrollAndHighlight(targetSel);
-  }
-
-  function _firstWalletId() {
-    try {
-      const rows = Array.isArray(window.state?.wallets) ? window.state.wallets : [];
-      const activeTravelId = String(window.state?.activeTravelId || "");
-      const found = rows.find(w => !activeTravelId || String(w.travelId || w.travel_id || "") === activeTravelId) || rows[0];
-      return found ? String(found.id || "") : "";
-    } catch (_) { return ""; }
-  }
-
-  function _firstTransactionId() {
-    try {
-      const rows = Array.isArray(window.state?.transactions) ? window.state.transactions : [];
-      const found = rows.find(t => !t?.isInternal && !t?.is_internal) || rows[0];
-      return found ? String(found.id || "") : "";
-    } catch (_) { return ""; }
-  }
-
-  function _afterView(action, cb) {
-    try { if (typeof window.showView === "function" && action) showView(action); } catch (_) {}
-    setTimeout(() => { try { cb && cb(); } catch (e) { console.warn("[Help] command failed", e?.message || e); } }, 220);
-  }
-
-  function _highlightFirst(selectors) {
-    const list = Array.isArray(selectors) ? selectors : [selectors];
-    for (const sel of list) {
-      const el = sel ? document.querySelector(sel) : null;
-      if (el) { _scrollAndHighlight(sel); return true; }
-    }
-    return false;
-  }
-
-  function _runHelpCommand(cmd) {
-    const c = String(cmd || "").trim();
-    if (!c) return;
-    if (c === "wallet_create") {
-      _afterView("dashboard", () => {
-        if (typeof window.createWallet === "function") window.createWallet();
-        else _scrollAndHighlight("#wallets-container");
-      });
-      return;
-    }
-    if (c === "tx_add_expense" || c === "tx_add_income") {
-      _afterView("dashboard", () => {
-        const type = c === "tx_add_income" ? "income" : "expense";
-        const walletId = _firstWalletId();
-        if (typeof window.openTxModal === "function") window.openTxModal(type, walletId || null);
-        else _scrollAndHighlight("#wallets-container");
-      });
-      return;
-    }
-    if (c === "tx_edit_first") {
-      _afterView("transactions", () => {
-        const txId = _firstTransactionId();
-        if (txId && typeof window.openTxEditModal === "function") window.openTxEditModal(txId);
-        else _highlightFirst(["[data-tx-id]", "#tx-list", "#view-transactions"]);
-      });
-      return;
-    }
-    if (c === "tx_bulk") {
-      _afterView("transactions", () => _highlightFirst(["#tx-bulk-panel", "#tx-list", "#view-transactions .card", "#view-transactions"]));
-      return;
-    }
-    if (c === "settings_trip") {
-      _afterView("settings", () => _highlightFirst(["#s-period-name", "#tb-inline-travel-start", "#settings-root", "#view-settings"]));
-      return;
-    }
-    if (c === "settings_periods") {
-      _afterView("settings", () => _highlightFirst([".tb-period-card", "#s-start", "#settings-root", "#view-settings"]));
-      return;
-    }
-    if (c === "recurring_create") {
-      _afterView("subscriptions", () => {
-        if (typeof window.openRecurringRuleModal === "function") window.openRecurringRuleModal();
-        else _highlightFirst(["#subscriptions-root", "#view-subscriptions"]);
-      });
-      return;
-    }
-    if (c === "recurring_list") {
-      _afterView("subscriptions", () => _highlightFirst(["#subscriptions-root", ".tb-subscription-list", "#view-subscriptions"]));
-      return;
-    }
-    if (c === "analysis_budget") {
-      _afterView("analysis", () => _highlightFirst(["#analysis-summary", "#view-analysis"]));
-      return;
-    }
-    if (c === "documents_upload") {
-      _afterView("documents", () => _highlightFirst(["#documents-root input[type='file']", ".tb-doc-drop", "#documents-root", "#view-documents"]));
-      return;
-    }
-    if (c === "documents_tags") {
-      _afterView("documents", () => _highlightFirst(["#documents-root select", ".tb-doc-filters", "#documents-root", "#view-documents"]));
-      return;
-    }
-    if (c === "asset_create") {
-      _afterView("assets", () => {
-        const btn = document.querySelector("[data-tb-asset-open]");
-        if (btn) btn.click();
-        else _highlightFirst(["#assets-root", "#view-assets"]);
-      });
-      return;
-    }
-    if (c === "asset_docs") {
-      _afterView("assets", () => _highlightFirst(["[data-tb-asset-docs]", "#assets-root", "#view-assets"]));
-      return;
-    }
-    if (c === "trip_member") {
-      _afterView("trip", () => {
-        const btn = document.getElementById("trip-add-member");
-        if (btn) btn.click();
-        else _highlightFirst(["#trip-root", "#view-trip"]);
-      });
-      return;
-    }
-    if (c === "trip_expense") {
-      _afterView("trip", () => {
-        const btn = document.getElementById("trip-add-exp");
-        if (btn) btn.click();
-        else _highlightFirst(["#trip-root", "#view-trip"]);
-      });
-      return;
-    }
-    if (c === "trip_balances") {
-      _afterView("trip", () => _highlightFirst(["#trip-balances", "#trip-root", "#view-trip"]));
-    }
   }
 
   function _scrollAndHighlight(sel) {

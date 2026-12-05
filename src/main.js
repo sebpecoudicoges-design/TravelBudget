@@ -457,7 +457,7 @@ if (window.Capacitor?.getPlatform?.() === 'android') {
   const screen = globalThis.document.createElement('div');
   screen.className = 'tb-ad-launch';
   screen.setAttribute('role', 'status');
-  screen.textContent = 'TravelBudget';
+  screen.textContent = 'What’s Left';
   if (window.navigator.onLine !== false) globalThis.document.body.appendChild(screen);
   let resolveClosed;
   const closed = new Promise(resolve => { resolveClosed = resolve; });
@@ -479,6 +479,6 @@ boot().catch((err) => {
   console.error('[TB V9] Fatal boot error', err);
   const el = globalThis.document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;background:#111;color:#fff;padding:16px;font-family:system-ui;z-index:99999;overflow:auto;';
-  el.textContent = `TravelBudget boot failed\n${String(err?.stack || err)}`;
+  el.textContent = `What’s Left boot failed\n${String(err?.stack || err)}`;
   globalThis.document.body.appendChild(el);
 });

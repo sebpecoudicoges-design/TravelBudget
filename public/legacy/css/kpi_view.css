@@ -111,3 +111,9 @@ body.theme-dark #kpi{--tb-ink:var(--text);--tb-surface:var(--panel);--tb-surface
 @media(max-width:720px){.tb-kpi-priority-grid{order:-2}}
 
 .tb-kpi-priority-grid > [data-tb-kpi-id=cash]{margin-top:0!important;padding:14px!important;border:1px solid var(--tb-line,var(--border))!important;border-radius:16px;background:var(--panel2)}
+
+.tb-kpi-steering{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+#kpi .tb-kpi-steering[hidden]{display:none!important}
+.tb-kpi-steering h3{font-size:16px;font-weight:800;margin:0 0 8px;color:var(--text)}
+.tb-kpi-steering-metrics{display:grid;gap:6px;font-size:12px}
+.tb-kpi-steering-metric{display:flex;justify-content:space-between;align-items:baseline;gap:10px}

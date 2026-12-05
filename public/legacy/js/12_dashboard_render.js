@@ -9,12 +9,12 @@ function hideOnboardingPanel() {
 
 let tbPendingAnnouncementTap = null;
 
-async function _openDashboardAnnouncements() {
+async function _openNotificationAnnouncement(id) {
   const actor = window.sbUser?.id;
   if (!actor || document.body.classList.contains("tb-auth-visible")) return;
   try {
     if (!window.tbOpenRecipientAnnouncementDialog) await window.tbLoadLegacyDomain?.("inbox");
-    if (window.sbUser?.id === actor) await window.tbOpenRecipientAnnouncementDialog?.();
+    if (window.sbUser?.id === actor) await window.tbOpenRecipientAnnouncementDialog?.(id);
   } catch (_) {}
 }
 
@@ -29,8 +29,8 @@ function _flushDashboardAnnouncementTap() {
   if (!actor || !document.getElementById("app-root")?.hasAttribute("data-tb-nav-ready")
     || document.body.classList.contains("tb-auth-visible")) return;
   tbPendingAnnouncementTap = null;
-  if (typeof showView === "function") showView("dashboard");
-  void _openDashboardAnnouncements();
+  if (typeof showView === "function") showView("inbox");
+  void _openNotificationAnnouncement(tap.id);
 }
 
 function _bindNativeAnnouncementTap() {
@@ -46,8 +46,10 @@ function _bindNativeAnnouncementTap() {
   try {
     const listen = push.addListener("pushNotificationActionPerformed", event => {
       if (event?.notification?.data?.source !== "admin_announcement") return;
-      // Launch only our Dashboard dialog. Do not pass through the sender's view, URL or recipient IDs.
-      tbPendingAnnouncementTap = { actor: window.sbUser?.id || "", expires: Date.now() + 90_000 };
+      // Use only the announcement UUID, never a sender-provided route or URL.
+      const raw = event.notification.data.announcement_id;
+      const id = typeof raw === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(raw) ? raw : null;
+      tbPendingAnnouncementTap = { id, actor: window.sbUser?.id || "", expires: Date.now() + 90_000 };
       _flushDashboardAnnouncementTap();
     });
     Promise.resolve(listen).catch(fail);
@@ -59,7 +61,6 @@ function _runDashboardAction(action, source) {
   if (action === "guided-tour" && typeof tbStartGuidedTour === "function") return tbStartGuidedTour({ mode: source?.getAttribute?.("data-dashboard-tour") || "dashboard" });
   if (action === "hide-onboarding") return hideOnboardingPanel();
   if (action === "open-settings" && typeof showView === "function") return showView("settings");
-  if (action === "open-announcements") return _openDashboardAnnouncements();
   if (action === "open-help" && typeof showView === "function") return showView("help");
   if (action === "create-wallet") {
     if (typeof createWallet === "function") return createWallet();
@@ -238,15 +239,6 @@ actions.innerHTML = window.TBDashboardView?.renderWalletActions?.({
   t: T,
   esc: escapeHTML,
 }) || "";
-if (window.sbUser?.id) {
-  const button = document.createElement("button");
-  const lang = String(window.tbGetLang?.() || "fr").slice(0, 2);
-  button.type = "button";
-  button.className = "btn";
-  button.setAttribute("data-dashboard-action", "open-announcements");
-  button.textContent = { fr: "Annonces", en: "Announcements", es: "Avisos" }[lang] || "Annonces";
-  actions.append(button);
-}
 container.appendChild(actions);
 _bindDashboardActions(actions);
 try { _bindNativeAnnouncementTap(); } catch (_) {}
