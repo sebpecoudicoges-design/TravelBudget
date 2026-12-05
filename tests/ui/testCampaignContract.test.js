@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 describe('tester campaign contract', () => {
-  it('keeps the tester tab, view and centralized navigation guard', () => {
+  it('keeps inactive campaign markup and denies entry before and after app bootstrap', () => {
     const index = read('index.html');
     const navigation = read('public/legacy/js/10_navigation.js');
     expect(index).toContain('id="tab-testing"');
@@ -12,7 +12,8 @@ describe('tester campaign contract', () => {
     expect(index).toContain('id="testing-root"');
     expect(index).toContain('id="view-validation"');
     expect(navigation).toContain('window.TBModuleAccess?.resolveAppView?.(view, role)');
-    expect(navigation).toContain('window.renderTestCampaignApp("navigation")');
+    expect(navigation).toContain('if (view === "testing") return false;');
+    expect(read('src/features/testing/testCampaignController.js')).toContain('if (!canAccessTestCampaign(window.sbRole)) return;');
     expect(navigation).toContain('document.body.classList.toggle("tb-role-test"');
   });
 
@@ -33,11 +34,14 @@ describe('tester campaign contract', () => {
     expect(migration).toContain('grant update (email, whatsapp_phone_e164) on public.profiles to authenticated');
   });
 
-  it('lets admins assign only user or test through a verified server function', () => {
+  it('hides role changes in Members without altering the separately authenticated server function', () => {
     const members = read('public/legacy/js/30_members_admin.js');
     const edge = read('supabase/functions/admin-set-user-role/index.ts');
     const config = read('supabase/config.toml');
-    expect(members).toContain('callEdge("admin-set-user-role"');
+    expect(members).not.toContain('onclick="adminSetUserRole(');
+    expect(members).not.toContain('callEdge("admin-set-user-role"');
+    expect(members).toContain('function adminSetUserRole()');
+    expect(members).toContain('onclick="adminWipeUser(');
     expect(edge).toContain("String(callerProfile?.role || \"\").toLowerCase() !== \"admin\"");
     expect(edge).toContain("!['user', 'test'].includes(role)");
     expect(edge).toContain('targetUserId === callerId');

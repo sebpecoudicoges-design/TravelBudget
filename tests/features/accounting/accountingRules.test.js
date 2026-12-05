@@ -248,3 +248,27 @@ it('nets Trip currencies like the Trip screen; shows one line, hides settled Tri
  expect(unknown).toMatchObject({tripDebt:null,tripReceivable:null,netWorth:null});
  expect(unknown.tripRows.every(row=>row.amount===null)).toBe(true);
 });
+
+it('keeps historical amortization across travel, dates and native currency without contaminating the report', () => {
+  const car = { ...asset, id:'toy', travel_id:'au', name:'Toyota de test', currency:'AUD',
+    status:'archived', purchase_value:3250, residual_value:3000, purchase_date:'2026-05-14', depreciation_months:6 };
+  const owners = [
+    { id:'owner', asset_id:'toy', user_id:'u', ownership_percent:0 },
+    { id:'peer', asset_id:'toy', ownership_percent:100 },
+  ];
+  const sale = { id:'sale', asset_id:'toy', from_owner_id:'owner', to_owner_id:'peer', event_type:'sell_share',
+    event_date:'2026-11-22', percent:50, amount:1500, currency:'AUD' };
+  const data = { assets:[car], owners, userId:'u', ownershipEvents:[sale] };
+  const november = { ...options, start:'2026-11-01', end:'2026-11-30', today:'2026-12-04',
+    travelId:'nz', mode:'native' };
+  const report = buildAccountingReport(data, november);
+  expect(report).toMatchObject({ entries:[], assetRows:[], depreciation:0 });
+  expect(report.disposedDepreciation).toMatchObject([{ id:'toy', otherTravel:true, currency:'AUD', cumulative:125 }]);
+  expect(report.disposedDepreciation[0].installments).toHaveLength(6);
+  const historical = buildAccountingReport(data, { ...november, start:'2026-05-14', travelId:'au', currency:'AUD' });
+  expect(historical).toMatchObject({ assetRows:[], depreciation:125, income:0, cashExpenses:0 });
+  expect(historical.entries.every(entry => entry.sourceType === 'asset' && entry.date < sale.event_date)).toBe(true);
+  const unknown = buildAccountingReport({ ...data, ownershipEvents:[] }, { ...november, travelId:'au', currency:'AUD' });
+  expect(unknown).toMatchObject({ disposedDepreciation:[], depreciation:0 });
+  expect(unknown.warnings.join(' ')).toContain('historique de sortie reste à rapprocher');
+});

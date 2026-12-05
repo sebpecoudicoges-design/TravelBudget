@@ -53,7 +53,7 @@ export async function loadAccountingData({ client, userId, travelId }) {
   const owners = [];
   for (let i = 0; i < assets.length; i += 100) owners.push(...await readPages(() => client.from('asset_owners').select('*').in('asset_id', assets.slice(i, i + 100).map(a => a.id))));
   const exitedIds = new Set(owners.filter(o => o.ownership_percent != null && Number(o.ownership_percent) === 0).map(o => o.asset_id));
-  const candidates = assets.filter(a => a.status === 'sold' || exitedIds.has(a.id)).map(a => a.id);
+  const candidates = assets.filter(a => ['sold', 'archived'].includes(a.status) || exitedIds.has(a.id)).map(a => a.id);
   const ownershipEvents = [];
   let ownershipHistoryComplete = true;
   try {

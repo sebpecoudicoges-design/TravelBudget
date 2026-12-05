@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `17420611b37dfa0b0080864f1ae7f38bf02dd63a`
-> Empreinte du snapshot : `87728bd8660973486babf6533c1f935af8e9d2ea8193a6fed9746e5f9c68a67d`
-> Généré le : `2026-12-04T09:18:28.916Z`
+> Commit analysé : `e273ef9e258397bffd644c86be4b8f5456e8424e`
+> Empreinte du snapshot : `066968966e90f0035b09722055538e099612dde51197f6f0d3c98ebed732ee6b`
+> Généré le : `2026-12-05T00:10:44.307Z`
 
 # Inventaire du projet TravelBudget
 
@@ -12,13 +12,13 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Élément | Valeur |
 |---|---:|
 | Version | `10.5.406` |
-| Écrans déclarés | 18 |
+| Écrans déclarés | 19 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 72 |
-| Fichiers de tests | 244 |
-| Migrations Supabase | 180 |
+| Fichiers de tests | 246 |
+| Migrations Supabase | 181 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -76,6 +76,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `settings`
 - `sport`
 - `subscriptions`
+- `support`
 - `testing`
 - `transactions`
 - `trip`
@@ -97,6 +98,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `settings`
 - `sport`
 - `subscriptions`
+- `support`
 - `testing`
 - `transactions`
 - `trip`
@@ -403,6 +405,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -515,6 +518,7 @@ Modules :
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
+- `tests/e2e/help-support-tickets.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -618,6 +622,7 @@ Modules :
 - `tests/scripts/legacyFlowLint.test.js`
 - `tests/scripts/serverSemanticLint.test.js`
 - `tests/scripts/sourceSemanticLint.test.js`
+- `tests/server/adminIntake.test.js`
 - `tests/ui/accountingViewContract.test.js`
 - `tests/ui/analysisDrilldownViewContract.test.js`
 - `tests/ui/analysisFilterViewContract.test.js`
@@ -879,6 +884,7 @@ Modules :
 - `supabase/migrations/20261129230703_subscription_rule_lifecycle.sql`
 - `supabase/migrations/20261202231105_f13_account_write_admission.sql`
 - `supabase/migrations/20261204014709_admin_announcements_with_android_queue.sql`
+- `supabase/migrations/20261205000835_support_tickets.sql`
 
 ## Android et budgets de modules
 
@@ -937,6 +943,7 @@ Modules :
 - `docs/STABILIZATION_CHECKLIST_10.5.316.md`
 - `docs/STARTUP_10_5_378.md`
 - `docs/SUBSCRIPTIONS_NEXT_CHECKLIST.md`
+- `docs/SUPPORT_INTAKE.md`
 - `docs/TRIP_WALLET_FIX_10_5_374.md`
 - `docs/V11_ARCHITECTURE.md`
 - `docs/V11_DATA_LAYER.md`

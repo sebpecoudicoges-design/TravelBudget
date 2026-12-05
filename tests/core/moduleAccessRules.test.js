@@ -12,16 +12,16 @@ describe('module access rules', () => {
     expect(roleUiState('member')).toMatchObject({ isAdmin: false, canUseTestCampaign: false });
   });
 
-  it('reserves member and notification administration for admins, and keeps the test campaign internal', () => {
-    for (const view of ['notifications', 'members']) {
+  it('reserves administration for admins and pauses the test campaign without changing stored roles', () => {
+    for (const view of ['notifications', 'members', 'support']) {
       expect(canAccessAppView(view, 'admin')).toBe(true);
       for (const role of ['user', 'test', 'tester', '']) expect(resolveAppView(view, role)).toBe('validation');
     }
-    for (const role of ['admin', 'test', ' TEST ']) {
-      expect(canAccessTestCampaign(role)).toBe(true);
-      expect(resolveAppView('testing', role)).toBe('testing');
+    expect(roleUiState('test')).toMatchObject({ role: 'test', isTester: true, canUseTestCampaign: false });
+    for (const role of ['admin', 'test', ' TEST ', 'user', '']) {
+      expect(canAccessTestCampaign(role)).toBe(false);
+      expect(resolveAppView('testing', role)).toBe('validation');
     }
-    expect(resolveAppView('testing', 'user')).toBe('validation');
     expect(resolveAppView('unknown', 'admin')).toBe('validation');
   });
 });
