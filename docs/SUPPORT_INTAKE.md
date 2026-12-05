@@ -5,7 +5,7 @@ L’interface web d’administration lit deux formulaires existants, sans les mo
 
 ## Déploiement
 
-1. Vérifier le lot Support, notamment la migration `20261204235000_support_tickets.sql` sur l’environnement prévu pour les tickets Supabase.
+1. Vérifier le lot Support, notamment la migration `20261205000835_support_tickets.sql` sur l’environnement prévu pour les tickets Supabase.
 2. Fournir côté Netlify la variable **`TB_NETLIFY_FORMS_READ_TOKEN`** en secret, scope **Functions**, contexte **Production uniquement**. Utiliser un accès serveur limité au strict nécessaire pour lire les soumissions de ce projet ; si aucun accès suffisamment limité n’est disponible, ne pas activer le pont et conserver l’accès via le tableau de bord Netlify. N’ajouter ni préfixe `VITE_` ni valeur dans le dépôt.
 3. Après déploiement, vérifier que seules les deux listes autorisées sont accessibles depuis un compte admin de démonstration. Vérifier un refus côté serveur avec un compte non-admin et une session absente ; les aperçus de PR ne doivent pas avoir accès aux vraies soumissions.
 4. Les deux formulaires publics, les inscriptions existantes et la liste Play Console ne changent pas. Aucun e-mail, export ou ajout automatique de testeur n’est déclenché.

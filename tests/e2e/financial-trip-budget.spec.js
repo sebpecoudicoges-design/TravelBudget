@@ -72,6 +72,8 @@ async function navigate(page, tab) {
 for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
   test(`wallet → Trip → budget → Analyse (${width}px, ${theme})`, async ({ page, baseURL }) => {
     test.setTimeout(60_000);
+    // The Today button must anchor to the fixture’s budget window, not the CI calendar.
+    await page.clock.setFixedTime(new Date('2026-10-21T13:00:00Z'));
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
     const scopedTables = {
