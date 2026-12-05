@@ -1,3 +1,4 @@
+import { canAccessTestCampaign } from '../../core/moduleAccessRules.js';
 import { createTestCampaignRepository } from '../../data/testCampaignRepository.js';
 import { buildCampaignState, filterCampaignModules, validateModuleCompletion } from './testCampaignRules.js';
 import { renderCampaignError, renderTestCampaign } from './testCampaignView.js';
@@ -209,6 +210,7 @@ function bind(root) {
 }
 
 export async function renderTestCampaignApp(reason = 'navigation') {
+  if (!canAccessTestCampaign(window.sbRole)) return;
   const root = globalThis.document.getElementById('testing-root');
   if (!root) return;
   bind(root);

@@ -87,11 +87,13 @@ for (const { width, theme, native, buildId, initialTransactions } of cases) {
       });
       expect(frames).toEqual(Array(7).fill(['grid', 'fixed', 2]));
       await expect(page.locator('#tab-dashboard')).toBeFocused();
+      await expect(nav.locator('#tab-testing')).toBeHidden();
       const colors = [];
-      for (const name of ['dashboard', 'transactions', 'subscriptions', 'analysis', 'assets', 'accounting', 'sport', 'nutrition', 'work', 'documents', 'inbox', 'help', 'trip', 'settings', 'testing']) {
+      for (const name of ['dashboard', 'transactions', 'subscriptions', 'analysis', 'assets', 'accounting', 'sport', 'nutrition', 'work', 'documents', 'inbox', 'help', 'trip', 'settings']) {
         const icon = nav.locator('#tab-' + name + ' .tab-icon');
         await expect(icon).toBeVisible();
-        await expect(icon.locator('use')).toHaveAttribute('href', '#tb-icon-' + name);
+        const symbol = name === 'trip' ? 'sharing' : name;
+        await expect(icon.locator('use')).toHaveAttribute('href', '#tb-icon-' + symbol);
         const computed = await icon.evaluate(el => {
           const style = getComputedStyle(el);
           return { background: style.backgroundColor, foreground: style.color, width: el.getBBox().width };

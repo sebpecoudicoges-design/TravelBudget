@@ -257,7 +257,7 @@ for (const built of [false, true]) test(`retries bridge ${entry} after a network
   expect(await page.evaluate(() => window.__bridgeTestCalls)).toBe(entry === 'assistantAiClient' ? 2 : 0);
 });
 
-test('opens standard modules but keeps administration and test tools role-gated', async ({ page }) => {
+test('opens standard modules, restricts administration, and keeps Tests paused for every role', async ({ page }) => {
   await page.goto('/?freeze=1');
   await expectBootShell(page);
   await page.evaluate(() => {
@@ -283,19 +283,56 @@ test('opens standard modules but keeps administration and test tools role-gated'
       await expect(page.locator('#view-validation')).not.toHaveClass(/hidden/);
       expect(await page.evaluate(() => window.activeView)).toBe('validation');
     }
-    if (role === 'test') await expect(page.locator('#tab-testing')).toBeVisible();
-    else {
-      await expect(page.locator('#tab-testing')).toBeHidden();
-      await page.evaluate(() => window.showView('testing'));
-      expect(await page.evaluate(() => window.activeView)).toBe('validation');
-    }
+    await expect(page.locator('#tab-testing')).toBeHidden();
+    await page.evaluate(() => window.showView('testing'));
+    expect(await page.evaluate(() => window.activeView)).toBe('validation');
   }
   await page.evaluate(() => { window.sbRole = 'admin'; window.syncTabsForRole(); });
-  for (const name of ['members', 'notifications', 'testing']) await expect(page.locator('#tab-' + name)).toBeVisible();
-  // The direct-route check also fails closed before the access bridge is available.
-  await page.evaluate(() => { window.sbRole = 'user'; window.TBModuleAccess = null; window.syncTabsForRole(); window.showView('notifications'); });
+  for (const name of ['members', 'notifications']) await expect(page.locator('#tab-' + name)).toBeVisible();
+  await expect(page.locator('#tab-testing')).toBeHidden();
+  await page.evaluate(() => window.showView('testing'));
+  expect(await page.evaluate(() => window.activeView)).toBe('validation');
+  await page.evaluate(() => window.setActiveTab('testing'));
+  await expect(page.locator('#view-testing')).toHaveClass(/hidden/);
+  // Both guarded paths still fail closed if the app access bridge is not available.
+  await page.evaluate(() => { window.TBModuleAccess = null; window.syncTabsForRole(); window.showView('testing'); });
+  expect(await page.evaluate(() => window.activeView)).toBe('validation');
+  await expect(page.locator('#tab-testing')).toBeHidden();
+  await page.evaluate(() => { window.sbRole = 'user'; window.syncTabsForRole(); window.showView('notifications'); });
   await expect(page.locator('#tab-notifications')).toBeHidden();
   expect(await page.evaluate(() => window.activeView)).toBe('validation');
+});
+
+for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) test(`Members keeps account controls but pauses tester changes at ${width}px in ${theme}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/?freeze=1');
+  await expectBootShell(page);
+  await page.evaluate(async theme => {
+    document.getElementById('auth-overlay').style.display = 'none';
+    document.getElementById('app-root').style.display = 'block';
+    document.body.classList.toggle('theme-dark', theme === 'dark');
+    window.sbRole = 'admin';
+    window.syncTabsForRole();
+    await window.tbLoadLegacyDomain('trip');
+    window.__tbTestRoleWrites = 0;
+    window.callEdge = async name => {
+      if (name === 'admin-list-users') return { users: [{ id: 'fixture-tester', email: 'test@example.test', role: 'test' }] };
+      if (name === 'admin-set-user-role') window.__tbTestRoleWrites += 1;
+      return {};
+    };
+    window.adminRefreshMobileNotifications = async () => {};
+    window.showView('members');
+  }, theme);
+  const member = page.locator('#admin-users-list');
+  await expect(member.getByText('test@example.test')).toBeVisible();
+  await expect(member.getByRole('button', { name: 'Vider compte' })).toBeVisible();
+  await expect(member.getByRole('button', { name: /testeur/i })).toHaveCount(0);
+  await page.evaluate(() => {
+    window.adminSetUserRole('fixture-tester', 'test');
+    window.adminSetUserRole('fixture-tester', 'user');
+  });
+  expect(await page.evaluate(() => window.__tbTestRoleWrites)).toBe(0);
+  await expect(page.locator('#admin-users-status')).toContainText('est désactivée');
 });
 
 test('keeps the public Project page premium and uncluttered at 1440px and 390px', async ({ page }) => {
@@ -318,7 +355,7 @@ test('keeps the public Project page premium and uncluttered at 1440px and 390px'
   await expect(page.getByRole('link', { name: "Essayer la démo" })).toBeVisible();
 });
 
-test('keeps the tester checklist usable at 390px in light and dark themes', async ({ page }) => {
+test('keeps the archived checklist component renderable at 390px in light and dark themes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?freeze=1');
   await expectBootShell(page);
@@ -327,7 +364,9 @@ test('keeps the tester checklist usable at 390px in light and dark themes', asyn
     document.getElementById('app-root').style.display = 'block';
     window.sbRole = 'test';
     window.syncTabsForRole();
-    window.setActiveTab('testing');
+    // Render the archived presentation in isolation; the real application route stays disabled.
+    document.getElementById('view-dashboard').classList.add('hidden');
+    document.getElementById('view-testing').classList.remove('hidden');
     const { renderTestCampaign } = await import('/src/features/testing/testCampaignView.js');
     document.getElementById('testing-root').innerHTML = renderTestCampaign({
       campaign: { id: 'campaign', title: 'Stabilisation', description: 'Validation module par module', app_version: '10.5.318' },

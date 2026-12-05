@@ -3239,6 +3239,7 @@
       .wrap > #view-assets,
       .wrap > #view-documents,
       .wrap > #view-help,
+      .wrap > #view-support,
       .wrap > #view-trip,
       .wrap > #view-members{
         grid-column:2;
@@ -3646,6 +3647,7 @@
     #tab-inbox { --tb-nav-icon-tone: #8a4d09; }
     #tab-notifications { --tb-nav-icon-tone: #633f89; }
     #tab-help { --tb-nav-icon-tone: #196853; }
+    #tab-support { --tb-nav-icon-tone: #246947; }
     #tab-trip { --tb-nav-icon-tone: #14658c; }
     #tab-settings { --tb-nav-icon-tone: #4c5066; }
     #tab-testing { --tb-nav-icon-tone: #8c225f; }
@@ -3887,6 +3889,7 @@
         <button type="button" id="tab-documents" class="tab" data-icon="📁" onclick="showView('documents')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-documents"></use></svg><span class="tab-label" data-t="nav.documents">Documents</span></button>
         <button type="button" id="tab-inbox" class="tab" data-icon="📥" onclick="showView('inbox')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-inbox"></use></svg><span class="tab-label tb-inbox-tab-label" data-t="nav.inbox">À traiter</span></button>
         <button type="button" id="tab-notifications" class="tab" style="display:none" data-icon="🔔" onclick="showView('notifications')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-notifications"></use></svg><span class="tab-label" data-t="nav.notifications">Notifications</span></button>
+        <button type="button" id="tab-support" class="tab" data-icon="📨" style="display:none" onclick="showView('support')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-inbox"></use></svg><span class="tab-label" data-t="nav.support">Support</span></button>
         <button type="button" id="tab-help" class="tab" data-icon="❓" onclick="showView('help')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-help"></use></svg><span class="tab-label" data-t="nav.help">Aide</span></button>
         <button type="button" id="tab-settings" class="tab" data-icon="⚙️" onclick="showView('settings')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-settings"></use></svg><span class="tab-label" data-t="nav.settings">Settings</span></button>
         <button type="button" id="tab-testing" class="tab" data-icon="🧪" style="display:none" onclick="showView('testing')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-testing"></use></svg><span class="tab-label" data-t="nav.testing">Tests</span></button>
@@ -3981,6 +3984,11 @@
       <!-- NOTIFICATIONS -->
       <div id="view-notifications" class="hidden">
         <div id="notifications-root"></div>
+      </div>
+
+      <!-- SUPPORT ADMIN -->
+      <div id="view-support" class="hidden">
+        <div id="support-admin-root" class="card"></div>
       </div>
 
       <!-- ANALYSIS -->
