@@ -499,9 +499,6 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir el tutorial Primeros pasos" : lang() === "en" ? "Open the First steps tutorial" : "Ouvrir le tutoriel Premiers pas"}</button>
-          <button class="btn" type="button" data-tour-mode="transactions">${spanish ? "Transacciones" : "Transactions"}</button>
-          <button class="btn" type="button" data-tour-mode="analysis">${spanish ? "Análisis" : lang() === "en" ? "Analysis" : "Analyse"}</button>
-          <button class="btn" type="button" data-tour-mode="documents">${spanish ? "Documentos" : "Documents"}</button>
         </div>
       </div>`;
     box.addEventListener("click", (ev) => {

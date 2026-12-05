@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ serviceWorkers: 'block' });
+test('project and signed-out app share What’s Left branding without changing onboarding links', async ({ page, request }) => {
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  for (const lang of ['fr', 'en', 'es']) {
+    await page.goto('/projet.html?lang=' + lang);
+    await expect(page).toHaveTitle(/^What’s Left/);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.getByRole('combobox')).toHaveCount(1);
+    await expect(page.locator('#project-language')).toBeVisible();
+    await expect(page.locator('#project-language')).toHaveValue(lang);
+    await expect(page.locator('#project-language option')).toHaveText(['Français', 'English', 'Español']);
+    await expect(page.locator('header .brand')).toContainText('What’s Left');
+    await expect.poll(() => page.locator('header .brand img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('[data-i18n="landing.web"]')).toHaveAttribute('href', '/');
+    await expect(page.locator('form[name="travelbudget-alpha"]')).toHaveCount(1);
+    await expect(page.locator('[data-i18n="alpha.join"]')).toHaveAttribute('href', 'https://play.google.com/apps/testing/fr.pecloud.travelbudget');
+    await expect(page.locator('#apk-download')).toHaveAttribute('href', /travelbudget-10\.5\.407.*\.apk$/);
+  }
+  await page.locator('[data-i18n="landing.web"]').click();
+  await expect(page).toHaveTitle('What’s Left');
+  await expect(page.locator('#auth-overlay')).toContainText('What’s Left');
+  await expect.poll(() => page.locator('#auth-overlay img[src="/pwa-icon.svg"]').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest).toMatchObject({ name: 'What’s Left', short_name: 'What’s Left', start_url: '/', scope: '/' });
+  expect(await (await request.get('/pwa-icon.svg')).text()).toBe(await (await request.get('/whats-left/mark.svg')).text());
+});

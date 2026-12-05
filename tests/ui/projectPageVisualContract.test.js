@@ -21,7 +21,7 @@ describe('public project page visual contract', () => {
     expect(page).toContain(':root[data-theme-resolved="dark"] .control-card');
     expect(page).toContain(':root[data-theme-resolved="dark"] .release-spotlight');
     expect(page).toContain(':root[data-theme-resolved="dark"] .mock-side');
-    expect(page).toContain(':root[data-theme-resolved="dark"] .lang-btn.active');
+    expect(page).toContain(':root[data-theme-resolved="dark"] .project-language');
     expect(page).toContain('@media (max-width: 620px)');
   });
 
@@ -59,8 +59,9 @@ describe('public project page visual contract', () => {
     expect(page).toContain('class="tb-product-shot"');
     expect(page).toContain('class="btn primary web-cta" href="/"');
     expect(page).toContain('href="/" data-i18n="landing.web"');
-    expect(page).toContain('src="/flag-fr.svg"');
-    expect(page).toContain('src="/flag-en.svg"');
+    expect(page).toContain('<option value="fr" lang="fr">Français</option>');
+    expect(page).toContain('<option value="en" lang="en">English</option>');
+    expect(page).toContain('<option value="es" lang="es">Español</option>');
     expect(read('public/project-alpha.css')).toContain('.nav-actions > .web-cta');
     expect(page).toContain('data-i18n="status.release"');
     expect(page).toContain('id="alpha-fermee"');
@@ -72,7 +73,7 @@ describe('public project page visual contract', () => {
     expect(styles).toContain('/* 10.5.359 — Project page hierarchy and responsive first fold. */');
     expect(styles).toContain('.hero-status {');
     expect(styles).toContain('.nav-actions > .btn { display: none; }');
-    expect(styles).toContain('.floating-lang { display: none; }');
+    expect(page).not.toContain('floating-lang');
   });
 
   it('opens one focused Project page retest for 10.5.359', () => {

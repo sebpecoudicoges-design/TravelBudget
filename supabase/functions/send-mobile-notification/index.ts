@@ -170,9 +170,11 @@ function fcmBody(token: string, payload: Required<Pick<PushPayload, "title" | "b
       data,
       android: {
         priority: "HIGH",
+        ...(isAnnouncement ? { restricted_package_name: "fr.pecloud.travelbudget" } : {}),
         notification: {
           channel_id: "travelbudget",
-          ...(isAnnouncement ? { tag: notificationKey } : { click_action: "OPEN_TRAVELBUDGET" }),
+          // Let FCM open the default launcher on both old and new Android builds.
+          ...(isAnnouncement ? { tag: notificationKey } : {}),
         },
       },
     },
@@ -258,7 +260,7 @@ Deno.serve(async (req: Request) => {
 
     let tokenQuery = adminClient.from("mobile_push_tokens").select("id,token")
       .eq("user_id", targetUserId).is("revoked_at", null);
-    if (isAnnouncement) tokenQuery = tokenQuery.eq("platform", "android");
+    if (isAnnouncement) tokenQuery = tokenQuery.eq("platform", "android").eq("installation_source", "google_play");
     const { data: tokens, error: tokenError } = await tokenQuery.order("last_seen_at", { ascending: false }).limit(20);
 
     if (tokenError) throw tokenError;
@@ -293,7 +295,7 @@ Deno.serve(async (req: Request) => {
       results.push({ id: row.id, ok: resp.ok, status: resp.status, result });
 
       const msg = JSON.stringify(result || {});
-      if (!resp.ok && /UNREGISTERED|INVALID_ARGUMENT|registration-token-not-registered/i.test(msg)) {
+      if (!resp.ok && (isAnnouncement ? /UNREGISTERED|registration-token-not-registered/i : /UNREGISTERED|INVALID_ARGUMENT|registration-token-not-registered/i).test(msg)) {
         await adminClient
           .from("mobile_push_tokens")
           .update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })

@@ -43,8 +43,8 @@
       "common.no": "Non",
       "common.supabase_unavailable": "Client Supabase indisponible.",
       "common.invalid_choice": "Choix invalide.",
-      "app.title": "TravelBudget",
-      "app.subtitle": "Outil de suivi de budget pendant tes voyages",
+      "app.title": "What’s Left",
+      "app.subtitle": "Ton budget au quotidien, en voyage comme à la maison.",
       "top.theme": "Theme",
       "top.update_rates": "Mettre a jour les taux",
 
@@ -1015,7 +1015,7 @@
       "recurring.help.weekly": "Toutes les X semaines, le jour choisi.",
       "recurring.help.monthly": "Tous les X mois, au jour du mois choisi.",
       "recurring.help.tracking": "Crée seulement l’abonnement. Tu rattacheras ensuite les paiements depuis Transactions.",
-      "recurring.help.automatic": "TravelBudget génère les échéances selon le montant et le rythme indiqués.",
+      "recurring.help.automatic": "What’s Left génère les échéances selon le montant et le rythme indiqués.",
       "recurring.help.yearly": "Tous les X ans, ? partir de la date de d?but.",
       "recurring.weekday.mon": "Lundi",
       "recurring.weekday.tue": "Mardi",
@@ -1147,34 +1147,24 @@
   function applyLangSwitchUI() {
     try {
       const lang = getLang();
-      const selector = document.getElementById("tbSettingsLanguage");
-      if (selector) selector.value = lang;
-      document.querySelector(".lang-switch")?.setAttribute("aria-label", t("app.lang"));
+      for (const id of ["tbHeaderLanguage", "tbSettingsLanguage"]) {
+        const selector = document.getElementById(id);
+        if (!selector) continue;
+        selector.value = lang;
+        if (id === "tbHeaderLanguage") selector.setAttribute("aria-label", t("app.lang"));
+      }
       const flag = document.getElementById("tbSettingsLanguageFlag");
       if (flag) flag.setAttribute("src", "/flag-" + lang + ".svg");
-      for (const code of SUPPORTED_LANGS) {
-        const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
-        if (!button) continue;
-        button.classList.toggle("is-active", lang === code);
-        button.setAttribute("aria-pressed", String(lang === code));
-      }
     } catch (_) {}
   }
 
   function bindLangSwitch() {
-    try {
-      const selector = document.getElementById("tbSettingsLanguage");
-      if (selector && !selector.__tbBound) {
-        selector.__tbBound = true;
-        selector.addEventListener("change", () => window.tbSetLang(selector.value).then(applyLangSwitchUI));
-      }
-      for (const code of SUPPORTED_LANGS) {
-        const button = document.getElementById("tbLang" + code[0].toUpperCase() + code.slice(1));
-        if (!button || button.__tbBound) continue;
-        button.__tbBound = true;
-        button.addEventListener("click", () => window.tbSetLang(code));
-      }
-    } catch (_) {}
+    for (const id of ["tbHeaderLanguage", "tbSettingsLanguage"]) {
+      const selector = document.getElementById(id);
+      if (!selector || selector.__tbBound) continue;
+      selector.__tbBound = true;
+      selector.addEventListener("change", () => window.tbSetLang(selector.value).then(applyLangSwitchUI));
+    }
   }
 
   window.TB_LANG = getLang();

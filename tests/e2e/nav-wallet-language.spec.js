@@ -66,7 +66,9 @@ for (const width of [1440, 390]) {
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-    await page.locator('#tbLangFr').click();
+    const language = page.locator('#tbHeaderLanguage');
+    await expect(language.locator('option')).toHaveText(['Français', 'English', 'Español']);
+    await language.selectOption('fr');
     await checkNav(['Vue d’ensemble', 'Finances', 'Quotidien', 'Ressources'], 'Abonnements', 'À traiter');
     await addTransaction.click();
     await expect(transactionDialog.locator('#m-label')).toHaveValue('');

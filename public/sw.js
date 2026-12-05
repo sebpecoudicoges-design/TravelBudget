@@ -1,6 +1,6 @@
-const TB_SW_VERSION = "travelbudget-pwa-10.5.406";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-spanish-localization-r1-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-spanish-localization-r1-runtime`;
+const TB_SW_VERSION = "travelbudget-pwa-10.5.407";
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-whats-left-brand-r1-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-whats-left-brand-r1-runtime`;
 
 const APP_SHELL = [
   "/",

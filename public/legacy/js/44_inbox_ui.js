@@ -105,7 +105,7 @@
       const buckets = NOTIF_STATE.buckets || {};
       const rows = Object.values(buckets)
         .flatMap((bucket) => Array.isArray(bucket?.items) ? bucket.items : [])
-        .filter((row) => !isNotificationRead(row));
+        .filter((row) => (row?.source !== "admin_announcement" || row.actor === window.sbUser?.id) && !isNotificationRead(row));
       let host = document.getElementById('tb-notification-center');
       if(!host){
         host = document.createElement('div');
@@ -119,6 +119,7 @@
         host.querySelector('#tb-notification-button')?.addEventListener('click', () => {
           const panel = document.getElementById('tb-notification-panel');
           if(panel) panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+          if(panel?.style.display === 'block') void refreshAnnouncementNotifications();
         });
       }
       const total = rows.length;
@@ -135,7 +136,9 @@
           btn.addEventListener('click', () => {
             const row = rows[Number(btn.getAttribute('data-notification-idx') || 0)];
             markNotificationRead(row);
-            if(row?.view && typeof window.showView === 'function') window.showView(row.view);
+            if (row?.source === "admin_announcement" && row.actor === window.sbUser?.id) {
+              void openRecipientAnnouncementDialog(row.id);
+            } else if(row?.view && typeof window.showView === 'function') window.showView(row.view);
             else if(row?.href) window.location.href = row.href;
             panel.style.display = 'none';
             syncNotificationCenter();
@@ -154,6 +157,41 @@
       syncNotificationCenter();
     } catch(_) {}
   };
+  const ANNOUNCEMENT_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+  let announcementScope = "", announcementLastFetch = 0, announcementAttempt = 0;
+  function announcementNotificationKey(id, actor) { return `announcement:${actor}:${id}`; }
+
+  async function refreshAnnouncementNotifications() {
+    const actor = window.sbUser?.id || "";
+    const c = client();
+    if (actor !== announcementScope) {
+      announcementScope = actor;
+      announcementLastFetch = 0;
+      announcementAttempt++;
+      window.tbSetNotificationBucket("announcements", []);
+    }
+    if (!actor || !c?.rpc || document.body.classList.contains("tb-auth-visible") || navigator.onLine === false) return;
+    if (Date.now() - announcementLastFetch < 120_000) return;
+    announcementLastFetch = Date.now();
+    const request = ++announcementAttempt;
+    try {
+      const { data, error } = await c.rpc("list_my_announcements");
+      if (error || request !== announcementAttempt || actor !== window.sbUser?.id
+        || document.body.classList.contains("tb-auth-visible")) return;
+      window.tbSetNotificationBucket("announcements", (Array.isArray(data) ? data : [])
+        .filter(row => ANNOUNCEMENT_UUID.test(row?.id || "")).map(row => ({
+          source:"admin_announcement", id:row.id, actor, title:row.title, body:row.body,
+          notificationKey:announcementNotificationKey(row.id, actor),
+        })));
+    } catch (_) {}
+  }
+  function clearAnnouncementNotificationScope() {
+    announcementScope = "";
+    announcementLastFetch = 0;
+    announcementAttempt++;
+    window.tbSetNotificationBucket("announcements", []);
+  }
+
   window.tbSyncNotificationCenter = syncNotificationCenter;
   window.tbMarkNotificationRead = markNotificationRead;
   window.tbClearAllNotifications = clearAllNotifications;
@@ -285,10 +323,18 @@
     const user = await currentAuthUser();
     const cleanToken = String(token || '').trim();
     if (!c?.from || !user?.id || !cleanToken) return false;
+    // No platform or locale inference: only the native installation check can opt this token in.
+    let source = null;
+    try {
+      const distribution = await window.Capacitor?.Plugins?.TravelBudgetDistribution?.inspect?.();
+      if (["google_play", "other"].includes(distribution?.source)) source = distribution.source;
+    } catch (_) {}
+    if ((await currentAuthUser())?.id !== user.id) return false;
     const payload = {
       user_id: user.id,
       token: cleanToken,
       platform: 'android',
+      ...(source ? { installation_source: source } : {}),
       device_label: navigator.userAgent ? String(navigator.userAgent).slice(0, 180) : 'Android',
       app_version: window.TB_VERSION || window.__TB_BUILD || null,
       revoked_at: null,
@@ -317,8 +363,8 @@
         if (PushNotifications.createChannel) {
           await PushNotifications.createChannel({
             id: 'travelbudget',
-            name: 'TravelBudget',
-            description: 'Notifications TravelBudget',
+            name: 'What’s Left',
+            description: 'Notifications What’s Left',
             importance: 5,
             visibility: 1,
           });
@@ -367,8 +413,8 @@
       if (LocalNotifications.createChannel) {
         await LocalNotifications.createChannel({
           id: 'travelbudget',
-          name: 'TravelBudget',
-          description: 'Notifications TravelBudget',
+          name: 'What’s Left',
+          description: 'Notifications What’s Left',
           importance: 5,
           visibility: 1,
           sound: 'default',
@@ -798,19 +844,26 @@
     return json;
   }
 
-  async function openRecipientAnnouncementDialog() {
+  async function openRecipientAnnouncementDialog(announcementId) {
+    const id = typeof announcementId === "string" && ANNOUNCEMENT_UUID.test(announcementId) ? announcementId : null;
     const actor = window.sbUser?.id;
     const c = client();
     if (!actor || !c?.rpc || document.body.classList.contains("tb-auth-visible")) return;
-    if (document.getElementById("tb-recipient-announcements")) return;
+    const existing = document.getElementById("tb-recipient-announcements");
+    if (existing) {
+      if (!id || existing.dataset.announcementId === id) return;
+      existing.close();
+      existing.remove();
+    }
     const language = inboxLang().slice(0, 2);
     const t = (fr, en, es) => ({ fr, en, es }[language] || fr);
     const dialog = document.createElement("dialog");
     dialog.id = "tb-recipient-announcements";
+    if (id) dialog.dataset.announcementId = id;
     dialog.className = "tb-support-draft";
     dialog.setAttribute("aria-labelledby", "tb-recipient-announcements-title");
     dialog.innerHTML = `
-      <h3 id="tb-recipient-announcements-title">${esc(t("Annonces TravelBudget", "TravelBudget announcements", "Avisos de TravelBudget"))}</h3>
+      <h3 id="tb-recipient-announcements-title">${esc(t("Annonces What’s Left", "What’s Left announcements", "Avisos de What’s Left"))}</h3>
       <div data-recipient-announcement-list role="status"></div>
       <div data-recipient-announcement-android hidden>
         <label class="tb-support-optin"><input type="checkbox"><span>${esc(t("Recevoir les annonces en alerte Android", "Receive announcements as Android alerts", "Recibir avisos como alertas de Android"))}</span></label>
@@ -857,7 +910,7 @@
           }
           if (!active()) return;
           status.textContent = !wanted ? t("Alertes désactivées.", "Alerts disabled.", "Alertas desactivadas.")
-            : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans TravelBudget.", "Saved, but system alerts are turned off in TravelBudget.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
+            : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans What’s Left.", "Saved, but system alerts are turned off in What’s Left.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
             : granted ? t("Préférence enregistrée et autorisation Android accordée.", "Saved. Android permission granted.", "Guardado. Permiso de Android concedido.")
             : t("Préférence enregistrée, autorisation Android non confirmée. Vérifie les réglages Android.", "Saved, but Android permission is not confirmed. Check Android settings.", "Guardado, pero el permiso de Android no se ha confirmado. Revisa los ajustes de Android.");
         } catch (_) {
@@ -869,15 +922,23 @@
     }
 
     try {
-      const { data, error } = await c.rpc("list_my_announcements");
+      const { data, error } = id
+        ? await c.rpc("get_my_announcement", { p_id: id })
+        : await c.rpc("list_my_announcements");
       if (!active()) return close();
       if (error) throw error;
       list.textContent = "";
       if (!Array.isArray(data) || !data.length) {
-        list.textContent = t("Aucune annonce pour ton compte.", "No announcements for your account.", "No hay avisos para tu cuenta.");
+        list.textContent = id
+          ? t("Cette annonce n’est plus disponible pour ton compte.", "This announcement is no longer available for your account.", "Este aviso ya no está disponible para tu cuenta.")
+          : t("Aucune annonce pour ton compte.", "No announcements for your account.", "No hay avisos para tu cuenta.");
         return;
       }
-      for (const row of data.slice(0,40)) {
+      if (id && data.some(row => row.id === id)) {
+        markNotificationRead({notificationKey:announcementNotificationKey(id, actor)});
+        syncNotificationCenter();
+      }
+      for (const row of (id ? data.filter(row => row.id === id) : data).slice(0,40)) {
         const card = document.createElement("article");
         card.className = "card";
         const heading = document.createElement("h4");
@@ -1841,6 +1902,7 @@
 
   function inboxViewApi(){
     return {
+      lang: inboxLang().slice(0, 2),
       escapeHTML: esc,
       translate: tr,
       formatDateTime: fmtDateTime,
@@ -1887,6 +1949,11 @@
       api: inboxViewApi(),
     }) || '';
 
+    const announcements = el.querySelector("[data-inbox-announcements]");
+    if (announcements) {
+      announcements.hidden = !window.sbUser?.id;
+      announcements.onclick = () => { void openRecipientAnnouncementDialog(); };
+    }
     const statusEl = document.getElementById('inbox-status-filter');
     if(statusEl) statusEl.onchange = () => { CACHE.status = statusEl.value; loadInbox().catch(showError); };
     const searchEl = document.getElementById('inbox-search');
@@ -1970,6 +2037,7 @@
 
   function renderInbox(reason){
     ensureView();
+    void refreshAnnouncementNotifications();
     return loadInbox(reason).catch(showError);
   }
 
@@ -2035,6 +2103,12 @@
     } catch(_) {}
     refreshInboxTabBadge();
     syncPreferenceDrivenNotifications();
+    void refreshAnnouncementNotifications();
+    window.addEventListener("tb:auth_scope_changed", () => { clearAnnouncementNotificationScope(); void refreshAnnouncementNotifications(); });
+    window.addEventListener("tb:nav-suspend", clearAnnouncementNotificationScope);
+    window.addEventListener("tb:auth-ready", () => { void refreshAnnouncementNotifications(); });
+    window.addEventListener("online", () => { announcementLastFetch = 0; void refreshAnnouncementNotifications(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshAnnouncementNotifications(); });
     setTimeout(() => {
       try { initMobilePushNotifications(); } catch(_) {}
     }, 2000);

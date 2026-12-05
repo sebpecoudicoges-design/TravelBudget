@@ -47,6 +47,7 @@ Deno.serve(async (req) => {
       .from("profiles")
       .update({ role })
       .eq("id", targetUserId)
+      .neq("role", "admin")
       .select("id,email,role")
       .maybeSingle();
     if (error) throw error;

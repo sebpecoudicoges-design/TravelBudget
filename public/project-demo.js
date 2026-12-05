@@ -11,7 +11,7 @@
   let stage = 0;
 
   function render() {
-    const lang = document.documentElement.lang === 'en' ? 'en-NZ' : 'fr-FR';
+    const lang = {fr:'fr-FR',en:'en-NZ',es:'es-ES'}[document.documentElement.lang] || 'fr-FR';
     const format = new Intl.NumberFormat(lang, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const money = (cents) => `${format.format(cents / 100)} NZD`;
     const share = paidCents / 2; // Only whole NZD can be entered; both shares are exact in cents.

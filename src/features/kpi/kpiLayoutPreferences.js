@@ -1,21 +1,24 @@
 const keyPrefix = 'travelbudget_kpi_layout_v1';
 const scopes = new WeakMap();
 const layouts = new WeakMap();
+const steeringIds = ['steering-decision','steering-budget','steering-balance','steering-break','steering-days'];
+const steeringLabels = { fr: ['Pilotage', 'Recommandation'], en: ['Steering', 'Recommendation'], es: ['Panel de control', 'Recomendación'] };
 const mobilePlacementLabels = {
   fr: ['Au-dessus du suivi budget', 'Au-dessus du suivi budget pour'],
   en: ['Above budget tracking', 'Above budget tracking for'],
   es: ['Sobre el seguimiento del presupuesto', 'Sobre el seguimiento del presupuesto para'],
 };
 const translations = {
-  fr: ['Personnaliser', 'Personnaliser les KPI', 'Décochez un indicateur pour le masquer. Utilisez les flèches ou, sur ordinateur, la poignée pour le déplacer.', 'Vue d’ensemble', 'Au-dessus de Pilotage', 'Rétablir', 'Terminer', 'Monter', 'Descendre', 'Affichage rétabli', 'Position', 'Suivi du budget', 'Disponible', 'Budget', 'Dépenses imputées', 'Détail des dépenses', 'Aucun budget sur ces dates.', 'Taux de change indisponible', 'Aucune dépense imputée.', 'Cash'],
-  en: ['Customize', 'Customize KPIs', 'Clear a checkbox to hide an indicator. Use the arrows or, on desktop, the drag handle to move it.', 'Overview', 'Above Steering', 'Reset', 'Done', 'Move up', 'Move down', 'Layout reset', 'Position', 'Budget tracking', 'Available', 'Budget', 'Budgeted spending', 'Spending details', 'No budget for these dates.', 'Exchange rate unavailable', 'No spending allocated.', 'Cash'],
-  es: ['Personalizar', 'Personalizar indicadores', 'Desmarca un indicador para ocultarlo. Usa las flechas o, en el ordenador, arrastra el control para moverlo.', 'Vista general', 'Sobre el panel de control', 'Restablecer', 'Listo', 'Subir', 'Bajar', 'Diseño restablecido', 'Posición', 'Seguimiento del presupuesto', 'Disponible', 'Presupuesto', 'Gastos imputados', 'Detalle de gastos', 'No hay presupuesto para estas fechas.', 'Tipo de cambio no disponible', 'No hay gastos imputados.', 'Efectivo'],
+  fr: ['Personnaliser', 'Personnaliser les KPI', 'Décochez un indicateur pour le masquer. Utilisez les flèches ou, sur ordinateur, la poignée pour le déplacer.', 'Vue d’ensemble', 'Rétablir', 'Terminer', 'Monter', 'Descendre', 'Affichage rétabli', 'Position', 'Suivi du budget', 'Disponible', 'Budget', 'Dépenses imputées', 'Détail des dépenses', 'Aucun budget sur ces dates.', 'Taux de change indisponible', 'Aucune dépense imputée.', 'Cash'],
+  en: ['Customize', 'Customize KPIs', 'Clear a checkbox to hide an indicator. Use the arrows or, on desktop, the drag handle to move it.', 'Overview', 'Reset', 'Done', 'Move up', 'Move down', 'Layout reset', 'Position', 'Budget tracking', 'Available', 'Budget', 'Budgeted spending', 'Spending details', 'No budget for these dates.', 'Exchange rate unavailable', 'No spending allocated.', 'Cash'],
+  es: ['Personalizar', 'Personalizar indicadores', 'Desmarca un indicador para ocultarlo. Usa las flechas o, en el ordenador, arrastra el control para moverlo.', 'Vista general', 'Restablecer', 'Listo', 'Subir', 'Bajar', 'Diseño restablecido', 'Posición', 'Seguimiento del presupuesto', 'Disponible', 'Presupuesto', 'Gastos imputados', 'Detalle de gastos', 'No hay presupuesto para estas fechas.', 'Tipo de cambio no disponible', 'No hay gastos imputados.', 'Efectivo'],
 };
 
 export function kpiLayoutLabels(language) {
-  const [open, title, hint, overview, periods, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash] = translations[language] || translations.fr;
+  const [open, title, hint, overview, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash] = translations[language] || translations.fr;
   const [aboveBudget, aboveBudgetFor] = mobilePlacementLabels[language] || mobilePlacementLabels.fr;
-  return { aboveBudget, aboveBudgetFor, open, title, hint, overview, periods, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash };
+  const [steering, recommendation] = steeringLabels[language] || steeringLabels.fr;
+  return { aboveBudget, aboveBudgetFor, open, title, hint, overview, periods: budgetTitle, steering, recommendation, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash };
 }
 
 function approvedSequence(saved, defaults) {
@@ -49,6 +52,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
     cards.set(node.dataset.tbKpiId, node);
     return node.dataset.tbKpiId;
   })]));
+  defaults.steering = steeringIds;
   let raw;
   try { raw = JSON.parse(storage?.getItem(key) || 'null'); } catch {}
   let prefs = normalizeKpiLayout(raw, defaults);
@@ -74,11 +78,12 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
       let next = null;
       for (const id of [...order].reverse()) {
         const node = cards.get(id);
+        if (!node) continue;
         node.hidden = hidden.has(id);
         if (node.parentElement !== host || node.nextElementSibling !== next) host.insertBefore(node, next);
         next = node;
       }
-      host.hidden = order.every(id => hidden.has(id));
+      host.hidden = order.every(id => !cards.has(id) || hidden.has(id));
     };
     const canMoveAbove = group => group === 'overview' || group === 'cash';
     const first = Object.entries(prefs.order).flatMap(([group, order]) =>
@@ -87,6 +92,8 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
     for (const [group, order] of Object.entries(prefs.order)) {
       place(hosts[group], canMoveAbove(group) ? order.filter(id => !mobileOrder.includes(id)) : order);
     }
+    const steering = root.querySelector("[data-kpi-steering]");
+    if (steering && hosts.steering) steering.hidden = hosts.steering.hidden;
   }
   function makeButton(text, name, disabled, handler) {
     const button = doc.createElement('button');
@@ -102,6 +109,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
     const order = prefs.order[group];
     const index = order.indexOf(from);
     if (index < 0 || to < 0 || to >= order.length || to === index) return;
+    if (!cards.has(order[to])) return;
     order.splice(index, 1);
     order.splice(to, 0, from);
     apply(); save(); renderSettings();
@@ -111,7 +119,8 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
   }
   function renderSettings() {
     settings.replaceChildren();
-    for (const [group, order] of Object.entries(prefs.order)) {
+    for (const [group, saved] of Object.entries(prefs.order)) {
+      const order = saved.filter(id => cards.has(id));
       if (!order.length) continue;
       const field = doc.createElement('fieldset');
       field.className = 'tb-kpi-setting-group';
@@ -152,7 +161,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
             event.preventDefault();
             const from = drag.id;
             drag = null;
-            move(group, from, index, 0);
+            move(group, from, saved.indexOf(id), 0);
           });
           row.append(grip);
         }
@@ -169,8 +178,8 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
           row.append(placement);
         }
         if (order.length > 1) {
-          const up = makeButton('↑', labels.up + ' : ' + name, index === 0, () => move(group, id, index - 1, -1));
-          const down = makeButton('↓', labels.down + ' : ' + name, index === order.length - 1, () => move(group, id, index + 1, 1));
+          const up = makeButton('↑', labels.up + ' : ' + name, index === 0, () => move(group, id, saved.indexOf(order[index - 1]), -1));
+          const down = makeButton('↓', labels.down + ' : ' + name, index === order.length - 1, () => move(group, id, saved.indexOf(order[index + 1]), 1));
           up.dataset.direction = '-1';
           down.dataset.direction = '1';
           row.append(up, down);

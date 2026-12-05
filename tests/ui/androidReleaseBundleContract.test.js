@@ -25,8 +25,8 @@ describe('Android release bundle contract', () => {
     expect(manifest).toMatch(/<application\b[^>]*android:label="@string\/app_name"/);
     expect(manifest).toMatch(/<activity\b[^>]*android:label="@string\/title_activity_main"[^>]*>[\s\S]*?android.intent.category.LAUNCHER/);
     for (const name of ['app_name', 'title_activity_main']) {
-      expect(playStrings).toContain(`<string name="${name}">TravelBudget</string>`);
-      expect(directStrings).toContain(`<string name="${name}">TravelBudget APK</string>`);
+      expect(playStrings).toContain(`<string name="${name}">What’s Left</string>`);
+      expect(directStrings).toContain(`<string name="${name}">What’s Left APK</string>`);
     }
   });
 

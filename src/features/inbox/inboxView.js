@@ -291,6 +291,7 @@ export function renderInboxShell({
               <option value="all" ${selected('all')}>${escapeHTML(tr('Tous', 'All'))}</option>
             </select>
             <input id="inbox-search" value="${escapeHTML(search)}" placeholder="${escapeHTML(tr('Rechercher...', 'Search...'))}">
+            <button type="button" class="btn" data-inbox-announcements hidden>${escapeHTML(api.lang === 'es' ? 'Avisos recibidos' : tr('Annonces reçues', 'Received announcements'))}</button>
             <button type="button" id="inbox-refresh" class="btn">${escapeHTML(tr('Actualiser', 'Refresh'))}</button>
           </div>
         </div>

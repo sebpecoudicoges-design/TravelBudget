@@ -18,7 +18,7 @@ const staticAria=['.guide-return','#tape','#story','#cal-prev','#cal-next'];
 const originalText=Object.fromEntries(staticText.map(selector=>[selector,document.querySelector(selector).textContent]));
 const originalAria=Object.fromEntries(staticAria.map(selector=>[selector,document.querySelector(selector).getAttribute('aria-label')]));
 const originalTitle=document.title;
-const languageGroup=document.querySelector('.guide-language');
+const languageGroup=document.getElementById('tbGuideLanguage');
 const languageLabel={fr:'Langue',en:'Language',es:'Idioma'};
 const yearLabel={fr:'Année',en:'Year',es:'Año'};
 function translateChrome(){
@@ -28,7 +28,7 @@ function translateChrome(){
  for(const selector of staticAria) document.querySelector(selector).setAttribute('aria-label',dictionary?.aria[selector]||originalAria[selector]);
  document.querySelector('#cal-year-wrap').firstChild.textContent=yearLabel[language];
  languageGroup.setAttribute('aria-label',languageLabel[language]);
- for(const button of languageGroup.querySelectorAll('[data-guide-language]')) button.setAttribute('aria-pressed',String(button.dataset.guideLanguage===language));
+ languageGroup.value=language;
 }
 const q=(id)=>document.getElementById(id), main=q('main'), story=q('story');
 const key='travelbudget-first-steps-demo-v1';
@@ -584,13 +584,13 @@ main.addEventListener('click',e=>{
  }
 });
 let languageChange=0;
-languageGroup.addEventListener('click',async event=>{
- const code=event.target.closest('[data-guide-language]')?.dataset.guideLanguage;
+languageGroup.addEventListener('change',async event=>{
+ const code=event.target.value;
  if(!Object.hasOwn(locales,code))return;
  const change=++languageChange;
  if(code===language)return;
  let next=null;
- try{if(Object.hasOwn(translations,code))next=await translations[code]();}catch{return;}
+ try{if(Object.hasOwn(translations,code))next=await translations[code]();}catch{if(change===languageChange)languageGroup.value=language;return;}
  if(change!==languageChange)return;
  // Capture current edits only in memory, including profile fields. No save or reload.
  const form=main.querySelector('form');
