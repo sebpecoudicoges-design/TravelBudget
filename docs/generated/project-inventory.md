@@ -1,5 +1,5 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `5295a0ebee50ed28c50085555369b24679dc7896`
+> Commit analysé : `e273ef9e258397bffd644c86be4b8f5456e8424e`
 > Empreinte du snapshot : `066968966e90f0035b09722055538e099612dde51197f6f0d3c98ebed732ee6b`
 > Généré le : `2026-12-05T00:10:44.307Z`
 
