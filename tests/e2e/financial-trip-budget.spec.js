@@ -72,8 +72,6 @@ async function navigate(page, tab) {
 for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
   test(`wallet → Trip → budget → Analyse (${width}px, ${theme})`, async ({ page, baseURL }) => {
     test.setTimeout(60_000);
-    // The Today button must anchor to the fixture’s budget window, not the CI calendar.
-    await page.clock.setFixedTime(new Date('2026-10-21T13:00:00Z'));
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
     const scopedTables = {
@@ -99,6 +97,8 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
 
     const budget = page.locator('#daily-budget-container');
     await budget.locator('#db-today').click();
+    // The fixture's today is October 24; the allocations are in the previous window.
+    await budget.locator('#db-prev').click();
     for (const date of ['2026-10-21', '2026-10-22', '2026-10-23']) {
       const day = budget.locator('.day').filter({ hasText: date });
       await expect(day.locator('.row b').first()).toHaveText('−10 EUR');
