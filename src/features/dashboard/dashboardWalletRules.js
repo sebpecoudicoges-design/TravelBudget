@@ -1,3 +1,5 @@
+import { normalizeCardNetwork } from './walletCardNetwork.js';
+
 export const WALLET_TYPES = Object.freeze(['cash', 'bank', 'card', 'savings', 'other']);
 const LABELS = { cash: 'Cash (espèces)', bank: 'Banque', card: 'Carte', savings: 'Épargne', other: 'Autre' };
 const ok = (value) => ({ ok: true, value });
@@ -35,6 +37,20 @@ export function walletTypeLabel(type, translate) {
   return LABELS[value] || LABELS.other;
 }
 
+function readCardNetwork(input, type) {
+  if (input === undefined) return undefined;
+  return type === 'card' ? normalizeCardNetwork(input) : null;
+}
+
+function readBlockedBalance(value, type) {
+  if (value === undefined) return undefined;
+  if (type !== 'savings') return 0;
+  const raw = String(value ?? '').trim().replace(',','.');
+  if (!raw) return 0;
+  if (!/^\d{1,12}(?:\.\d{1,4})?$/.test(raw)) return NaN;
+  return Number(raw);
+}
+
 export function validateWalletCreateInput(input = {}) {
   const name = String(input.name || '').trim();
   if (!name) return err('Nom requis.');
@@ -49,7 +65,10 @@ export function validateWalletCreateInput(input = {}) {
   const balance = Number(String(input.balance ?? '0').replace(',', '.').trim());
   if (!Number.isFinite(balance)) return err('Solde invalide.');
 
-  return ok({ name, currency, type, balance });
+  const blockedBalance = readBlockedBalance(input.blockedBalance,type);
+  if (Number.isNaN(blockedBalance)) return err('wallet.blocked.invalid');
+  const cardNetwork = readCardNetwork(input.cardNetwork, type);
+  return ok({ name,currency,type,balance,...(cardNetwork!==undefined?{cardNetwork}:{}),...(blockedBalance!==undefined?{blockedBalance}:{}) });
 }
 
 export function validateWalletEditInput(input = {}) {
@@ -59,7 +78,10 @@ export function validateWalletEditInput(input = {}) {
   const type = normalizeWalletType(input.type);
   if (!type) return err('Type invalide.');
 
-  return ok({ name, type });
+  const blockedBalance=readBlockedBalance(input.blockedBalance,type);
+  if (Number.isNaN(blockedBalance)) return err('wallet.blocked.invalid');
+  const cardNetwork = readCardNetwork(input.cardNetwork, type);
+  return ok({name,type,...(cardNetwork!==undefined?{cardNetwork}:{}),...(blockedBalance!==undefined?{blockedBalance}:{})});
 }
 
 export function buildWalletCreateRow(input = {}, context = {}) {
@@ -80,13 +102,17 @@ export function buildWalletCreateRow(input = {}, context = {}) {
     currency: result.value.currency,
     type: result.value.type,
     balance: result.value.balance,
+    ...(result.value.cardNetwork ? { card_network: result.value.cardNetwork } : {}),
+    ...(result.value.blockedBalance > 0 ? { blocked_balance: result.value.blockedBalance } : {}),
   });
 }
 
 export function buildWalletEditPatch(input = {}) {
   const result = validateWalletEditInput(input);
   if (!result.ok) return result;
-  return ok({ name: result.value.name, type: result.value.type });
+  return ok({ name: result.value.name, type: result.value.type,
+    ...(result.value.cardNetwork!==undefined?{card_network:result.value.cardNetwork}:{}),
+    ...(result.value.blockedBalance!==undefined?{blocked_balance:result.value.blockedBalance}:{}) });
 }
 
 export function buildWalletArchivePatch({ archived = true, now = () => new Date().toISOString() } = {}) {

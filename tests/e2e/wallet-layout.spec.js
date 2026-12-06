@@ -9,7 +9,7 @@ for(const width of [1440,900,600,390]) for(const dark of [false,true]) for(const
  const {renderWalletCard}=await import('/src/features/dashboard/dashboardView.js');
  const card = document.querySelector('.wallet-item');
  card.dataset.walletId = 'w';
- card.innerHTML=renderWalletCard({wallet:{id:'w',name:'Banque Australie',currency:'AUD'},balance:'1234,56 AUD',t:k=>({'wallet.action.archive':'Archiver ce portefeuille' ,'wallet.action.add_expense':'Ajouter une dépense','wallet.action.add_income':'Ajouter un revenu'}[k]||k)});
+ card.innerHTML=renderWalletCard({wallet:{id:'w',name:'Banque Australie',currency:'AUD'},balance:'1234,56 AUD',reorder:{up:false,down:true},availability:{available:'1034,56 AUD',blocked:'200 AUD'},t:k=>({'wallet.action.archive':'Archiver ce portefeuille' ,'wallet.action.add_expense':'Ajouter une dépense','wallet.action.add_income':'Ajouter un revenu'}[k]||k)});
  const other = document.createElement('div');
  other.className = 'wallet wallet-item'; other.dataset.walletId = 'other';
  other.innerHTML = renderWalletCard({wallet:{id:'other',name:'Second wallet',currency:'EUR'},archived:true});
@@ -17,22 +17,10 @@ for(const width of [1440,900,600,390]) for(const dark of [false,true]) for(const
  localStorage.setItem('travelbudget_wallet_order_v2', JSON.stringify(['other','w','w']));
  });
  await page.addScriptTag({url:'/legacy/js/21_dashboard_drag.js'});
- await page.evaluate(()=>{
-   const list = document.querySelector('#wallets-list');
-   window.enableWalletsReorderDrag(list);
-   window.enableWalletsReorderDrag(list);
- });
  await expect(page.locator('#wallets-list > button')).toHaveCount(0);
- expect(await page.locator('#wallets-list > .wallet').evaluateAll(cards=>cards.map(c=>c.dataset.walletId))).toEqual(['other','w']);
- expect(await page.evaluate(()=>{
-   const original = Storage.prototype.setItem;
-   let writes = 0;
-   Storage.prototype.setItem = function(key, value) { writes++; return original.call(this, key, value); };
-   try {
-     document.querySelector('.wallet[data-wallet-id="w"]').dispatchEvent(new Event('dragend'));
-     return writes;
-   } finally { Storage.prototype.setItem = original; }
- })).toBe(1);
+ await expect(page.locator('[draggable="true"]')).toHaveCount(0);
+ await expect(page.locator('.tb-wallet-availability')).toContainText('1034,56 AUD');
+ await expect(page.locator('[data-wallet-action="move"]')).toHaveCount(2);
  await expect(page.locator('.wallet[data-wallet-id="w"] [data-wallet-archive-action="archive"]')).toHaveCount(1);
  await expect(page.locator('.wallet[data-wallet-id="other"] [data-wallet-archive-action="unarchive"]')).toHaveCount(1);
  const failures=await page.locator('.wallet[data-wallet-id="w"] .tb-wallet-action-col').evaluate(panel=>{

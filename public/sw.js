@@ -1,6 +1,6 @@
 const TB_SW_VERSION = "travelbudget-pwa-10.5.407";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-whats-left-brand-r1-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-whats-left-brand-r1-runtime`;
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-wallet-controls-r2-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-wallet-controls-r2-runtime`;
 
 const APP_SHELL = [
   "/",
@@ -8,6 +8,8 @@ const APP_SHELL = [
   "/offline.html",
   "/manifest.webmanifest",
   "/pwa-icon.svg",
+  "/language-flags.css",
+  "/flag-fr.svg", "/flag-en.svg", "/flag-es.svg",
   "/legacy/js/00_i18n_es.js"
 ];
 

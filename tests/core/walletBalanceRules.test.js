@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeWalletBalanceRows } from '../../src/core/walletBalanceRules.js';
+import { computeWalletBalanceRows, normalizeWalletZero } from '../../src/core/walletBalanceRules.js';
 
 describe('wallet balance rules', () => {
   it('computes effective balances from baseline plus eligible transactions', () => {
@@ -30,6 +30,17 @@ describe('wallet balance rules', () => {
       excluded_pre_snapshot_count: 1,
       last_tx_created_at: '2026-05-07T10:20:00.000Z',
     });
+  });
+
+  it('removes floating-point residue at zero without hiding small real balances', () => {
+    expect(normalizeWalletZero(-6.366462912410498e-12)).toBe(0);
+    expect(normalizeWalletZero(-0)).toBe(0);
+    expect(normalizeWalletZero(-0.0001)).toBe(-0.0001);
+    const [row] = computeWalletBalanceRows([{ id: 'aud', currency: 'AUD', balance: 0.3 }], [
+      { wallet_id: 'aud', type: 'expense', amount: 0.1 },
+      { wallet_id: 'aud', type: 'expense', amount: 0.2 },
+    ]);
+    expect(row.effective_balance).toBe(0);
   });
 
   it('filters wallets by active period and supports camelCase legacy rows', () => {

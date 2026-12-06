@@ -1,0 +1,10 @@
+/* Keep the native language menu; flags decorate the autonyms, not replace them. */
+select:is(.tb-language-select,#tbGuideLanguage,#project-language,#wl-language) {
+  padding-inline-start: 2.1rem;
+  background-repeat: no-repeat;
+  background-position: .65rem center;
+  background-size: 18px 12px;
+}
+select:is(.tb-language-select,#tbGuideLanguage,#project-language,#wl-language):has(>option[value="fr"]:checked) {background-image:url("/flag-fr.svg")}
+select:is(.tb-language-select,#tbGuideLanguage,#project-language,#wl-language):has(>option[value="en"]:checked) {background-image:url("/flag-en.svg")}
+select:is(.tb-language-select,#tbGuideLanguage,#project-language,#wl-language):has(>option[value="es"]:checked) {background-image:url("/flag-es.svg")}

@@ -1547,3 +1547,18 @@ body.theme-dark .tb-nutrition-recovery { --tb-surface: var(--panel); --tb-ink: v
 }
 
 .tb-portfolio-legend [data-series="gross"]::before{border-color:#0891b2}
+
+/* Wallet controls use the same direction buttons as the KPI preferences. */
+.tb-wallet-filter { display:inline-flex; align-items:center; gap:.5rem; flex-wrap:wrap; max-width:100%; }
+.tb-wallet-filter > select { max-width:100%; }
+.tb-wallet-order-tools { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.tb-wallet-availability { overflow-wrap:anywhere; }
+[data-wallet-savings-lock][hidden] { display:none; }
+
+.tb-wallet-card-main h3 .tb-card-network-icon {
+  vertical-align: middle;
+  margin-inline-end: .45em;
+}
+.tb-network-select .tb-card-network-icon {
+  flex: 0 0 auto;
+}

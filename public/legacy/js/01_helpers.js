@@ -493,8 +493,8 @@ window.tbGetWalletEffectiveBalance = function tbGetWalletEffectiveBalance(wallet
   const row = (typeof window.tbGetWalletBalanceRow === "function")
     ? window.tbGetWalletBalanceRow(walletId)
     : null;
-  if (row) return Number(row.effectiveBalance || 0);
-  return _tbLegacyWalletEffectiveBalance(walletId);
+  const balance = row ? Number(row.effectiveBalance || 0) : _tbLegacyWalletEffectiveBalance(walletId);
+  return window.Core?.walletBalanceRules?.normalizeWalletZero?.(balance) ?? (Math.abs(balance) < 1e-10 ? 0 : balance);
 };
 
 /* =========================

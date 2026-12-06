@@ -76,13 +76,13 @@ async function adjustWalletBalance(walletId) {
     if (raw === null) return;
     const targetBalance = tbParseLocaleNumber(raw);
     if (!Number.isFinite(targetBalance)) throw new Error("Nombre invalide.");
+    const delta = Number((targetBalance - effectiveNow).toFixed(2));
+    if (Math.abs(delta) < 0.000001) return;
     const defaultDate = (typeof window.getDisplayDateISO === 'function' && window.getDisplayDateISO()) || (typeof toLocalISODate === 'function' ? toLocalISODate(new Date()) : new Date().toISOString().slice(0, 10));
     const dateRaw = prompt(`Date de l'ajustement pour "${w.name}" (${w.currency}) :\n\nFormat attendu : YYYY-MM-DD`, defaultDate);
     if (dateRaw === null) return;
     const cashDate = String(dateRaw || '').trim();
     if (!tbIsISODate(cashDate)) throw new Error("Date invalide. Utilise le format YYYY-MM-DD.");
-    const delta = Number((targetBalance - effectiveNow).toFixed(2));
-    if (Math.abs(delta) < 0.000001) return;
     const categoryName = await tbEnsureWalletAdjustmentCategory();
     const amountAbs = Math.abs(delta);
     const txType = delta >= 0 ? 'income' : 'expense';
