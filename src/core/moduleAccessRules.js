@@ -1,5 +1,5 @@
 const STANDARD_VIEWS = Object.freeze([
-  'dashboard', 'transactions', 'subscriptions', 'analysis', 'accounting', 'assets',
+  'dashboard', 'transactions', 'subscriptions', 'analysis', 'accounting', 'budget', 'assets',
   'sport', 'nutrition', 'work', 'documents', 'inbox', 'trip', 'settings', 'help', 'validation',
 ]);
 const ADMIN_VIEWS = Object.freeze(['members', 'notifications', 'support']);

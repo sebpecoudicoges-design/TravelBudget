@@ -15,6 +15,7 @@ function setActiveTab(view) {
     ["settings", "tab-settings", "view-settings"],
     ["analysis", "tab-analysis", "view-analysis"],
     ["accounting", "tab-accounting", "view-accounting"],
+    ["budget", "tab-budget", "view-budget"],
     ["assets", "tab-assets", "view-assets"],
     ["documents", "tab-documents", "view-documents"],
     ["inbox", "tab-inbox", "view-inbox"],
@@ -84,6 +85,7 @@ function showView(view, options) {
       window.tbLoadLegacyDomain("subscriptions").then(showSubscriptions).catch(onSubscriptionsError);
     }
   }
+  if (view === "budget") renderSettings();
   if (view === "settings") {
     renderSettings();
     initPaletteUI();

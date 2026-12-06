@@ -72,7 +72,7 @@ function renderAll() {
       return;
     }
 
-    if (view === "settings") {
+    if (view === "settings" || view === "budget") {
       try { if (typeof renderSettings === "function") renderSettings(); } catch (e) { console.warn("[renderAll] renderSettings failed", e); }
       return;
     }
@@ -128,8 +128,8 @@ function renderAll() {
     return;
   }
 
-  if (view === "settings") {
-    safeCall("Settings", () => { if (typeof renderSettings === "function") return renderSettings(); }, { containerId: "view-settings" });
+  if (view === "settings" || view === "budget") {
+    safeCall("Settings", () => { if (typeof renderSettings === "function") return renderSettings(); }, { containerId: view === "budget" ? "view-budget" : "view-settings" });
     return;
   }
 

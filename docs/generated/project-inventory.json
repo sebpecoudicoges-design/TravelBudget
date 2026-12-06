@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "655f9215aa9305eeb787253f1f371ab89170fdd5",
-  "snapshotFingerprint": "d79f110b092b6e08a4db877c44f9632cfb2da4126c9a23c674985ff1fc096e6c",
-  "generatedAt": "2026-12-06T06:22:28.407Z",
+  "commit": "c7da9d0b75c74be64ce17f6f3bc0dff5b45240b9",
+  "snapshotFingerprint": "287888ad71628d20e3e485bd2ab942772c0ea057ef6efe4672bddc0167b3482f",
+  "generatedAt": "2026-12-06T20:25:09.538Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -47,6 +47,7 @@
     "accounting",
     "analysis",
     "assets",
+    "budget",
     "dashboard",
     "documents",
     "help",
@@ -68,6 +69,7 @@
     "accounting",
     "analysis",
     "assets",
+    "budget",
     "dashboard",
     "documents",
     "help",
@@ -370,6 +372,7 @@
     "tests/e2e/asset-sale-history.spec.js",
     "tests/e2e/assistant-ai.spec.js",
     "tests/e2e/auth-login-language.spec.js",
+    "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
@@ -619,6 +622,7 @@
     "tests/e2e/asset-sale-history.spec.js",
     "tests/e2e/assistant-ai.spec.js",
     "tests/e2e/auth-login-language.spec.js",
+    "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",

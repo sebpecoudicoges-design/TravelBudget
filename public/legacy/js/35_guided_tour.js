@@ -43,7 +43,7 @@
       m_tx_filters_b: "Filtre par date, wallet, categorie, statut de paiement ou facture avant de modifier en masse.",
       m_tx_bulk_t: "Classer en lot",
       m_tx_bulk_b: "Selectionne les lignes visibles puis applique une categorie. Les transactions liees restent protegees.",
-      m_settings_trip_t: "Voyage et periodes",
+      m_settings_trip_t: "Budget et périodes",
       m_settings_trip_b: "C'est ici que tu ajustes les dates, devises et budgets/jour de chaque periode.",
       m_settings_rec_t: "Recurrences",
       m_settings_rec_b: "Ajoute salaires, abonnements ou loyers recurrents pour fiabiliser la projection.",
@@ -103,7 +103,7 @@
       m_tx_filters_b: "Filter by date, wallet, category, payment status or invoice before bulk-editing.",
       m_tx_bulk_t: "Bulk classify",
       m_tx_bulk_b: "Select visible rows, then apply a category. Linked transactions stay protected.",
-      m_settings_trip_t: "Trip and periods",
+      m_settings_trip_t: "Budget and periods",
       m_settings_trip_b: "Adjust dates, currencies and daily budgets for each period here.",
       m_settings_rec_t: "Recurring rules",
       m_settings_rec_b: "Add salaries, subscriptions or rent to make projections more reliable.",
@@ -162,7 +162,7 @@
       { view: "dashboard", selectors: ["#wallets-container", ".dashboard-panel--wallets"], title: "s3t", body: "s3b", action: "wallet_create", actionLabel: "actionWallet" },
       { view: "dashboard", selectors: ["#daily-budget-container", ".dashboard-panel--budget"], title: "s4t", body: "s4b" },
       { view: "transactions", selectors: ["#view-transactions .toolbar-card", "#view-transactions"], title: "s5t", body: "s5b", action: "tx_add_expense", actionLabel: "actionExpense" },
-      { view: "settings", selectors: ["#view-settings .tb-settings-card", "#view-settings"], title: "s6t", body: "s6b", action: "settings_trip", actionLabel: "actionSettings" },
+      { view: "budget", selectors: ["#tb-travel-card", "#view-budget"], title: "s6t", body: "s6b", action: "settings_trip", actionLabel: "actionSettings" },
       { view: "analysis", selectors: ["#view-analysis", "#analysis-root"], title: "s7t", body: "s7b" },
       { view: "help", selectors: ["#view-help", "#help-root"], title: "s8t", body: "s8b" }
     ];
@@ -180,7 +180,7 @@
         { view: "transactions", selectors: ["#tx-bulk-panel", "#tx-list", "#view-transactions .card"], title: "m_tx_bulk_t", body: "m_tx_bulk_b", action: "tx_bulk", actionLabel: "actionBulk" }
       ],
       settings: [
-        { view: "settings", selectors: ["#view-settings", "#settings-root"], title: "m_settings_trip_t", body: "m_settings_trip_b", action: "settings_trip", actionLabel: "actionSettings" }
+        { view: "budget", selectors: ["#view-budget", "#tb-travel-card"], title: "m_settings_trip_t", body: "m_settings_trip_b", action: "settings_trip", actionLabel: "actionSettings" }
       ],
       subscriptions: [
         { view: "subscriptions", selectors: ["#subscriptions-root", "#view-subscriptions"], title: "m_settings_rec_t", body: "m_settings_rec_b", action: "recurring_create", actionLabel: "actionRecurring" }
@@ -414,7 +414,7 @@
       return;
     }
     if (action === "settings_trip") {
-      afterView("settings", () => highlight(["#s-period-name", "#tb-inline-travel-start", "#settings-root", "#view-settings"]));
+      afterView("budget", () => highlight(["#tb-inline-travel-start", "#tb-travel-card", "#view-budget"]));
       return;
     }
     if (action === "recurring_create") {

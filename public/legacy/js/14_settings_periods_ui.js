@@ -324,6 +324,7 @@ function renderSettings(){
     return s;
   });
   const view = document.getElementById("view-settings");
+  const budgetView = document.getElementById("view-budget");
   if(!view) return;
 
   // labels
@@ -332,8 +333,7 @@ function renderSettings(){
   try {
     const accountTitle = view.querySelector('#tb-account-card h2');
     if (accountTitle) accountTitle.textContent = T("settings.card.account");
-    const h2s = Array.from(view.querySelectorAll('h2'));
-    const voyageH2 = view.querySelector('#tb-travel-card h2') || h2s.find(x => String(x.textContent||'').trim().toLowerCase() === 'voyage');
+    const voyageH2 = budgetView?.querySelector('#tb-travel-card h2');
     if (voyageH2) voyageH2.textContent = (window.tbT ? tbT("settings.title") : "Voyage");
   } catch(_) {}
 
@@ -344,7 +344,7 @@ function renderSettings(){
   try {
     if (!view.__tbHelpInjected && typeof tbHelp === "function") {
       view.__tbHelpInjected = true;
-      const labels = Array.from(view.querySelectorAll("label"));
+      const labels = Array.from(budgetView?.querySelectorAll("label") || []);
       const helpDates = (window.tbT ? tbT("settings.help.trip_dates") : "");
       const helpName = (window.tbT ? tbT("settings.help.period_name") : "");
       const helpSegs = (window.tbT ? tbT("settings.help.segments") : "");
@@ -681,7 +681,7 @@ function renderSettings(){
     const cache = window.__tbBudgetReferenceCache || {};
     const travel = (cache && cache.travelDefault) ? cache.travelDefault : null;
     if(!segs.length){
-      host.innerHTML += '<div class="muted">Aucune période (segment) pour ce voyage.</div>';
+      host.innerHTML += '<div class="muted">Aucune période pour ce budget.</div>';
     }else{
       segs.forEach((seg, idx)=>{
         const wrap = document.createElement("div");
@@ -1075,6 +1075,13 @@ window.tbRenderBudgetReferenceUI = async function tbRenderBudgetReferenceUI(){
       return;
     }
     await _tbBudgetRefLoadCountries();
+    // A first visit can render before the existing country catalog finishes loading.
+    const countryMenu = document.querySelector('[data-br="travel-country"]');
+    if (countryMenu && countryMenu.options.length <= 1) {
+      const initial = window.__tbBudgetReferenceCache;
+      const saved = initial?.travelId === String(state?.activeTravelId || '') ? initial.travelDefault : null;
+      countryMenu.innerHTML = _tbBudgetRefCountryOptions(saved?.country_code, saved?.region_code);
+    }
     await _tbBudgetRefLoadState();
     const cache = window.__tbBudgetReferenceCache;
     const travel = cache.travelDefault || null;
@@ -1087,7 +1094,10 @@ window.tbRenderBudgetReferenceUI = async function tbRenderBudgetReferenceUI(){
     const travelStyle = document.querySelector('[data-br="travel-style"]');
     const travelAdults = document.querySelector('[data-br="travel-adults"]');
     const travelChildren = document.querySelector('[data-br="travel-children"]');
-      if (travelCountry && !travelCountry.innerHTML) travelCountry.innerHTML = _tbBudgetRefCountryOptions(travel?.country_code, travel?.region_code);
+    if (travelCountry && !travelCountry.value && travel?.country_code) {
+      const savedValue = `${String(travel.country_code).toUpperCase()}|${String(travel.region_code || '')}`;
+      if (Array.from(travelCountry.options).some(option => option.value === savedValue)) travelCountry.value = savedValue;
+    }
     if (travelProfile) travelProfile.value = travel?.travel_profile || 'solo';
     if (travelStyle) travelStyle.value = travel?.travel_style || 'standard';
     if (travelAdults) travelAdults.value = String(travel?.adult_count ?? 1);
@@ -2671,7 +2681,7 @@ async function tbOpenGuidedAccountSetup() {
       },
       canOpenTravels: () => true,
       openTravels() {
-        window.showView?.('settings');
+        window.showView?.('budget');
         document.getElementById('tb-travel-card')?.scrollIntoView({ block: 'start' });
       }
     });

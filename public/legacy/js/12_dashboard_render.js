@@ -70,6 +70,7 @@ try { _bindNativeAnnouncementTap(); } catch (_) {}
 function _runDashboardAction(action, source) {
   if (action === "guided-tour" && typeof tbStartGuidedTour === "function") return tbStartGuidedTour({ mode: source?.getAttribute?.("data-dashboard-tour") || "dashboard" });
   if (action === "hide-onboarding") return hideOnboardingPanel();
+  if (action === "open-budget" && typeof showView === "function") return showView("budget");
   if (action === "open-settings" && typeof showView === "function") return showView("settings");
   if (action === "open-help" && typeof showView === "function") return showView("help");
   if (action === "create-wallet") {
@@ -116,7 +117,7 @@ function renderOnboardingPanel() {
   const hasSettings = !!(window.state && Array.isArray(state.settings) && state.settings.length);
 
   const rows = [
-    { ok: hasSegments || hasSettings, text: tbT ? tbT("onboarding.step.period") : "Set trip and period.", actionKey: "open-settings", label: tbT ? tbT("onboarding.action.period") : "Set trip" },
+    { ok: hasSegments || hasSettings, text: tbT ? tbT("onboarding.step.period") : "Set trip and period.", actionKey: "open-budget", label: tbT ? tbT("onboarding.action.period") : "Set budget" },
     { ok: wallets.length > 0, text: tbT ? tbT("onboarding.step.wallet") : "Create a wallet.", actionKey: "create-wallet", label: tbT ? tbT("onboarding.action.wallet") : "Create wallet" },
     { ok: txs.length > 0, text: tbT ? tbT("onboarding.step.tx") : "Add a first transaction.", actionKey: "add-transaction", label: tbT ? tbT("onboarding.action.tx") : "Add transaction" }
   ];

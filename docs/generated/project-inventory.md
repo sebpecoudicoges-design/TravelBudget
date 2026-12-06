@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `655f9215aa9305eeb787253f1f371ab89170fdd5`
-> Empreinte du snapshot : `d79f110b092b6e08a4db877c44f9632cfb2da4126c9a23c674985ff1fc096e6c`
-> Généré le : `2026-12-06T06:22:28.407Z`
+> Commit analysé : `c7da9d0b75c74be64ce17f6f3bc0dff5b45240b9`
+> Empreinte du snapshot : `287888ad71628d20e3e485bd2ab942772c0ea057ef6efe4672bddc0167b3482f`
+> Généré le : `2026-12-06T20:25:09.538Z`
 
 # Inventaire du projet TravelBudget
 
@@ -12,12 +12,12 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Élément | Valeur |
 |---|---:|
 | Version | `10.5.408` |
-| Écrans déclarés | 19 |
+| Écrans déclarés | 20 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 74 |
-| Fichiers de tests | 252 |
+| Fichiers de tests | 253 |
 | Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -66,6 +66,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `accounting`
 - `analysis`
 - `assets`
+- `budget`
 - `dashboard`
 - `documents`
 - `help`
@@ -88,6 +89,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 - `accounting`
 - `analysis`
 - `assets`
+- `budget`
 - `dashboard`
 - `documents`
 - `help`
@@ -397,6 +399,7 @@ Modules :
 - `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
+- `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
@@ -513,6 +516,7 @@ Modules :
 - `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
+- `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`

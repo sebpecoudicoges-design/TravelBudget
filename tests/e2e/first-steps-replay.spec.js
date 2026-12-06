@@ -132,6 +132,7 @@ test('leaving the exercise saves real Settings only after explicit confirmation'
   await page.getByRole('button', { name: 'Voir voyages et périodes' }).click();
   await expect(page.locator('#tb-travel-card')).toBeVisible();
   await expect(page).not.toHaveURL(/premiers-pas=configuration/);
+  await page.evaluate(() => window.showView('settings'));
   const replay = page.getByRole('button', { name: 'Relancer le paramétrage guidé' });
   if (!await replay.isVisible()) await page.locator('#tb-account-card .tb-settings-panel-head').click();
   await replay.click();

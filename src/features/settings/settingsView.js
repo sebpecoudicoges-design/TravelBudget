@@ -428,7 +428,7 @@ export function renderSettingsPeriodsToolbar({ lang = 'fr', esc = defaultEsc } =
   const pt = (fr, en) => (isEn ? en : fr);
   return `
     <div class="tb-settings-periods-toolbar">
-      <span>${esc(pt('Découpe le voyage en périodes avec leur propre devise et budget quotidien.', 'Split the trip into periods with their own currency and daily budget.'))}</span>
+      <span>${esc(pt('Ajoute une période si ta devise ou ton budget par jour change.', 'Add a period if your currency or daily budget changes.'))}</span>
       <button class="btn primary" type="button" data-settings-action="create-period">+ ${esc(pt('Ajouter une période', 'Add period'))}</button>
     </div>`;
 }
@@ -515,8 +515,8 @@ export function renderSettingsTravelOverview({
             <div class="tb-v11-travel-main tb-v11-travel-main--compact">
               <div class="tb-v11-travel-row tb-v11-travel-row--lot-a">
                 <div class="tb-v11-travel-row-title">
-                  <div class="tb-v11-travel-title">${esc(String(travelName || st('Voyage actif', 'Active trip')))}</div>
-                  <div class="tb-v11-travel-sub">${esc(st('Voyage, référence et budget dans un seul espace.', 'Trip, reference and budget in one place.'))}</div>
+                  <div class="tb-v11-travel-title">${esc(String(travelName || st('Budget actif', 'Active budget')))}</div>
+                  <div class="tb-v11-travel-sub">${esc(st('Ajuste les périodes selon tes dates, ta devise et ton objectif.', 'Adjust periods to your dates, currency and target.'))}</div>
                 </div>
                 <div class="tb-v11-travel-meta">
                   <span class="tb-settings-pill">${esc(String(count))} ${esc(st(count > 1 ? 'périodes' : 'période', count > 1 ? 'periods' : 'period'))}</span>
@@ -532,7 +532,7 @@ export function renderSettingsTravelOverview({
               </div>
               <div class="tb-edit-kicker">${esc(st('Réglages modifiables', 'Editable settings'))}</div>
               <div class="tb-settings-inline-grid tb-settings-inline-grid--travel tb-travel-edit-grid tb-travel-edit-grid--equal" style="margin-top:10px; align-items:end;">
-                <div class="field field--span-2"><label>${esc(st('Voyage', 'Trip'))}</label><select id="tb-inline-travel-select"></select></div>
+                <div class="field field--span-2"><label>${esc(st('Budget', 'Budget'))}</label><select id="tb-inline-travel-select"></select></div>
                 <div class="field field--span-2"><label>${esc(st('Nom', 'Name'))}</label><input id="tb-inline-travel-name" type="text" value="${esc(String(travelName || ''))}" /></div>
                 <div class="field field--span-2"><label>${esc(st('Début', 'Start'))}</label><input id="tb-inline-travel-start" type="date" value="${esc(startISO || '')}" /></div>
                 <div class="field field--span-2"><label>${esc(st('Fin', 'End'))}</label><input id="tb-inline-travel-end" type="date" value="${esc(endISO || '')}" /></div>
@@ -544,10 +544,10 @@ export function renderSettingsTravelOverview({
               </div>
               ${postRows.length ? `<div class="tb-mini-post-grid tb-mini-post-grid--travel">${postRows.map((post) => `<div class="tb-mini-post"><span>${esc(post.label)}</span><strong>${esc(post.amount)}</strong></div>`).join('')}</div>` : ''}
               <div class="row" style="justify-content:flex-end; margin-top:14px; gap:10px;">
-                <button class="btn" type="button" data-settings-action="create-voyage">+ ${esc(st('Nouveau voyage', 'New trip'))}</button>
-                <button class="btn danger" type="button" data-settings-action="delete-voyage">${esc(st('Supprimer voyage', 'Delete trip'))}</button>
+                <button class="btn" type="button" data-settings-action="create-voyage">+ ${esc(st('Nouveau budget', 'New budget'))}</button>
+                <button class="btn danger" type="button" data-settings-action="delete-voyage">${esc(st('Supprimer le budget', 'Delete budget'))}</button>
                 <button class="btn" type="button" data-settings-action="create-period">+ ${esc(st('Ajouter période', 'Add period'))}</button>
-                <button class="btn primary" id="tb-inline-save-travel" type="button" data-settings-action="save-travel">${esc(st('Enregistrer le voyage', 'Save trip'))}</button>
+                <button class="btn primary" id="tb-inline-save-travel" type="button" data-settings-action="save-travel">${esc(st('Enregistrer le budget', 'Save budget'))}</button>
               </div>
             </div>
           </div>

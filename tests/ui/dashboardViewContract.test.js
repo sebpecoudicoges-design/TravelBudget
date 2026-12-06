@@ -96,7 +96,7 @@ describe('dashboard view extraction contract', () => {
     expect(matches).toHaveLength(1);
     expect(legacy).toContain('window.TBDashboardView?.renderDashboardOnboardingPanel');
     expect(legacy).toContain('function _bindDashboardActions');
-    expect(legacy).toContain('actionKey: "open-settings"');
+    expect(legacy).toContain('actionKey: "open-budget"');
     expect(legacy).toContain('actionKey: "add-transaction"');
     expect(legacy).not.toContain('Crée un <b>wallet</b>');
     expect(legacy).not.toContain('steps.join("<br/>")');

@@ -78,7 +78,9 @@ for (const width of [1440, 390]) {
 
     const language = page.locator('#tbHeaderLanguage');
     await expect(language.locator('option')).toHaveText(['Français', 'English', 'Español']);
-    await language.selectOption('fr');
+    const switcher = page.locator('#tbHeaderLanguage + .tb-flag-menu');
+    await switcher.getByRole('button', {name: /English/}).click();
+    await switcher.getByRole('menuitemradio', {name: 'Français'}).click();
     await checkNav(['Vue d’ensemble', 'Finances', 'Quotidien', 'Ressources'], 'Abonnements', 'À traiter');
     await addTransaction.click();
     await expect(transactionDialog.locator('#m-label')).toHaveValue('');

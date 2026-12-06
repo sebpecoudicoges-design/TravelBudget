@@ -13,6 +13,7 @@ import * as settingsView from './features/settings/settingsView.js';
 import { installGlobalFeedback } from './ui/feedback.js';
 
 const deferredModules = createModuleRegistry({
+  languageMenu: ['/src/ui/languageMenu.js', () => import('./ui/languageMenu.js')],
   nativeAds: ['/src/app/nativeAds.js', () => import('./app/nativeAds.js')],
   walletJournal: ['/src/features/dashboard/walletJournal.js', () => import('./features/dashboard/walletJournal.js')],
   analysisRuntime: ['/src/features/analysis/analysisRuntime.js', () => import('./features/analysis/analysisRuntime.js')],
@@ -485,3 +486,5 @@ boot().catch((err) => {
   el.textContent = `What’s Left boot failed\n${String(err?.stack || err)}`;
   globalThis.document.body.appendChild(el);
 });
+
+void deferredModules.load('languageMenu').catch(error => console.warn('[TB] Language menu unavailable:', error));

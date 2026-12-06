@@ -1058,7 +1058,7 @@
     .auth-box h2{ font-size:22px; letter-spacing:-.02em; }
     .auth-msg{ font-size:13px; line-height:1.5; }
     .tb-tx-shared-modal .modal-grid{ gap:12px; }
-    #view-dashboard, #view-transactions, #view-settings, #view-help, #view-trip, #view-members, #view-assets, #view-documents{ display:flex; flex-direction:column; gap:18px; }
+    #view-dashboard, #view-transactions, #view-budget, #view-settings, #view-help, #view-trip, #view-members, #view-assets, #view-documents{ display:flex; flex-direction:column; gap:18px; }
     .dashboard-panel{ min-height:100%; }
     .dashboard-panel h2{ margin-bottom:16px; }
     #view-transactions .toolbar-card,
@@ -1077,7 +1077,7 @@
     .tb-settings-card h2,
     .help-shell h2{ margin-bottom:16px; }
     #view-transactions .toolbar-card .row,
-    #view-settings .tb-settings-card .row{ gap:14px; }
+    :is(#view-settings, #view-budget) .tb-settings-card .row{ gap:14px; }
     #tx-list{ display:flex; flex-direction:column; gap:12px; }
     .tx{
       border-radius:22px;
@@ -1302,8 +1302,8 @@
 
     /* V9.2.11 settings design system */
     #view-settings{gap:20px;}
-    #view-settings .tb-settings-card{padding:22px !important; border-radius:28px !important; background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(245,248,255,.94)); border:1px solid rgba(79,70,229,.12); box-shadow:0 18px 48px rgba(15,23,42,.08), 0 2px 8px rgba(79,70,229,.06), inset 0 1px 0 rgba(255,255,255,.7);} 
-    #view-settings .tb-settings-card h2{font-size:28px; letter-spacing:-.04em; margin-bottom:6px;}
+    :is(#view-settings, #view-budget) .tb-settings-card{padding:22px !important; border-radius:28px !important; background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(245,248,255,.94)); border:1px solid rgba(79,70,229,.12); box-shadow:0 18px 48px rgba(15,23,42,.08), 0 2px 8px rgba(79,70,229,.06), inset 0 1px 0 rgba(255,255,255,.7);}
+    :is(#view-settings, #view-budget) .tb-settings-card h2{font-size:28px; letter-spacing:-.04em; margin-bottom:6px;}
     #view-settings .muted{color:#64748b;}
     .tb-settings-summary,.tb-settings-merge-block,.tb-period-card,.tb-recurring-item{background:linear-gradient(180deg, rgba(255,255,255,.99), rgba(243,247,255,.95)); border:1px solid rgba(99,102,241,.14); box-shadow:0 18px 48px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.7); border-radius:26px;}
     .tb-settings-summary{padding:20px 22px; margin:0 0 14px;}
@@ -3179,6 +3179,7 @@
       .wrap > #view-dashboard,
       .wrap > #view-transactions,
       .wrap > #view-settings,
+      .wrap > #view-budget,
       .wrap > #view-analysis,
       .wrap > #view-accounting,
       .wrap > #view-assets,
@@ -3829,6 +3830,7 @@
         <button type="button" id="tab-analysis" class="tab" data-icon="📊" onclick="showView('analysis', { userNavigation: event.isTrusted })"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-analysis"></use></svg><span class="tab-label" data-t="nav.analysis">Analyse</span></button>
         <button type="button" id="tab-assets" class="tab" data-icon="💎" onclick="showView('assets')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-assets"></use></svg><span class="tab-label" data-t="nav.assets">Patrimoine</span> <span class="tb-beta-badge tb-beta-badge--version" data-t="common.beta_2">Bêta 2.0</span></button>
         <button id="tab-accounting" type="button" class="tab" data-icon="📒" onclick="showView('accounting')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-accounting"></use></svg><span class="tab-label" data-t="nav.accounting">Comptabilité</span> <span class="tb-beta-badge tb-beta-badge--version" data-t="common.beta_2">Bêta 2.0</span></button>
+        <button type="button" id="tab-budget" class="tab" data-icon="🎯" onclick="showView('budget')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-analysis"></use></svg><span class="tab-label" data-t="nav.budget">Budget</span></button>
         <div class="tab-group-label" data-t="nav.daily">Quotidien</div>
         <button type="button" id="tab-sport" class="tab" data-icon="🏋️" onclick="showView('sport')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-sport"></use></svg><span class="tab-label" data-t="nav.sport">Sport</span> <span class="tb-beta-badge" data-t="common.beta">BÊTA</span></button>
         <button type="button" id="tab-nutrition" class="tab" data-icon="🍎" onclick="showView('nutrition')"><svg class="tab-icon" aria-hidden="true"><use href="#tb-icon-nutrition"></use></svg><span class="tab-label" data-t="nav.nutrition">Alimentation</span> <span class="tb-beta-badge" data-t="common.beta">BÊTA</span></button>
@@ -4229,6 +4231,66 @@
       </div>
 
       <!-- SETTINGS -->
+      <section id="view-budget" class="hidden" aria-labelledby="tb-budget-heading">
+        <div class="card tb-settings-card"><h2 id="tb-budget-heading" data-t="nav.budget">Budget</h2><p class="muted" data-t="budget.periods_intro">Ajuste le budget par jour, les dates et la devise de chaque période.</p></div>
+        <div class="card tb-settings-card tb-settings-card--travel" style="margin-bottom:18px;
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:22px;
+      background:linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.46));
+      box-shadow:0 20px 40px rgba(2,6,23,.06);
+      backdrop-filter: blur(14px);" id="tb-travel-card">
+          <h2 data-t="nav.budget">Budget</h2>
+
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Budget actif</label>
+              <select id="s-period"></select>
+            </div>
+            <div class="field" style="min-width:220px;">
+              <label>Nom</label>
+              <input id="s-period-name" type="text" placeholder="Nom du budget" />
+            </div><div class="field">
+              <label>Début</label>
+              <input id="s-start" type="date" />
+            </div>
+
+            <div class="field">
+              <label>Fin</label>
+              <input id="s-end" type="date" />
+            </div></div>
+
+          <div class="row" style="justify-content:flex-end;">
+            <button class="btn" data-settings-action="create-voyage">+ Nouveau budget</button>
+            <button class="btn danger" data-settings-action="delete-voyage">Supprimer le budget</button>
+            <button class="btn" data-settings-action="create-period">+ Ajouter période</button>
+            <button class="btn primary" data-settings-action="save-travel">Enregistrer le budget</button>
+          </div>
+
+          <div id="tb-travel-budget-reference-inline" style="margin-top:14px;"></div>
+        </div>
+
+        <div class="card tb-settings-card tb-settings-card--periods" style="margin-bottom:18px;
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:22px;
+      background:linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.46));
+      box-shadow:0 20px 40px rgba(2,6,23,.06);
+      backdrop-filter: blur(14px);" id="tb-periods-card">
+          <h2 data-t="settings.card.periods_title">Périodes</h2>
+          <div class="muted" style="margin-bottom:10px;">
+            Chaque période rassemble dates, devise, budget/jour et référence pays. Ouvre seulement la période à ajuster.</div>
+
+          <div id="tb-period-actions" class="tb-settings-periods-toolbar">
+            <span>Ajoute une période si ta devise ou ton budget par jour change.</span>
+            <button class="btn primary" type="button" data-settings-action="create-period">+ Ajouter une période</button>
+          </div>
+          <div id="seg-list"></div>
+          <div id="manual-fx-box" style="margin-top:12px;"></div>
+        </div>
+
+      </section>
+
       <div id="view-settings" class="hidden">
         <label class="field tb-settings-language" for="tbSettingsLanguage">
           <span data-t="app.lang">Langue</span>
@@ -4251,62 +4313,6 @@
           <h2>Compte</h2>
           <button class="btn" type="button" data-t="settings.account.guided_setup" onclick="window.tbOpenGuidedAccountSetup?.()">Relancer le paramétrage guidé</button>
           <div id="tb-account-box"></div>
-        </div>
-
-        <div class="card tb-settings-card tb-settings-card--travel" style="margin-bottom:18px;
-      padding:12px 14px;
-      border:1px solid var(--border);
-      border-radius:22px;
-      background:linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.46));
-      box-shadow:0 20px 40px rgba(2,6,23,.06);
-      backdrop-filter: blur(14px);" id="tb-travel-card">
-          <h2>Voyage</h2>
-
-          <div class="row" style="margin-bottom:10px;">
-            <div class="field">
-              <label>Voyage actif</label>
-              <select id="s-period"></select>
-            </div>
-            <div class="field" style="min-width:220px;">
-              <label>Nom</label>
-              <input id="s-period-name" type="text" placeholder="Nom du voyage" />
-            </div><div class="field">
-              <label>Début</label>
-              <input id="s-start" type="date" />
-            </div>
-
-            <div class="field">
-              <label>Fin</label>
-              <input id="s-end" type="date" />
-            </div></div>
-
-          <div class="row" style="justify-content:flex-end;">
-            <button class="btn" data-settings-action="create-voyage">+ Nouveau voyage</button>
-            <button class="btn danger" data-settings-action="delete-voyage">Supprimer voyage</button>
-            <button class="btn" data-settings-action="create-period">+ Ajouter période</button>
-            <button class="btn primary" data-settings-action="save-travel">Enregistrer le voyage</button>
-          </div>
-
-          <div id="tb-travel-budget-reference-inline" style="margin-top:14px;"></div>
-        </div>
-
-        <div class="card tb-settings-card tb-settings-card--periods" style="margin-bottom:18px;
-      padding:12px 14px;
-      border:1px solid var(--border);
-      border-radius:22px;
-      background:linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.46));
-      box-shadow:0 20px 40px rgba(2,6,23,.06);
-      backdrop-filter: blur(14px);" id="tb-periods-card">
-          <h2 data-t="settings.card.periods_title">Périodes du voyage</h2>
-          <div class="muted" style="margin-bottom:10px;">
-            Chaque période rassemble dates, devise, budget/jour et référence pays. Ouvre seulement la période à ajuster.</div>
-
-          <div id="tb-period-actions" class="tb-settings-periods-toolbar">
-            <span>Découpe le voyage en périodes avec leur propre devise et budget quotidien.</span>
-            <button class="btn primary" type="button" data-settings-action="create-period">+ Ajouter une période</button>
-          </div>
-          <div id="seg-list"></div>
-          <div id="manual-fx-box" style="margin-top:12px;"></div>
         </div>
 
         <div class="card tb-settings-card tb-settings-card--palette">
