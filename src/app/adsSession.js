@@ -1,8 +1,37 @@
 // One cold-start attempt. A late load must never interrupt an already usable screen.
-export function createAdsSession({ sdk, ids, online, active, gate, setInset, privacyStatus, status = () => {}, report = () => {} }) {
+export function createAdsSession({ sdk, ids, online, active, gate, setInset, privacyStatus, status = () => {}, report = () => {}, now = Date.now }) {
   let initialized = false, allowed = false, opening = true, banner = false, task = null;
   const skipOpening = () => { opening = false; gate.close(); };
   const eligible = () => allowed && online() && active();
+  let loadedAt = null, lastFullScreen = -Infinity, preparation = null, presenting = false, epoch = 0, retryAt = -Infinity;
+  const analysisEligible = () => ids.analysis && initialized && !opening && eligible();
+  const invalidateAnalysis = () => { epoch++; loadedAt = null; };
+  function primeAnalysis() {
+    if (!analysisEligible() || loadedAt !== null || preparation || presenting || now() < retryAt) return;
+    const scope = epoch;
+    preparation = (async () => {
+      try {
+        await sdk.prepareInterstitial({ adId: ids.analysis });
+        if (scope === epoch && analysisEligible()) loadedAt = now();
+      } catch (error) {
+        retryAt = now() + 30000;
+        report(error);
+      } finally { preparation = null; }
+    })();
+  }
+  async function showAnalysis() {
+    if (!analysisEligible() || presenting) return false;
+    if (loadedAt !== null && now() - loadedAt > 3600000) invalidateAnalysis();
+    if (loadedAt === null || now() - lastFullScreen < 90000) {
+      primeAnalysis();
+      return false;
+    }
+    presenting = true;
+    loadedAt = null;
+    lastFullScreen = now();
+    try { await sdk.showInterstitial({adId:ids.analysis}); return true; }
+    catch (error) { presenting = false; report(error); primeAnalysis(); return false; }
+  }
   async function removeBanner() {
     banner = false;
     try { await sdk.removeBanner(); } finally { await setInset(0); }
@@ -46,28 +75,33 @@ export function createAdsSession({ sdk, ids, online, active, gate, setInset, pri
             if (loaded.value && opening && gate.isOpen() && eligible()) {
               opening = false;
               // The native ad now owns dismissal. The loading screen can disappear.
+              lastFullScreen = now();
               await sdk.showAppOpen({ adId: ids.open });
             }
           }
         } catch (error) { report(error); }
       }
       skipOpening();
+      primeAnalysis();
       await syncBanner();
     } catch (error) { skipOpening(); report(error); }
   }
   function run() { if (!task) task = start().finally(() => { task = null; }); return task; }
   return {
-    start: run,
+    start: run, showAnalysis,
+    interstitialClosed() { presenting = false; primeAnalysis(); },
     async stateChanged() {
       if (!online() || !active()) skipOpening();
-      try { if (initialized) await syncBanner(); else await run(); } catch (error) { report(error); }
+      try { if (initialized) { await syncBanner(); primeAnalysis(); } else await run(); } catch (error) { report(error); }
     },
     async privacy() {
       skipOpening();
       allowed = false;
+      invalidateAnalysis();
       await removeBanner();
       await sdk.showPrivacyOptionsForm();
       await consent();
+      primeAnalysis();
       await syncBanner();
     },
     async sizeChanged(height) {

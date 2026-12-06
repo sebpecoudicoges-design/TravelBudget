@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import { AdMob, BannerAdPluginEvents } from '@capacitor-community/admob';
+import { AdMob, BannerAdPluginEvents, InterstitialAdPluginEvents } from '@capacitor-community/admob';
 import { App } from '@capacitor/app';
 import { createAdsSession } from './adsSession.js';
 
@@ -23,6 +23,9 @@ export async function installNativeAds(win, gate) {
   } : {
     open: 'ca-app-pub-4442850970011184/3365349065', banner: 'ca-app-pub-4442850970011184/2941681387',
   };
+  // This release is for APK/closed Alpha testing. Do not use a banner or
+  // app-open ad unit for this placement, and do not serve live test traffic.
+  ids.analysis = 'ca-app-pub-3940256099942544/1033173712';
   let foreground = (await App.getState()).isActive;
   const button = win.document.getElementById('tb-ad-privacy');
   const report = error => {
@@ -37,6 +40,9 @@ export async function installNativeAds(win, gate) {
   await AdMob.addListener(BannerAdPluginEvents.SizeChanged, size => { void session.sizeChanged(size.height); });
   await AdMob.addListener(BannerAdPluginEvents.Loaded, () => status('banner-loaded'));
   await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, error => { void session.failedBanner(error); });
+  await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => session.interstitialClosed());
+  await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => session.interstitialClosed());
+  win.tbShowAnalysisInterstitial = () => { void session.showAnalysis(); };
   await App.addListener('appStateChange', state => { foreground = state.isActive; void session.stateChanged(); });
   win.addEventListener('offline', () => { void session.stateChanged(); });
   win.addEventListener('online', () => { void session.stateChanged(); });

@@ -35,3 +35,6 @@ Retest : installer 10.5.391 en mise à jour, fermer complètement puis ouvrir en
 Références : [plugin](https://github.com/capacitor-community/admob), [consentement](https://developers.google.com/admob/android/privacy), [annonces de test](https://developers.google.com/admob/android/test-ads), [ouverture](https://developers.google.com/admob/android/app-open).
 
 Budget mesuré du lot : 277,6 KiB JS initial, 599,2 KiB différé et 876,7 KiB total. Le plafond initial reste 278 KiB. Les plafonds différé/total passent à 601/879 KiB pour le module publicitaire et ses dépendances, CSS à 81,5 KiB.
+
+## Analyse dans la 10.5.408 (APK et Alpha fermée)
+Le plein écran d’Analyse utilise l’annonce de démonstration interstitielle Google pour les essais Android. Une annonce est préchargée après accord de consentement, et affichée uniquement en entrant volontairement dans l’onglet si elle est déjà prête. Hors ligne, sans consentement ou si le chargement échoue, Analyse reste accessible sans publicité. Il y a 90 secondes entre les transferts plein écran, annonce d’ouverture comprise. Aucun nouvel emplacement de monétisation n’est activé pour cette recette. Vérification sur Galaxy et examen de la diffusion commerciale séparés.

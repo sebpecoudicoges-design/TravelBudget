@@ -2079,14 +2079,14 @@
 
     const oldShow = window.showView;
     if(typeof oldShow === 'function'){
-      window.showView = function(view){
+      window.showView = function(view, options){
         if(view === 'inbox'){
           try { if(typeof activeView !== 'undefined') activeView = 'inbox'; window.activeView = 'inbox'; } catch(_) {}
           try { if(typeof window.setActiveTab === 'function') window.setActiveTab('inbox'); } catch(_) {}
           renderInbox('navigation');
           return;
         }
-        return oldShow(view);
+        return oldShow(view, options);
       };
     }
 

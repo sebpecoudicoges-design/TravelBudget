@@ -46,7 +46,8 @@ function tbCanNavigateTo(view, role) {
   if (view === "testing") return false;
   return !!document.getElementById(`view-${view}`);
 }
-function showView(view) {
+function showView(view, options) {
+  const previousView = window.activeView || activeView;
   try { if (typeof window.tbApplyUiModeToDocument === "function") window.tbApplyUiModeToDocument(); } catch (_) {}
   if (view === "health") view = "nutrition";
   const role = String(window.sbRole || "").trim().toLowerCase();
@@ -89,6 +90,11 @@ function showView(view) {
     try { if (typeof window.tbEnsureGovernanceData === "function") window.tbEnsureGovernanceData("settings"); } catch (_) {}
   }
   if (view === "analysis") {
+    // A ready ad can be shown only at the deliberate tab transition, never
+    // after the user has begun reading or on reload/deep-link/refresh.
+    if (previousView !== "analysis" && options?.userNavigation === true) {
+      try { window.tbShowAnalysisInterstitial?.(); } catch (_) {}
+    }
     const root = document.getElementById("analysis-summary");
     if (root) root.innerHTML = `<div class="muted">Chargement analyse...</div>`;
     const renderAnalysis = async () => {
