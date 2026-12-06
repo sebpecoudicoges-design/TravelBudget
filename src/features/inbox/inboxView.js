@@ -192,6 +192,9 @@ export function renderInboxCard({ item, signedUrls, api = {} }) {
   const isDisabled = item?.status === 'deleted' || item?.status === 'processed';
   const isActionBlocked = isDisabled || item?.status === 'error';
 
+  if (item?.source === 'trip_payer_decision') return api.renderPayerDecision?.(item)
+    || `<div class="tb-inbox-note">${escapeHTML(tr('Réponse indisponible.', 'Decision unavailable.'))}</div>`;
+
   if (isTripPayerApproval(item)) {
     const meta = tripApprovalMeta(item);
     const createsCash = tripApprovalCreatesCash(item);

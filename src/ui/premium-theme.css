@@ -1562,3 +1562,84 @@ body.theme-dark .tb-nutrition-recovery { --tb-surface: var(--panel); --tb-ink: v
 .tb-network-select .tb-card-network-icon {
   flex: 0 0 auto;
 }
+
+/* Wallet cards: money first, repetitive actions separate from management. */
+.tb-wallet-list-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+@media(max-width:600px) {
+  .tb-wallet-list-tools { flex:1 1 100%; align-items:flex-end; }
+  .tb-wallet-list-tools .tb-wallet-filter { flex:1 1 125px; min-width:0; }
+  .tb-wallet-list-tools .tb-wallet-filter select { width:100%; min-width:0; }
+  .tb-wallet-list-tools > .btn { min-height:44px; padding-inline:10px; }
+}
+#wallets-list .wallet-item:has(.tb-wallet-manage[open]) { overflow: visible; z-index: 2; }
+#wallets-list .tb-wallet-card-layout { grid-template-areas:"head head" "balance actions" "details actions"; gap:12px 18px; }
+.tb-wallet-card-head { grid-area:head; min-width:0; display:flex; align-items:center; gap:10px; }
+.tb-wallet-card-identity { flex:1; min-width:0; overflow-wrap:anywhere; }
+.tb-wallet-identity-icon {
+  display:grid; place-items:center; width:42px; height:40px; flex:none;
+  border:1px solid var(--tb-line); border-radius:10px; background:var(--tb-surface-soft);
+}
+.tb-wallet-identity-icon svg { max-width:36px; }
+.tb-wallet-card-main { grid-area:balance; }
+.tb-wallet-current { display:flex; flex-direction:column; gap:2px; font-variant-numeric:tabular-nums; }
+#wallets-list .tb-wallet-current strong { font-size:clamp(22px,3vw,32px) !important; line-height:1.12; }
+.tb-wallet-detail-stack { grid-area:details; min-width:0; display:grid; align-content:start; gap:8px; }
+.tb-wallet-recent-heading { font-size:.83rem; font-weight:750; }
+.tb-wallet-budget-indicator .bar { margin-block:5px; }
+#wallets-list .tb-wallet-action-col {
+  grid-area:actions; grid-template-columns:minmax(0,1fr); border:0!important;
+  background:transparent!important; padding:0!important; align-content:start;
+}
+#wallets-list .tb-wallet-action-col .btn,.tb-wallet-manage-panel .btn {
+  min-height:44px!important; display:flex; align-items:center; gap:7px; justify-content:center;
+  border-radius:10px!important; white-space:normal;
+}
+.tb-wallet-action-col .btn svg,.tb-wallet-manage-panel svg { flex:none; }
+#wallets-list .tb-wallet-action-col .tb-wallet-spend {
+  background:#ff805e!important; color:#281810!important; border-color:#ff805e!important; font-weight:750;
+}
+#wallets-list .tb-wallet-action-col .tb-wallet-income {
+  background:transparent!important; color:#11664e!important; border-color:#43876f!important; font-weight:750;
+}
+body.theme-dark #wallets-list .tb-wallet-action-col .tb-wallet-income { color:#8de0b8!important; border-color:#639a81!important; }
+#wallets-list .tb-wallet-action-col .tb-wallet-reconcile { background:transparent!important; color:var(--text)!important; }
+.tb-wallet-manage { position:relative; flex:none; margin:0!important; padding:0!important; border:0!important; background:transparent!important; box-shadow:none!important; }
+.tb-wallet-manage summary {
+  display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--tb-line);
+  border-radius:10px; cursor:pointer; color:var(--text); background:var(--tb-surface-soft); list-style:none;
+}
+.tb-wallet-manage summary::-webkit-details-marker { display:none; }
+.tb-wallet-manage summary:focus-visible { outline:2px solid var(--tb-coral-strong); outline-offset:2px; }
+.tb-wallet-manage-panel {
+  position:absolute; z-index:4; right:0; top:49px; width:clamp(162px,60vw,205px);
+  padding:5px; display:grid; gap:2px; border:1px solid var(--tb-line); border-radius:11px;
+  color:var(--text); background:var(--panel); box-shadow:0 12px 28px #0004;
+}
+.tb-wallet-manage-panel .btn { text-align:start; justify-content:start; background:transparent; }
+.tb-wallet-manage-panel .tb-wallet-delete-btn { color:#a12424!important; }
+body.theme-dark .tb-wallet-manage-panel .tb-wallet-delete-btn { color:#ffabab!important; }
+@media (max-width:900px) {
+  #wallets-list .wallet-item > .tb-wallet-card-layout {
+    grid-template-columns:minmax(0,1fr)!important; grid-template-areas:"head" "balance" "actions" "details"; gap:10px;
+  }
+  #wallets-list .wallet-item > .tb-wallet-card-layout > .tb-wallet-action-col { width:100%; grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  #wallets-list .tb-wallet-action-col .tb-wallet-reconcile { grid-column:1/-1; }
+}
+body.theme-dark .tb-wallet-manage summary, body.theme-dark .tb-wallet-identity-icon {
+  color:#e8edf7; background:#222c40; border-color:#46536a;
+}
+
+.tb-wallet-heading,#wallets-create-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tb-wallet-heading{justify-content:space-between;margin-bottom:12px}
+.tb-wallet-heading h2{margin:0!important}
+#wallets-create-actions{justify-content:flex-end;margin-left:auto}
+#wallets-create-actions .btn{min-height:44px;border-radius:var(--tb-radius-sm)!important;white-space:nowrap}
+#wallets-create-actions .tb-wallet-transaction{background:#d1c6ff!important;color:#241b41!important;border-color:#d1c6ff!important}
+#wallets-create-actions .tb-wallet-create{background:transparent!important;color:#6047a6!important;border-color:#9c8acb!important}
+body.theme-dark #wallets-create-actions .tb-wallet-create{color:#d1c6ff!important;border-color:#77699c!important}
+.tb-wallet-heading-note{margin:3px 0 0;font-size:12px}
+body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
+#view-dashboard .tb-wallet-actions{padding:0;margin:0!important;border:0;background:none;box-shadow:none;backdrop-filter:none}
+#wallets-create-actions .tb-wallet-transfer{background:#cceeea!important;color:#145552!important;border-color:#cceeea!important}
+.tb-wallet-list-tools .tb-wallet-arrange{display:inline-flex;align-items:center;gap:7px;border-radius:var(--tb-radius-sm)!important}
+@media(max-width:600px){#wallets-create-actions{width:100%;display:grid;grid-template-columns:auto auto minmax(0,1fr)}#wallets-create-actions .btn{white-space:normal;padding-inline:8px;font-size:12px}}

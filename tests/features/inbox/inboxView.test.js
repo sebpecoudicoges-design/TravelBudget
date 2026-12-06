@@ -11,6 +11,8 @@ import {
   renderTripApprovalModal,
 } from '../../../src/features/inbox/inboxView.js';
 
+import { renderPayerDecision } from '../../../src/features/trip/payerDecisionInbox.js';
+
 const api = {
   translate: (fr) => fr,
   formatDateTime: () => '22/07 08:30',
@@ -128,5 +130,29 @@ describe('inboxView', () => {
     expect(link).toContain('id="tb-inbox-link-search"');
     expect(link).toContain('id="tb-inbox-link-save"');
     expect(link).toContain('tx1');
+  });
+});
+
+describe('versioned Trip payment decision', () => {
+  const payerApi = { ...api, renderPayerDecision: item => renderPayerDecision(item, {
+    escapeHTML: value => String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),
+    tr: api.translate, fmtDateTime: api.formatDateTime
+  }) };
+  const item = { id:'pay-1', source:'trip_payer_decision', status:'pending', media:{expense_label:'<Bus>'} };
+
+  it('shows a payment decision, not the legacy action that creates a wallet movement', () => {
+    const html=renderInboxCard({item,api:payerApi});
+    expect(html).toContain('Paiement à confirmer');
+    expect(html).toContain('trip-decision-confirm');
+    expect(html).toContain('trip-decision-decline');
+    expect(html).toContain('à titre provisoire');
+    expect(html).toContain('&lt;Bus&gt;');
+    expect(html).not.toContain('trip-payer-approve');
+  });
+
+  it('keeps the decision label without showing active controls after refusal', () => {
+    const html=renderInboxCard({item:{...item,status:'processed',media:{payer_status:'declined'}},api:payerApi});
+    expect(html).toContain('Paiement refusé');
+    expect(html).not.toContain('trip-decision-confirm');
   });
 });

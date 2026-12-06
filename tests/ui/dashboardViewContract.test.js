@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import { renderWalletCard } from '../../src/features/dashboard/dashboardView.js';
 
 describe('dashboard view extraction contract', () => {
   const main = fs.readFileSync('src/main.js', 'utf8');
@@ -59,12 +60,15 @@ describe('dashboard view extraction contract', () => {
 
   it('preserves every useful dashboard action while the visual layout changes', () => {
     const dashboardView = fs.readFileSync('src/features/dashboard/dashboardView.js', 'utf8');
-    [
-      'create-wallet', 'internal-transfer', 'toggle-archived-wallets', 'fix-wallet-types',
-      'tx-expense', 'tx-income', 'edit', 'adjust', 'delete',
-    ].forEach((action) => expect(dashboardView).toContain(`data-${action.startsWith('tx-') || ['edit', 'adjust', 'delete'].includes(action) ? 'wallet' : 'dashboard'}-action="${action}"`));
-    expect(dashboardView).toContain('data-wallet-archive-action="archive"');
-    expect(dashboardView).toContain('data-wallet-archive-action="unarchive"');
+    ['create-wallet', 'add-transaction', 'internal-transfer', 'fix-wallet-types']
+      .forEach(action=>expect(dashboardView).toContain(`data-dashboard-action="${action}"`));
+    const active = renderWalletCard();
+    for (const action of ['tx-expense','tx-income','journal','edit','adjust','delete']) {
+      expect(active).toContain(`data-wallet-action="${action}"`);
+    }
+    expect(active).toContain('data-wallet-archive-action="archive"');
+    expect(renderWalletCard({archived:true})).toContain('data-wallet-archive-action="unarchive"');
+    expect(dashboardView).not.toContain('data-dashboard-action="toggle-archived-wallets"');
     ['db-prev', 'db-today', 'db-next', 'db-mode'].forEach((id) => expect(dashboardView).toContain(`id="${id}"`));
     ['kpiPeriodSelect', 'kpiScopeSelect', 'kpiRangeApply', 'kpiIncludeUnpaidToggle', 'kpiFxCalcSwap'].forEach((id) => expect(kpiView).toContain(`id="${id}"`));
     ['cf-pending-exp', 'cf-pending-inc', 'cf-reset-zoom'].forEach((id) => expect(cashflow).toContain(`id="${id}"`));
@@ -164,30 +168,21 @@ describe('dashboard view extraction contract', () => {
     expect(view).toContain('data-dashboard-action="create-wallet"');
     expect(view).toContain('data-dashboard-action="guided-tour"');
     expect(view).toContain('data-dashboard-action="open-settings"');
-    expect(view).toContain('data-wallet-action="tx-expense"');
+    expect(renderWalletCard()).toContain('data-wallet-action="tx-expense"');
     expect(view).not.toContain('onclick=');
     expect(view).not.toContain('onclick="createWallet()"');
     expect(view).not.toContain("onclick=\"openTxModal('expense'");
     expect(view).not.toContain('onclick="adjustWalletBalance');
   });
 
-  it('keeps Archive inside a responsive wallet action panel in both themes', () => {
-    const view = fs.readFileSync('src/features/dashboard/dashboardView.js', 'utf8');
-    const premiumTheme = fs.readFileSync('src/ui/premium-theme.css', 'utf8');
-
-    expect(view).toContain('class="tb-wallet-card-layout"');
-    expect(view).toContain('class="tb-wallet-action-col"');
-    expect(view).toContain('class="btn tb-wallet-archive-btn"');
-    expect(premiumTheme).toContain('.wallet-item > .tb-wallet-card-layout');
-    expect(premiumTheme).toContain('grid-template-columns: minmax(0, 1fr) minmax(180px, 220px) !important');
-    expect(premiumTheme).toContain('body:not(.theme-dark) .tb-wallet-action-col');
-    expect(premiumTheme).toContain('body.theme-dark .tb-wallet-action-col');
-    expect(premiumTheme).toContain('.tb-wallet-action-col .tb-wallet-archive-btn');
-    expect(premiumTheme).toContain('grid-column: 1 / -1');
-    expect(premiumTheme).not.toContain('.tb-wallet-archive-btn {\n  margin-top: auto');
-    expect(index).not.toContain('.wallet-item > div:first-child');
-    expect(index).toContain('.wallet-item > .tb-wallet-card-layout > .tb-wallet-action-col');
-    expect(index).toContain('.tb-wallet-action-col .tb-wallet-archive-btn');
+  it('designs the Wallet menu without removing Archive or the responsive actions', () => {
+    const active = renderWalletCard();
+    expect(active).toContain('class="tb-wallet-card-layout"');
+    expect(active).toContain('class="tb-wallet-action-col"');
+    expect(active.indexOf('data-wallet-archive-action="archive"')).toBeGreaterThan(active.indexOf('class="tb-wallet-manage-panel"'));
+    expect(premiumTheme).toContain('grid-template-areas:"head" "balance" "actions" "details"');
+    expect(premiumTheme).toContain('grid-template-areas:"head head" "balance actions" "details actions"');
+    expect(premiumTheme).toContain('.tb-wallet-manage-panel .tb-wallet-delete-btn');
   });
 
   it('reads the selected KPI scope on render and resolves explicit periods', () => {

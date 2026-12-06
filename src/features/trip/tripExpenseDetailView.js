@@ -144,3 +144,53 @@ export function renderTripExpenseDetailContent({
       </div>
     </div>`;
 }
+
+export function renderTripDisputePanel({ cases = [], canOpen = false, lang = 'fr', escapeHTML = fallbackEscape }) {
+  const tr = (fr,en,es) => lang.startsWith('es') ? es : lang.startsWith('en') ? en : fr;
+  if (!canOpen && !cases.length) return '';
+  const statuses = {
+    open: tr('En discussion','Under review','En revisión'),
+    correction_needed: tr('Correction acceptée, à faire','Correction accepted, not yet done','Corrección aceptada, pendiente'),
+    corrected: tr('Correction déclarée effectuée','Correction reported complete','Corrección declarada realizada'),
+    disagreed: tr('Correction refusée','Correction declined','Corrección rechazada'),
+    withdrawn: tr('Contestation retirée','Dispute withdrawn','Reclamación retirada'),
+  };
+  const active = cases.some(row => row.side === 'claimant' && ['open','correction_needed'].includes(row.status));
+  const renderAction = (id, action, label) =>
+    `<button class="btn small" type="button" data-trip-dispute-action="${action}" data-case-id="${escapeHTML(id)}">${escapeHTML(label)}</button>`;
+  const rows = cases.map(row => {
+    const payer = row.side === 'payer';
+    const actions = row.status === 'open' ? (payer
+      ? renderAction(row.id,'agree',tr('Accepter la correction','Accept the correction','Aceptar la corrección'))
+        + renderAction(row.id,'disagree',tr('Refuser la correction','Decline the correction','Rechazar la corrección'))
+      : renderAction(row.id,'withdraw',tr('Retirer ma contestation','Withdraw dispute','Retirar reclamación')))
+      : row.status === 'correction_needed' && payer
+        ? renderAction(row.id,'complete',tr('Marquer comme effectuée','Mark as complete','Marcar como realizada'))
+          + renderAction(row.id,'disagree',tr('Refuser finalement','Decline after all','Rechazar finalmente'))
+        : '';
+    const guidance = row.status === 'correction_needed'
+      ? (payer
+        ? tr('Fais la correction manuellement dans l’app, puis reviens ici pour indiquer qu’elle est faite.',
+          'Make the correction manually in the app, then return here to mark it complete.',
+          'Haz la corrección manualmente en la app y vuelve aquí para marcarla como realizada.')
+        : tr('Le payeur a accepté. La correction reste à faire manuellement.',
+          'The payer agreed. The correction still needs to be made manually.',
+          'El pagador aceptó. La corrección aún debe hacerse manualmente.'))
+      : '';
+    return `<div class="card"><span class="trip-badge">${escapeHTML(statuses[row.status] || '')}</span>
+      <p>${escapeHTML(row.reason)}</p>${guidance ? `<p class="muted">${escapeHTML(guidance)}</p>` : ''}
+      <div class="trip-help-card-actions">${actions}</div></div>`;
+  }).join('');
+  const form = canOpen && !active ? `<form data-trip-dispute-form>
+    <label for="tripDisputeReason">${escapeHTML(tr('Pourquoi contestes-tu ta part ?','Why are you disputing your share?','¿Por qué impugnas tu parte?'))}</label>
+    <textarea id="tripDisputeReason" maxlength="500" rows="3" required></textarea>
+    <button class="btn small" type="submit">${escapeHTML(tr('Contester ma part','Dispute my share','Impugnar mi parte'))}</button>
+  </form>` : '';
+  return `<section class="card tb-trip-dispute">
+    <strong>${escapeHTML(tr('Contestation','Dispute','Reclamación'))}</strong>
+    <p class="muted">${escapeHTML(tr('Visible par toi et l’autre personne concernée. La dépense et les soldes ne changent pas automatiquement.',
+      'Visible to you and the other person involved. The expense and balances do not change automatically.',
+      'Visible para ti y la otra persona implicada. El gasto y los saldos no cambian automáticamente.'))}</p>
+    ${form}${rows}<p class="muted" data-trip-dispute-feedback role="status"></p>
+  </section>`;
+}

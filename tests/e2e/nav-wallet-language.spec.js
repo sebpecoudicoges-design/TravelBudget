@@ -58,9 +58,19 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText('Name is required.');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-    const edit = page.locator('[data-wallet-action="edit"]').first();
-    await edit.click();
-    dialog = page.getByRole('dialog', { name: 'Edit wallet' });
+    const walletMenu = page.locator('.wallet[data-wallet-id="'+tables.wallets[0].id+'"] .tb-wallet-manage');
+    const edit = walletMenu.locator('[data-wallet-action="edit"]');
+    async function openWalletEdit(name) {
+      const target = page.getByRole('dialog', { name });
+      await expect(async () => {
+        if (await target.isVisible()) return;
+        if (!await edit.isVisible()) await walletMenu.locator('summary').click({timeout:1200});
+        await edit.click({timeout:1200});
+        await expect(target).toBeVisible({timeout:1500});
+      }).toPass({timeout:9000});
+      return target;
+    }
+    dialog = await openWalletEdit('Edit wallet');
     await expect(dialog.getByLabel('Currency')).toBeDisabled();
     await expect(dialog.getByRole('option', { name: 'Bank', exact: true })).toHaveCount(1);
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible();
@@ -80,8 +90,7 @@ for (const width of [1440, 390]) {
     dialog = page.getByRole('dialog', { name: 'Créer un wallet' });
     await expect(dialog.getByLabel('Solde initial')).toBeVisible();
     await dialog.getByRole('button', { name: 'Annuler' }).click();
-    await edit.click();
-    dialog = page.getByRole('dialog', { name: 'Modifier wallet' });
+    dialog = await openWalletEdit('Modifier wallet');
     await expect(dialog.getByRole('button', { name: 'Enregistrer' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Annuler' }).click();
   });

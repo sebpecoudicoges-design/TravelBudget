@@ -1,6 +1,6 @@
 const TB_SW_VERSION = "travelbudget-pwa-10.5.407";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-wallet-controls-r2-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-wallet-controls-r2-runtime`;
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-wallet-partage-r3-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-wallet-partage-r3-runtime`;
 
 const APP_SHELL = [
   "/",

@@ -37,10 +37,13 @@ const deferredModules = createModuleRegistry({
   tripExpenseDetailView: ['/src/features/trip/tripExpenseDetailView.js', () => import('./features/trip/tripExpenseDetailView.js')],
   tripRecapView: ['/src/features/trip/tripRecapView.js', () => import('./features/trip/tripRecapView.js')],
   inboxView: ['/src/features/inbox/inboxView.js', () => import('./features/inbox/inboxView.js')],
+  tripPayerDecisionInbox: ['/src/features/trip/payerDecisionInbox.js', () => import('./features/trip/payerDecisionInbox.js')],
   accountingController: ['/src/features/accounting/accountingController.js', () => import('./features/accounting/accountingController.js')],
 }, { origin: window.location.origin });
 
 installGlobalFeedback();
+
+window.tbLoadTripPayerDecision = () => deferredModules.load('tripPayerDecisionInbox');
 
 window.tbOpenWalletJournal = async (walletId, options) => {
   const module = await deferredModules.load('walletJournal');

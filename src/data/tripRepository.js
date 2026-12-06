@@ -66,6 +66,29 @@ export function createTripRepository(getClient) {
       return { members, expenses, shares, settlementEvents, budgetLinks, budgetTransactions };
     },
 
+    async loadDisputes({ tripId, expenseId = null }) {
+      if (!tripId) return [];
+      const client = requireClient(getClient);
+      return unwrap(await client.rpc('trip_share_disputes_v1', { p_trip_id:tripId, p_expense_id:expenseId }));
+    },
+    async openDispute({ expenseId, requestId, reason }) {
+      const client = requireClient(getClient);
+      return unwrap(await client.rpc('trip_open_share_dispute_v1', { p_expense_id:expenseId, p_request_id:requestId, p_reason:reason }));
+    },
+    async replyToDispute({ caseId, requestId, action }) {
+      const client = requireClient(getClient);
+      return unwrap(await client.rpc('trip_reply_share_dispute_v1', { p_case_id:caseId, p_response_id:requestId, p_action:action }));
+    },
+
+    async loadPayerDecisionStatuses({ tripId }) {
+      if (!tripId) return new Map();
+      const client = requireClient(getClient);
+      const rows = unwrap(await client.rpc('trip_payer_statuses_v2', { p_trip_id: tripId }));
+      if (!Array.isArray(rows)) throw new Error('Statuts de paiement indisponibles.');
+      return new Map(rows.filter(r => r?.expense_id && ['pending','confirmed','declined'].includes(r.payer_status))
+        .map(r => [r.expense_id, r.payer_status]));
+    },
+
     async loadLinkAuditTransactions({ table, mainTxIds, expenseIds }) {
       const client = requireClient(getClient);
       const columns = 'id,trip_expense_id,label';

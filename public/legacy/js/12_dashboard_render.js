@@ -68,7 +68,6 @@ function _runDashboardAction(action, source) {
   }
   if (action === "add-transaction" && state.wallets.some(w => w.archived !== true)) return openTxModal();
   if (action === "internal-transfer" && typeof openInternalTransferModal === "function") return openInternalTransferModal();
-  if (action === "toggle-archived-wallets") return toggleArchivedWallets();
   if (action === "fix-wallet-types") return openWalletTypesFix();
   if (action === "arrange-wallets") {
     tbWalletArranging = !tbWalletArranging;
@@ -227,33 +226,36 @@ if (!container) return;
 // Onboarding panel / empty states
 renderOnboardingPanel();
 
+const openWalletMenuId = container.querySelector(".tb-wallet-manage[open]")?.closest(".wallet-item")?.dataset.walletId;
 container.innerHTML = "";
 
 const allWallets = Array.isArray(state.wallets) ? state.wallets : [];
-const showArchivedWallets = !!window.__tbShowArchivedWallets;
-const wallets = allWallets.filter(w => showArchivedWallets || w.archived !== true);
 const walletView = window.TBDashboardView;
-const missingType = wallets.filter(w => !String(w?.type || "").trim());
-// Actions
+const missingType = allWallets.filter(w => !String(w?.type || "").trim());
+const createHost = document.getElementById("wallets-create-actions");
+const renderActions = group => window.TBDashboardView?.renderWalletActions?.({
+  group, hasActiveWallet: allWallets.some(w => w.archived !== true), missingTypeCount: missingType.length, t: T, esc: escapeHTML,
+}) || "";
+if (createHost) {
+  createHost.innerHTML = renderActions("create");
+  _bindDashboardActions(createHost);
+}
 const actions = document.createElement("div");
 actions.className = "tb-wallet-actions";
 actions.style.display = "flex";
 actions.style.gap = "10px";
 actions.style.flexWrap = "wrap";
 actions.style.marginBottom = "12px";
-actions.innerHTML = window.TBDashboardView?.renderWalletActions?.({
-  showArchivedWallets,
-  hasActiveWallet: allWallets.some(w => w.archived !== true),
-  missingTypeCount: missingType.length,
-  t: T,
-  esc: escapeHTML,
-}) || "";
-actions.insertAdjacentHTML("beforeend", walletView?.renderWalletControls?.({filter:tbWalletFilter,arranging:tbWalletArranging,t:T,esc:escapeHTML}) || "");
+actions.innerHTML = renderActions(createHost ? "tools" : "all");
+const listTools = document.createElement("div");
+listTools.className = "tb-wallet-list-tools";
+listTools.innerHTML = walletView?.renderWalletControls?.({filter:tbWalletFilter,arranging:tbWalletArranging,t:T,esc:escapeHTML}) || "";
+actions.prepend(listTools);
 container.appendChild(actions);
 _bindDashboardActions(actions);
 actions.querySelector("[data-wallet-filter]")?.addEventListener("change", (event) => {
   const next = event.target.value;
-  tbWalletFilter = walletView?.walletFilterTypes?.includes(next) ? next : "all";
+  tbWalletFilter = (next === "archived" || walletView?.walletFilterTypes?.includes(next)) ? next : "all";
   renderWallets();
   document.querySelector("[data-wallet-filter]")?.focus();
 });
@@ -264,7 +266,7 @@ if (kpiHost && typeof renderKpis === "function") {
   try { renderKpis(); } catch (_) {}
 }
 // If some wallets are missing a type, propose a guided fix (soft migration).
-if (!wallets.length) {
+if (!allWallets.length) {
   const empty = document.createElement("div");
   empty.className = "hint";
   empty.style.padding = "10px";
@@ -299,12 +301,11 @@ if (!wallets.length) {
   const base = String(infoToday.baseCurrency || state?.period?.baseCurrency || "EUR").toUpperCase();
 
   const orderAll = window.sortWalletsBySavedOrder?.(allWallets) || allWallets;
-  const orderedWallets = orderAll.filter(w => (showArchivedWallets || w.archived !== true)
-    && (tbWalletFilter === "all" || walletView?.walletFilterType?.(w) === tbWalletFilter));
-  if (wallets.length && !orderedWallets.length) {
+  const orderedWallets = orderAll.filter(w => walletView?.walletMatchesFilter?.(w,tbWalletFilter) ?? w.archived !== true);
+  if (allWallets.length && !orderedWallets.length) {
     const empty = document.createElement("p");
     empty.className = "muted";
-    empty.textContent = T("wallet.filter.empty");
+    empty.textContent = T(tbWalletFilter === "archived" ? "wallet.filter.empty_archived" : "wallet.filter.empty");
     listEl.appendChild(empty);
   }
   const visibleIds = orderedWallets.map(w=>String(w.id));
@@ -332,12 +333,28 @@ if (!wallets.length) {
       barPct,
       t: T,
     }) || "";
+    if (w.id === openWalletMenuId) div.querySelector(".tb-wallet-manage")?.setAttribute("open", "");
     listEl.appendChild(div);
   }
 
+  listEl.onkeydown = (event) => {
+    const menu = event.target?.closest?.('.tb-wallet-manage[open]');
+    if (event.key === "Escape" && menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
+  };
   listEl.onclick = (event) => {
+    const sourceMenu = event.target?.closest?.('.tb-wallet-manage');
+    for (const menu of listEl.querySelectorAll('.tb-wallet-manage[open]')) {
+      if (menu !== sourceMenu) menu.open = false;
+    }
     const btn = event.target?.closest?.("[data-wallet-action],[data-wallet-archive-action],[data-wallet-tx-id]");
     if (!btn) return;
+    if (sourceMenu?.open) {
+      sourceMenu.open = false;
+      sourceMenu.querySelector("summary")?.focus();
+    }
     const txId = btn.getAttribute("data-wallet-tx-id");
     if (txId) return window.openTxEditModal?.(txId);
     const walletId = btn.getAttribute("data-wallet-id");
@@ -821,11 +838,6 @@ async function editWallet(walletId) {
     console.error(e);
     alert("Erreur modification wallet : " + (e?.message || e));
   }
-}
-
-function toggleArchivedWallets() {
-  window.__tbShowArchivedWallets = !window.__tbShowArchivedWallets;
-  renderWallets();
 }
 
 async function archiveWallet(walletId) {

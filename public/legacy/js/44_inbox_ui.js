@@ -36,8 +36,10 @@
     } catch(_) { return 'fr'; }
   }
 
-  function tr(fr, en){
-    return inboxLang().startsWith('en') ? (en || fr) : fr;
+  function tr(fr, en, es){
+    const lang = inboxLang();
+    if (lang.startsWith('es') && es) return es;
+    return lang.startsWith('en') ? (en || fr) : fr;
   }
 
   function notificationReadKey(){
@@ -1712,7 +1714,7 @@
       const source = Array.isArray(CACHE.pendingNotifications) ? CACHE.pendingNotifications : CACHE.items || [];
       const items = source
         .filter(x => x.status === 'pending')
-        .filter(x => !isTripPayerApproval(x) || prefs.trip !== false)
+        .filter(x => !(isTripPayerApproval(x) || x.source === 'trip_payer_decision') || prefs.trip !== false)
         .map((item) => {
           if(isTripPayerApproval(item)){
             const meta = tripApprovalMeta(item);
@@ -1831,6 +1833,12 @@
     }
   }
 
+  let payerDecisionModule;
+  async function loadPayerDecision() {
+    if (!payerDecisionModule && CACHE.items.some(i => i.source === 'trip_payer_decision'))
+      payerDecisionModule = await window.tbLoadTripPayerDecision().catch(() => null);
+  }
+
   async function loadInbox(){
     const offline = (typeof window.tbShouldUseOfflineMode === "function")
       ? await window.tbShouldUseOfflineMode("inbox:load")
@@ -1839,6 +1847,7 @@
       CACHE.loading = false;
       CACHE.error = '';
       CACHE.items = Array.isArray(state?.inboxItems) ? state.inboxItems : [];
+      await loadPayerDecision();
       renderInboxShell();
       setInboxTabBadge((CACHE.items || []).filter(x => x.status === 'pending').length);
       return;
@@ -1861,6 +1870,7 @@
     const { data, error } = await q;
     if(error) throw error;
     CACHE.items = data || [];
+    await loadPayerDecision();
     try {
       if (window.state) state.inboxItems = CACHE.items;
       if (typeof window.tbSaveOfflineSnapshot === 'function') window.tbSaveOfflineSnapshot('inbox:load');
@@ -1910,6 +1920,7 @@
       parseQuickText,
       isImage,
       isPdf,
+      renderPayerDecision: payerDecisionModule && (item => payerDecisionModule.renderPayerDecision(item, { escapeHTML:esc, tr, fmtDateTime, wallets: window.state?.wallets || [] })),
       isTripPayerApproval,
       tripApprovalMeta,
       tripApprovalCreatesCash,
@@ -1962,7 +1973,7 @@
     if(refreshEl) refreshEl.onclick = () => loadInbox().catch(showError);
 
     el.querySelectorAll('[data-inbox-action]').forEach(btn => {
-      btn.addEventListener('click', () => handleAction(btn.dataset.inboxAction, btn.dataset.id));
+      btn.addEventListener('click', () => handleAction(btn.dataset.inboxAction, btn.dataset.id, btn));
     });
   }
 
@@ -1987,7 +1998,7 @@
     await loadInbox();
   }
 
-  async function handleAction(action, id){
+  async function handleAction(action, id, button){
     if(!id) return;
     try{
       if(action === 'snooze'){
@@ -2003,6 +2014,12 @@
       }
       const item = (CACHE.items || []).find(x => String(x.id) === String(id));
       if(!item) throw new Error(tr('Élément inbox introuvable.', 'Inbox item not found.'));
+      if(action === 'trip-decision-confirm' || action === 'trip-decision-decline'){
+        if(item.source !== 'trip_payer_decision') return;
+        const walletId = button?.closest('.tb-inbox-card')?.querySelector('[data-trip-payer-wallet]')?.value || null;
+        await payerDecisionModule?.handleTripPayerDecision(item, action === 'trip-decision-confirm', { currentUserId, client, tr, loadInbox, walletId });
+        return;
+      }
       if(action === 'transaction'){
         openTransactionModalForInbox(item);
         return;

@@ -86,11 +86,11 @@ describe('Dashboard view helpers', () => {
     expect(html).toContain('data-dashboard-action="create-wallet"');
     expect(html).toContain('data-dashboard-action="internal-transfer"');
     expect(html).toContain('transactions.action.internal_transfer');
-    expect(html).toContain('data-dashboard-action="toggle-archived-wallets"');
-    expect(html).toContain('wallet.action.hide_archived');
+    expect(html).not.toContain('data-dashboard-action="toggle-archived-wallets"');
+
     expect(html).toContain('data-dashboard-action="fix-wallet-types"');
     expect(html).toContain('Corriger types (2)');
-    expect(compact).toContain('wallet.action.show_archived');
+
     expect(compact).not.toContain('data-dashboard-action="fix-wallet-types"');
     expect(html).toContain('data-dashboard-action="add-transaction">+ Transaction');
     expect(compact).toContain('data-dashboard-action="add-transaction" disabled');
@@ -128,7 +128,7 @@ describe('Dashboard view helpers', () => {
     expect(html).toContain('data-wallet-action="adjust"');
     expect(html).toContain('data-wallet-id="wallet-1"');
     expect(html).toContain('data-wallet-archive-action="archive"');
-    expect(html).toContain('class="btn tb-wallet-archive-btn"');
+    expect(html).toContain('class="tb-wallet-manage"');
     expect(html).toContain('class="tb-wallet-card-layout"');
     expect(html).toContain('class="tb-wallet-card-main"');
     expect(html).toContain('class="tb-wallet-action-col"');

@@ -113,6 +113,27 @@ export function walletFilterType(wallet) {
   return walletFilterTypes.slice(1).includes(type) ? type : 'other';
 }
 
+export function walletMatchesFilter(wallet, filter) {
+  if (filter === 'archived') return wallet?.archived === true;
+  return wallet?.archived !== true && (filter === 'all' || walletFilterType(wallet) === filter);
+}
+
+const walletDisplayFilters = [...walletFilterTypes, 'archived'];
+const walletIcons = {
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  check:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m8 12 2.5 2.5L16 9"/>',
+  dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  edit:'<path d="m15 5 4 4M5 19l4-1 11-11-4-4L5 14z"/>',
+  adjust:'<path d="M5 8h14M5 16h14M9 6v4m6 4v4"/>',
+  archive:'<rect x="4" y="4" width="16" height="4" rx="1"/><path d="M6 8v11h12V8m-9 5h6"/>',
+  restore:'<path d="M5 9h10a5 5 0 1 1-5 5m-5-5 4-4m-4 4 4 4"/>',
+  delete:'<path d="M4 6h16m-10-3h4m4 3-1 14H7L6 6m4 4v6m4-6v6"/>',
+  wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5"/>',
+};
+function walletIcon(name) {
+  return `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${walletIcons[name]}</svg>`;
+}
+
 export function walletAvailableAmounts(wallet, effectiveBalance) {
   const balance = Number(effectiveBalance ?? wallet?.balance) || 0;
   const configured = Number(wallet?.blockedBalance ?? wallet?.blocked_balance);
@@ -135,27 +156,26 @@ export function reorderVisibleWallets(wallets, visibleIds, movedId, direction) {
 export function renderWalletControls({ filter='all', arranging=false, t=fallbackT, esc=defaultEsc }={}) {
   return `<label class="tb-wallet-filter"><span>${esc(t('wallet.filter.label'))}</span>
     <select class="kpi-input" data-wallet-filter aria-label="${esc(t('wallet.filter.label'))}">
-      ${walletFilterTypes.map(k=>`<option value="${k}"${k===filter?' selected':''}>${esc(t(k==='all'?'wallet.filter.all':'wallet.filter.'+k))}</option>`).join('')}
+      ${walletDisplayFilters.map(k=>`<option value="${k}"${k===filter?' selected':''}>${esc(t(k==='all'?'wallet.filter.active':'wallet.filter.'+k))}</option>`).join('')}
     </select></label>
-    <button type="button" class="btn" data-dashboard-action="arrange-wallets" aria-pressed="${arranging}">${esc(t(arranging?'wallet.order.done':'wallet.order.customize'))}</button>`;
+    <button type="button" class="btn tb-wallet-arrange" data-dashboard-action="arrange-wallets" aria-pressed="${arranging}"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 5h4m3 0h5M2 11h7m3 0h2"/><circle cx="7.5" cy="5" r="1.5"/><circle cx="10.5" cy="11" r="1.5"/></svg><span>${esc(t(arranging?'wallet.order.done':'wallet.order.customize'))}</span></button>`;
 }
 
 export function renderWalletActions({
-  showArchivedWallets = false,
   hasActiveWallet = false,
   missingTypeCount = 0,
+  group = "all",
   t = fallbackT,
   esc = defaultEsc,
 } = {}) {
   const tr = typeof t === 'function' ? t : fallbackT;
   const label = (key, fallback) => { const value = tr(key); return value && value !== key ? value : fallback; };
   const missing = Number(missingTypeCount) || 0;
-  return `
-  <button class="btn primary" type="button" data-dashboard-action="create-wallet">${esc(label('wallet.action.add_short', '+ Wallet'))}</button>
-  <button class="btn" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>${esc(label('transactions.action.add_short', '+ Transaction'))}</button>
-  <button class="btn" type="button" data-dashboard-action="internal-transfer">↔ ${esc(tr('transactions.action.internal_transfer'))}</button>
-  <button class="btn" type="button" data-dashboard-action="toggle-archived-wallets">${esc(showArchivedWallets ? tr('wallet.action.hide_archived') : tr('wallet.action.show_archived'))}</button>
-  ${missing > 0 ? `<button class="btn" type="button" data-dashboard-action="fix-wallet-types">⚙ Corriger types (${esc(String(missing))})</button>` : ''}`;
+  const create = `<button class="btn tb-wallet-create" type="button" data-dashboard-action="create-wallet">${esc(label('wallet.action.add_short', '+ Wallet'))}</button>
+  <button class="btn tb-wallet-transaction" type="button" data-dashboard-action="add-transaction"${hasActiveWallet ? '' : ` disabled title="${esc(tr('transactions.action.wallet_required'))}"`}>${esc(label('transactions.action.add_short', '+ Transaction'))}</button>
+  <button class="btn tb-wallet-transfer" type="button" data-dashboard-action="internal-transfer"><span aria-hidden="true">↔</span> ${esc(tr('transactions.action.internal_transfer'))}</button>`;
+  const tools = `${missing > 0 ? `<button class="btn" type="button" data-dashboard-action="fix-wallet-types">⚙ Corriger types (${esc(String(missing))})</button>` : ''}`;
+  return group === 'create' ? create : group === 'tools' ? tools : create + tools;
 }
 
 export function getWalletDialogStyles() {
@@ -213,48 +233,53 @@ export function renderWalletCard({
       aria-label="${esc(tr(dir<0?'wallet.order.up':'wallet.order.down')+' : '+name)}"
       ${(dir<0?!reorder.up:!reorder.down)?'disabled':''}>${dir<0?'↑':'↓'}</button>`).join('')}
     </div>` : '';
-  const actionButtons = archived
-    ? `
-      <button class="btn" type="button" data-wallet-action="journal" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.journal'))}</button>
-      <button class="btn" type="button" data-wallet-action="edit" data-wallet-id="${esc(id)}">&#9998; ${esc(tr('wallet.action.edit'))}</button>
-      <button class="btn tb-wallet-delete-btn" type="button" data-wallet-action="delete" data-wallet-id="${esc(id)}">&#128465; ${esc(tr('wallet.action.delete'))}</button>
-      <button class="btn tb-wallet-archive-btn" type="button" data-wallet-archive-action="unarchive" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.unarchive'))}</button>
-    `
-    : `
-      <button class="btn primary" type="button" data-wallet-action="tx-expense" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.add_expense'))}</button>
-      <button class="btn" type="button" data-wallet-action="journal" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.journal'))}</button>
-      <button class="btn" type="button" data-wallet-action="tx-income" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.add_income'))}</button>
-      <button class="btn" type="button" data-wallet-action="edit" data-wallet-id="${esc(id)}">&#9998; ${esc(tr('wallet.action.edit'))}</button>
-      <button class="btn" type="button" data-wallet-action="adjust" data-wallet-id="${esc(id)}">&#9881; ${esc(tr('wallet.action.adjust'))}</button>
-      <button class="btn tb-wallet-delete-btn" type="button" data-wallet-action="delete" data-wallet-id="${esc(id)}">&#128465; ${esc(tr('wallet.action.delete'))}</button>
-      <button class="btn tb-wallet-archive-btn" type="button" data-wallet-archive-action="archive" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.archive'))}</button>
-    `;
+  const action = (actionKey, icon, label, cls = '', isArchive = false) => `
+    <button class="btn${cls ? ' '+cls : ''}" type="button" data-wallet-${isArchive ? 'archive-' : ''}action="${actionKey}" data-wallet-id="${esc(id)}">
+      ${walletIcon(icon)} <span>${esc(tr(label))}</span></button>`;
+  const manage = `<details class="tb-wallet-manage">
+    <summary aria-label="${esc(tr('wallet.action.manage')+' : '+name)}">${walletIcon('dots')}</summary>
+    <div class="tb-wallet-manage-panel">
+      ${action('edit','edit','wallet.action.edit')}
+      ${archived ? '' : action('adjust','adjust','wallet.action.adjust')}
+      ${archived ? action('unarchive','restore','wallet.action.unarchive','tb-wallet-archive-btn',true)
+        : action('archive','archive','wallet.action.archive','tb-wallet-archive-btn',true)}
+      ${action('delete','delete','wallet.action.delete','tb-wallet-delete-btn')}
+    </div>
+  </details>`;
+  const actionButtons = `${archived ? '' : action('tx-expense','minus','wallet.action.expense_short','tb-wallet-spend')
+    + action('tx-income','plus','wallet.action.income_short','tb-wallet-income')}
+    ${action('journal','check','wallet.action.journal','tb-wallet-reconcile')}`;
 
   return `
     <div class="tb-wallet-card-layout">
+      <div class="tb-wallet-card-head">
+        <span class="tb-wallet-identity-icon">${isCard ? cardNetworkMark(network) : walletIcon('wallet')}</span>
+        <div class="tb-wallet-card-identity">
+          <h3>${esc(name)} (${esc(currency)}) ${archived ? `<span class="pill">${esc(tr('wallet.archived'))}</span>` : ''}</h3>
+          ${isCard ? `<p class="muted">${esc(tr('wallet.card.type'))}${networkName ? ' · '+esc(networkName) : ''}</p>` : ''}
+        </div>
+        ${manage}
+      </div>
       <div class="tb-wallet-card-main">
-        <h3>${isCard ? cardNetworkMark(network) : ''}${esc(name)} (${esc(currency)}) ${archived ? `<span class="pill">${esc(tr('wallet.archived'))}</span>` : ''}</h3>
-        ${isCard ? `<p class="muted">${esc(tr('wallet.card.type'))}${networkName ? ' · '+esc(networkName) : ''}</p>` : ''}
-        <p>${esc(tr('wallet.balance'))} : <strong style="color:var(--text);">${esc(balance)}</strong></p>
+        <p class="tb-wallet-current"><span class="muted">${esc(tr('wallet.balance'))}</span><strong>${esc(balance)}</strong></p>
         ${availability ? `<p class="tb-wallet-availability muted">${esc(tr('wallet.available'))} : <strong>${esc(availability.available)}</strong> · ${esc(tr('wallet.blocked'))} : ${esc(availability.blocked)}</p>` : ''}
         ${arrows}
-        ${isBase
-          ? `<p class="muted">${esc(tr('wallet.today_budget', { date: today }))} <strong>${esc((Number(budgetToday) || 0).toFixed(2))} ${esc(base)}</strong></p>`
-          : `<p class="muted">${esc(tr('wallet.daily_budget_base', { currency: base }))}</p>`}
-        <div style="margin-top:12px;max-width:620px;">
-          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;font-weight:800;">${esc(tr('wallet.recent.title'))}</div>
+      </div>
+      <div class="tb-wallet-action-col">${actionButtons}</div>
+      <div class="tb-wallet-detail-stack">
+        <div class="tb-wallet-recent-block">
+          <div class="tb-wallet-recent-heading">${esc(tr('wallet.recent.title'))}</div>
           ${recentHtml || `<div class="muted" style="font-size:12px;">${esc(tr('wallet.recent.empty'))}</div>`}
         </div>
-        ${isBase ? `
-          <div class="bar" style="margin-top:12px;"><div style="width:${pct.toFixed(0)}%;"></div></div>
-          <div class="muted" style="margin-top:6px;">${esc(tr('wallet.budget_level'))}</div>
-        ` : ''}
+        <div class="tb-wallet-budget-indicator">
+          ${isBase
+            ? `<p class="muted">${esc(tr('wallet.today_budget', { date: today }))} <strong>${esc((Number(budgetToday) || 0).toFixed(2))} ${esc(base)}</strong></p>
+               <div class="bar"><div style="width:${pct.toFixed(0)}%;"></div></div>
+               <div class="muted">${esc(tr('wallet.budget_level'))}</div>`
+            : `<p class="muted">${esc(tr('wallet.daily_budget_base', { currency: base }))}</p>`}
+        </div>
       </div>
-      <div class="tb-wallet-action-col">
-        ${actionButtons}
-      </div>
-    </div>
-  `;
+    </div>`;
 }
 
 export function renderWalletRecentTransactions({

@@ -214,7 +214,7 @@
   }
 
   function awaitAtomicTripReceipt(item) {
-    return item?.kind === "trip.expense.create_atomic_v1";
+    return item?.kind === "trip.expense.create_atomic_v1" || item?.kind === "trip.expense.create_payer_v2";
   }
 
   function discardFailed(filterKind) {
@@ -330,15 +330,20 @@
       await window.tbNutritionSyncLocal("offline-queue");
       return true;
     }
-    if (item.kind === "trip.expense.create_atomic_v1") {
+    if (awaitAtomicTripReceipt(item)) {
+      const payerV2 = item.kind === "trip.expense.create_payer_v2";
       const args = item.payload?.atomicArgs;
       if (!args?.p_request_id || !args.p_trip_id || !args.p_wallet_id || !args.p_payload) {
         throw new Error("Demande Trip atomique incomplète. Brouillon conservé.");
       }
       if (!mayReplay()) throw new Error("Synchronisation interrompue : action, compte ou verrou modifie.");
       // The body is frozen in durable storage at entry time. Never fall back to a legacy write.
-      const receipt = await window.Data.supabaseRepository.rpc("trip_create_third_party_budget_expense_v1", args);
+      const receipt = await window.Data.supabaseRepository.rpc(payerV2 ? "trip_create_payer_decision_expense_v2" : "trip_create_third_party_budget_expense_v1", args);
       const row = Array.isArray(receipt) ? receipt[0] : receipt;
+      if (payerV2 && row?.expense_id && row.payer_approval_id && row.payer_status === "declined") return true;
+      if (payerV2 && !["pending", "confirmed"].includes(row?.payer_status)) {
+        throw new Error("Statut payeur non confirmé. Brouillon conservé.");
+      }
       if (!row?.expense_id || !row.budget_transaction_id
           || (args.p_payload.expected_payer_account_id && !row.payer_approval_id)) {
         throw new Error("Reçu Trip incomplet. Brouillon conservé.");

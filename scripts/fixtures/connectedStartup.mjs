@@ -25,10 +25,10 @@ export const fixtureTables = {
   trip_invites: [], category_subcategories: [], analytic_category_mappings: [], v_transaction_analytic_mapping: [], v_analytic_mapping_audit: [],
 };
 
-export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixtureTables) {
+export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixtureTables, account = { id:fixtureUser, email:'startup@example.invalid' }) {
   const target = new URL(url);
   if (target.origin !== projectOrigin) throw new Error(`Unexpected external origin: ${target.origin}`);
-  if (target.pathname === '/auth/v1/user' && method === 'GET') return { id: fixtureUser, email: 'startup@example.invalid', aud: 'authenticated', role: 'authenticated' };
+  if (target.pathname === '/auth/v1/user' && method === 'GET') return { ...account, aud: 'authenticated', role: 'authenticated' };
   if (target.pathname === '/auth/v1/health' && method === 'GET') return { name: 'synthetic-auth' };
   if (target.pathname === '/functions/v1/fx-latest' && method === 'POST') return { base: 'EUR', date: '2026-10-24', rates: { EUR: 1, AUD: 1.6, USD: 1.1 } };
   const table = target.pathname.match(/^\/rest\/v1\/([a-z_]+)$/)?.[1];
@@ -61,7 +61,7 @@ export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixt
   return headers.accept?.includes('application/vnd.pgrst.object+json') ? (rows[0] || null) : rows;
 }
 
-export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables } = {}) {
+export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables, account = { id:fixtureUser, email:'startup@example.invalid' } } = {}) {
   const calls = [];
   const failures = [];
   // Shift calendar time only; keep native performance marks and real timers.
@@ -77,7 +77,7 @@ export async function installConnectedFixture(page, localOrigin, { tables = fixt
     const req = route.request();
     if (new URL(req.url()).origin === localOrigin) return route.continue();
     try {
-      const body = fixtureResponse(req.url(), req.method(), req.headers(), tables);
+      const body = fixtureResponse(req.url(), req.method(), req.headers(), tables, account);
       const json = JSON.stringify(body);
       calls.push({ path: new URL(req.url()).pathname, query: new URL(req.url()).search, method: req.method(), responseBytes: Buffer.byteLength(json) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: req.method() === 'HEAD' ? '' : json });
@@ -87,10 +87,10 @@ export async function installConnectedFixture(page, localOrigin, { tables = fixt
     }
   });
   await page.routeWebSocket('**/*', ws => { failures.push('Unexpected WebSocket request'); ws.close(); });
-  const payload = { sub: fixtureUser, aud: 'authenticated', role: 'authenticated', exp: 4070908800 };
+  const payload = { sub: account.id, aud: 'authenticated', role: 'authenticated', exp: 4070908800 };
   const token = [Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify(payload)).toString('base64url'), 'synthetic-signature'].join('.');
-  await page.addInitScript(({ token, fixtureUser }) => {
-    localStorage.setItem('sb-obznbrzarhvmlbprcfie-auth-token', JSON.stringify({ access_token: token, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_at: 4070908800, user: { id: fixtureUser, email: 'startup@example.invalid', aud: 'authenticated', role: 'authenticated' } }));
-  }, { token, fixtureUser });
+  await page.addInitScript(({ token, account }) => {
+    localStorage.setItem('sb-obznbrzarhvmlbprcfie-auth-token', JSON.stringify({ access_token: token, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_at: 4070908800, user: { ...account, aud: 'authenticated', role: 'authenticated' } }));
+  }, { token, account });
   return { calls, failures };
 }

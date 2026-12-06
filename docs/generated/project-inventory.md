@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `f7e954cf024d8a9a484d402b48629c62161f8422`
-> Empreinte du snapshot : `9a0cebc668506e34f4dbab5b77f518d4439191c9e37ea4e6271f8ad5a710171a`
-> Généré le : `2026-12-06T04:40:34.427Z`
+> Commit analysé : `4ce30470333e3f80bb4033dbb026bd7f8fa2b5fc`
+> Empreinte du snapshot : `44fd31815e1d20c8a86b1a537b0049144e7806434328699f8c7d00c7d0e7b2cc`
+> Généré le : `2026-12-06T05:21:30.447Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,9 +16,9 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 73 |
-| Fichiers de tests | 250 |
-| Migrations Supabase | 187 |
+| Modules features | 74 |
+| Fichiers de tests | 251 |
+| Migrations Supabase | 188 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -317,6 +317,7 @@ Modules :
 - `src/features/testing/testCampaignRules.js`
 - `src/features/testing/testCampaignView.js`
 - `src/features/transactions/transactionView.js`
+- `src/features/trip/payerDecisionInbox.js`
 - `src/features/trip/tripDocumentView.js`
 - `src/features/trip/tripExpenseDetailView.js`
 - `src/features/trip/tripRecapView.js`
@@ -429,6 +430,7 @@ Modules :
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
+- `tests/e2e/trip-payer-two-accounts.spec.js`
 - `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
@@ -544,6 +546,7 @@ Modules :
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
+- `tests/e2e/trip-payer-two-accounts.spec.js`
 - `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
@@ -899,6 +902,7 @@ Modules :
 - `supabase/migrations/20261205081000_recipient_open_announcement.sql`
 - `supabase/migrations/20261206041000_wallet_savings_blocked_balance.sql`
 - `supabase/migrations/20261206042700_wallet_card_network.sql`
+- `supabase/migrations/20261206052000_whats_left_partage_restricted_web_pilot.sql`
 
 ## Android et budgets de modules
 

@@ -27,7 +27,8 @@ for(const width of [1440,900,600,390]) for(const dark of [false,true]) for(const
  const p=panel.getBoundingClientRect(),card=panel.closest('.wallet-item').getBoundingClientRect();
  return [...panel.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return r.left<p.left||r.right>p.right+1||r.bottom>p.bottom+1||r.bottom>card.bottom+1||r.right>card.right+1;}).map(b=>b.textContent);
  });expect(failures).toEqual([]);
- await page.evaluate(()=>document.querySelector('.wallet[data-wallet-id="w"]').addEventListener('click',e=>{window.clickedWallet=e.target.dataset.walletId;}));
+ await page.evaluate(()=>document.querySelector('.wallet[data-wallet-id="w"]').addEventListener('click',e=>{window.clickedWallet=e.target.closest("[data-wallet-id]")?.dataset.walletId;}));
+ await page.locator('.wallet[data-wallet-id="w"] .tb-wallet-manage summary').click();
  await page.locator('[data-wallet-archive-action="archive"]').click();
  expect(await page.evaluate(()=>window.clickedWallet)).toBe('w');
  await page.screenshot({path:`test-results/wallet-${width}-${dark}-${native}.png`});
