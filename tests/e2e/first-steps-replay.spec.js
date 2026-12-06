@@ -12,6 +12,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark'], [320, 'light']]) {
     const action = name => page.locator(`[data-action="${name}"]`);
     const submit = name => page.locator(`#${name} button[type=submit]`).click();
     await expect(page.getByText('Exercice · données fictives')).toBeVisible();
+    await expect(page.locator('#tbGuideLanguage')).toHaveCSS('background-image', /flag-fr\.svg/);
     await page.evaluate(() => localStorage.setItem('tb-test-normal-app-sentinel', 'keep'));
     await page.getByRole('searchbox', { name: 'Rechercher une devise' }).fill('au');
     await expect(page.locator('[name=demoBase] option').first()).toHaveAttribute('value', 'AUD');
@@ -41,7 +42,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark'], [320, 'light']]) {
       app: localStorage.getItem('tb-test-normal-app-sentinel'),
       stored: localStorage.getItem('travelbudget-first-steps-demo-v1')
     }))).toMatchObject({ app: 'keep', stored: expect.not.stringContaining('00012345678') });
-    expect(requests.every(([method, path]) => method === 'GET' && (/^\/premiers-pas\//.test(path) || ['/pwa-icon.svg', '/flag-fr.svg', '/flag-en.svg', '/flag-es.svg', '/guided-setup/currency-picker.js'].includes(path)))).toBe(true);
+    expect(requests.every(([method, path]) => method === 'GET' && (/^\/premiers-pas\//.test(path) || ['/pwa-icon.svg', '/language-flags.css', '/flag-fr.svg', '/flag-en.svg', '/flag-es.svg', '/guided-setup/currency-picker.js'].includes(path)))).toBe(true);
   });
 }
 

@@ -70,6 +70,11 @@ function _runDashboardAction(action, source) {
   if (action === "internal-transfer" && typeof openInternalTransferModal === "function") return openInternalTransferModal();
   if (action === "toggle-archived-wallets") return toggleArchivedWallets();
   if (action === "fix-wallet-types") return openWalletTypesFix();
+  if (action === "arrange-wallets") {
+    tbWalletArranging = !tbWalletArranging;
+    renderWallets();
+    document.querySelector('[data-dashboard-action="arrange-wallets"]')?.focus();
+  }
 }
 
 function _bindDashboardActions(root) {
@@ -206,6 +211,9 @@ async function _dashboardRequireOnline(reason) {
 /* =========================
    Dashboard render
    ========================= */
+let tbWalletFilter = "all";
+let tbWalletArranging = false;
+
 function renderWallets() {
   const T = (window.tbT ? tbT : (k, vars) => {
     let s = String(k || "");
@@ -224,6 +232,7 @@ container.innerHTML = "";
 const allWallets = Array.isArray(state.wallets) ? state.wallets : [];
 const showArchivedWallets = !!window.__tbShowArchivedWallets;
 const wallets = allWallets.filter(w => showArchivedWallets || w.archived !== true);
+const walletView = window.TBDashboardView;
 const missingType = wallets.filter(w => !String(w?.type || "").trim());
 // Actions
 const actions = document.createElement("div");
@@ -239,8 +248,15 @@ actions.innerHTML = window.TBDashboardView?.renderWalletActions?.({
   t: T,
   esc: escapeHTML,
 }) || "";
+actions.insertAdjacentHTML("beforeend", walletView?.renderWalletControls?.({filter:tbWalletFilter,arranging:tbWalletArranging,t:T,esc:escapeHTML}) || "");
 container.appendChild(actions);
 _bindDashboardActions(actions);
+actions.querySelector("[data-wallet-filter]")?.addEventListener("change", (event) => {
+  const next = event.target.value;
+  tbWalletFilter = walletView?.walletFilterTypes?.includes(next) ? next : "all";
+  renderWallets();
+  document.querySelector("[data-wallet-filter]")?.focus();
+});
 try { _bindNativeAnnouncementTap(); } catch (_) {}
 queueMicrotask(_flushDashboardAnnouncementTap);
 const kpiHost = document.getElementById("kpis-container");
@@ -271,7 +287,7 @@ if (!wallets.length) {
   _bindDashboardActions(ob);
 }
 
-  // Wallets list (draggable reorder)
+  // Wallet cards follow the local order, optionally filtered by type.
   const listEl = document.createElement("div");
   listEl.id = "wallets-list";
   container.appendChild(listEl);
@@ -282,14 +298,22 @@ if (!wallets.length) {
   const daily = Number(infoToday.daily) || (state?.period?.dailyBudgetBase || 1);
   const base = String(infoToday.baseCurrency || state?.period?.baseCurrency || "EUR").toUpperCase();
 
-  const orderedWallets = (typeof sortWalletsBySavedOrder === "function")
-    ? sortWalletsBySavedOrder([...wallets])
-    : ([...wallets]);
-
-  for (const w of orderedWallets) {
+  const orderAll = window.sortWalletsBySavedOrder?.(allWallets) || allWallets;
+  const orderedWallets = orderAll.filter(w => (showArchivedWallets || w.archived !== true)
+    && (tbWalletFilter === "all" || walletView?.walletFilterType?.(w) === tbWalletFilter));
+  if (wallets.length && !orderedWallets.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = T("wallet.filter.empty");
+    listEl.appendChild(empty);
+  }
+  const visibleIds = orderedWallets.map(w=>String(w.id));
+  for (const [index,w] of orderedWallets.entries()) {
     const isBase = w.currency === base;
     const barPct = isBase ? Math.max(0, Math.min(100, (budgetToday / daily) * 100)) : 0;
 
+    const effective = typeof window.tbGetWalletEffectiveBalance === "function" ? window.tbGetWalletEffectiveBalance(w.id) : w.balance;
+    const available = walletView?.walletAvailableAmounts?.(w,effective);
     const div = document.createElement("div");
     div.className = "wallet wallet-item";
     div.dataset.walletId = w.id;
@@ -300,7 +324,9 @@ if (!wallets.length) {
       budgetToday,
       daily,
       baseCurrency: base,
-      balance: fmtMoney((typeof window.tbGetWalletEffectiveBalance === "function" ? window.tbGetWalletEffectiveBalance(w.id) : w.balance), w.currency),
+      balance: fmtMoney(effective, w.currency),
+      availability: available?.blocked > 0 ? {available:fmtMoney(available.available,w.currency),blocked:fmtMoney(available.blocked,w.currency)} : null,
+      reorder: tbWalletArranging && orderedWallets.length>1 ? {up:index>0,down:index<orderedWallets.length-1} : null,
       recentHtml: _walletRecentTransactionsHTML(w.id, today, T),
       archived: !!w.archived,
       barPct,
@@ -321,6 +347,17 @@ if (!wallets.length) {
     if (archiveAction === "unarchive") return unarchiveWallet(walletId);
     if (action === "tx-expense" && typeof openTxModal === "function") return openTxModal("expense", walletId);
     if (action === "tx-income" && typeof openTxModal === "function") return openTxModal("income", walletId);
+    if (action === "move" && tbWalletArranging) {
+      const direction = Number(btn.dataset.direction);
+      const next = walletView?.reorderVisibleWallets?.(orderAll,visibleIds,String(walletId),direction);
+      if (!next) return;
+      if (!window.saveWalletOrderLocally?.(next)) return alert(T("wallet.order.save_error"));
+      renderWallets();
+      const card = [...document.querySelectorAll("#wallets-list .wallet-item")].find(el=>el.dataset.walletId===walletId);
+      (card?.querySelector(`[data-wallet-action="move"][data-direction="${direction}"]:not(:disabled)`)
+        || card?.querySelector('[data-wallet-action="move"]:not(:disabled)'))?.focus();
+      return;
+    }
     if (action === "edit") return editWallet(walletId);
     if (action === "journal") {
       return window.tbOpenWalletJournal(walletId, {
@@ -331,9 +368,6 @@ if (!wallets.length) {
     if (action === "adjust" && typeof adjustWalletBalance === "function") return adjustWalletBalance(walletId);
     if (action === "delete") return deleteWallet(walletId);
   };
-
-  // Enable drag & drop reorder
-  try { if (typeof enableWalletsReorderDrag === "function") enableWalletsReorderDrag(listEl); } catch (e) {}
 
   // Notify reorder script (and any listeners) that wallets have been rendered.
   try { window.dispatchEvent(new CustomEvent("wallets:rendered")); } catch (_) {}
@@ -499,12 +533,63 @@ function renderDailyBudget() {
    ========================= */
 function _walletDialogLabels(mode) {
   const locale = window.tbGetLang?.();
-  return window.TB_I18N?.[locale]?.walletDialogLabels?.(mode) || {};
+  return { ...(window.TB_I18N?.[locale]?.walletDialogLabels?.(mode) || {}),
+    cardNetwork: window.tbT?.("wallet.card.network"),
+    cardOther: window.tbT?.("wallet.card.other"),
+    cardUnknown: window.tbT?.("wallet.card.unknown"),
+    blocked: window.tbT?.("wallet.blocked"),
+    blockedHint: window.tbT?.("wallet.blocked.hint"),
+  };
 }
 
 function _walletDialogError(message) {
+  if (message === "wallet.blocked.invalid") return window.tbT?.(message) || "Montant bloqué invalide.";
   const locale = window.tbGetLang?.();
   return window.TB_I18N?.[locale]?.walletDialogError?.(message) || message || "Wallet invalide.";
+}
+
+function _bindWalletLockedField(parent, select) {
+  const group = parent.querySelector("[data-wallet-savings-lock]");
+  const input = group?.querySelector("input");
+  if (!input) return () => undefined;
+  const sync = () => { group.hidden = select.value !== "savings"; input.disabled = group.hidden; };
+  select.addEventListener("change",sync);
+  sync();
+  return () => select.value === "savings" ? input.value : undefined;
+}
+
+function _bindWalletCardNetwork(parent, typeSelect, original) {
+  const group = parent.querySelector("[data-wallet-card-network]");
+  const details = group.querySelector("details");
+  const summary = details.querySelector("summary");
+  const buttons = [...details.querySelectorAll("[data-card-network]")];
+  let value = buttons.find(btn => btn.getAttribute("aria-pressed") === "true")?.dataset.cardNetwork || "";
+  const sync = () => {
+    group.hidden = typeSelect.value !== "card";
+    if (group.hidden) details.open = false;
+  };
+  typeSelect.addEventListener("change", sync);
+  sync();
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      value = button.dataset.cardNetwork;
+      for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+      summary.replaceChildren(...[...button.childNodes].map(node => node.cloneNode(true)));
+      details.open = false;
+      summary.focus();
+    });
+  }
+  details.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !details.open) return;
+    e.stopPropagation();
+    e.preventDefault();
+    details.open = false;
+    summary.focus();
+  });
+  return () => {
+    const next = typeSelect.value === "card" ? (value || null) : null;
+    return next === (original || null) ? undefined : next;
+  };
 }
 
 function tbOpenWalletDialog() {
@@ -533,6 +618,8 @@ function tbOpenWalletDialog() {
     const curEl = $("#tbWCur");
     const typeEl = $("#tbWType");
     const balEl = $("#tbWBal");
+    const locked = _bindWalletLockedField(backdrop,typeEl);
+    const network = _bindWalletCardNetwork(backdrop,typeEl);
     const errEl = $("#tbWErr");
 
     function close(val) {
@@ -551,6 +638,8 @@ function tbOpenWalletDialog() {
         currency: curEl.value,
         type: typeEl.value,
         balance: balEl.value,
+        cardNetwork: network(),
+        blockedBalance: locked(),
       });
       if (!result?.ok) return showErr(_walletDialogError(result?.error));
 
@@ -621,6 +710,8 @@ function tbOpenWalletEditDialog(wallet) {
     // default selection
     const sel = $("#tbWEditType");
     sel.value = String(w.type || "other").toLowerCase();
+    const locked = _bindWalletLockedField(dlg,sel);
+    const network = _bindWalletCardNetwork(dlg,sel,w.cardNetwork);
 
     function close(val) {
       try { document.body.removeChild(back); } catch (_) {}
@@ -634,6 +725,8 @@ function tbOpenWalletEditDialog(wallet) {
       const result = window.TBDashboardWalletRules?.validateWalletEditInput?.({
         name: $("#tbWEditName").value,
         type: $("#tbWEditType").value,
+        cardNetwork: network(),
+        blockedBalance: locked() ?? (w.blockedBalance > 0 ? 0 : undefined),
       });
       if (!result?.ok) return alert(_walletDialogError(result?.error));
 

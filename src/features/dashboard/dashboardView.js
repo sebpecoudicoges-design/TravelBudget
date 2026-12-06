@@ -1,3 +1,5 @@
+import { cardNetworks, cardNetworkName, cardNetworkMark, normalizeCardNetwork } from './walletCardNetwork.js';
+
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function defaultEsc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ESC[char]);
@@ -104,6 +106,40 @@ export function renderWalletQuickOnboarding({
   `;
 }
 
+export const walletFilterTypes = ['all', 'bank', 'cash', 'savings', 'card', 'other'];
+
+export function walletFilterType(wallet) {
+  const type = String(wallet?.type || '').trim().toLowerCase();
+  return walletFilterTypes.slice(1).includes(type) ? type : 'other';
+}
+
+export function walletAvailableAmounts(wallet, effectiveBalance) {
+  const balance = Number(effectiveBalance ?? wallet?.balance) || 0;
+  const configured = Number(wallet?.blockedBalance ?? wallet?.blocked_balance);
+  const blocked = walletFilterType(wallet) === 'savings' && Number.isFinite(configured)
+    ? Math.min(Math.max(0, balance), Math.max(0, configured)) : 0;
+  return { balance, blocked, available: balance - blocked };
+}
+
+export function reorderVisibleWallets(wallets, visibleIds, movedId, direction) {
+  const all = wallets.map(w => String(w.id));
+  const visible = new Set(visibleIds);
+  const ordered = all.filter(id=>visible.has(id));
+  const i = ordered.indexOf(movedId), j = i + direction;
+  if (i < 0 || j < 0 || j >= ordered.length || Math.abs(direction) !== 1) return null;
+  [ordered[i],ordered[j]] = [ordered[j],ordered[i]];
+  let cursor = 0;
+  return all.map(id=>visible.has(id)?ordered[cursor++]:id);
+}
+
+export function renderWalletControls({ filter='all', arranging=false, t=fallbackT, esc=defaultEsc }={}) {
+  return `<label class="tb-wallet-filter"><span>${esc(t('wallet.filter.label'))}</span>
+    <select class="kpi-input" data-wallet-filter aria-label="${esc(t('wallet.filter.label'))}">
+      ${walletFilterTypes.map(k=>`<option value="${k}"${k===filter?' selected':''}>${esc(t(k==='all'?'wallet.filter.all':'wallet.filter.'+k))}</option>`).join('')}
+    </select></label>
+    <button type="button" class="btn" data-dashboard-action="arrange-wallets" aria-pressed="${arranging}">${esc(t(arranging?'wallet.order.done':'wallet.order.customize'))}</button>`;
+}
+
 export function renderWalletActions({
   showArchivedWallets = false,
   hasActiveWallet = false,
@@ -132,6 +168,13 @@ export function getWalletDialogStyles() {
       .tb-dlg-row label{display:block;font-size:12px;color:var(--muted);font-weight:800;letter-spacing:.2px;margin-bottom:6px;}
       .tb-dlg-row input,.tb-dlg-row select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;outline:none;background:var(--panel2);color:var(--text);}
       .tb-dlg-row .hint{font-size:12px;color:var(--muted);margin-top:6px;}
+      .tb-dlg:has([data-wallet-card-network]:not([hidden])){display:flex;flex-direction:column;max-height:calc(100dvh - 32px);}
+      .tb-dlg:has([data-wallet-card-network]:not([hidden])) .tb-dlg-b{overflow:auto;}
+      .tb-network-select summary,.tb-network-select button{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:42px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer;}
+      .tb-network-select summary::after{content:"⌄";margin-left:auto;}
+      .tb-network-select[open] summary::after{content:"⌃";}
+      .tb-network-list{display:grid;gap:4px;margin-top:5px;}
+      .tb-network-list button[aria-pressed="true"]{border-color:var(--accent);}
       .tb-dlg-f{display:flex;gap:10px;justify-content:flex-end;padding:14px 16px;border-top:1px solid var(--border);}
       .tb-dlg-btn{padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-weight:800;}
       .tb-dlg-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
@@ -147,6 +190,8 @@ export function renderWalletCard({
   daily: _daily = 1,
   baseCurrency = 'EUR',
   balance = '',
+  availability = null,
+  reorder = null,
   recentHtml = '',
   archived = false,
   barPct = 0,
@@ -159,6 +204,15 @@ export function renderWalletCard({
   const currency = String(wallet?.currency || baseCurrency || '');
   const base = String(baseCurrency || currency || 'EUR').toUpperCase();
   const pct = Math.max(0, Math.min(100, Number(barPct) || 0));
+  const isCard = walletFilterType(wallet) === 'card';
+  const network = isCard ? normalizeCardNetwork(wallet.cardNetwork) : null;
+  const networkName = cardNetworkName(network);
+  const arrows = reorder ? `<div class="tb-wallet-order-tools" role="group" aria-label="${esc(tr('wallet.order.customize'))}">
+    ${[-1, 1].map(dir=>`<button type="button" class="kpi-input tb-kpi-move" data-wallet-action="move"
+      data-wallet-id="${esc(id)}" data-direction="${dir}"
+      aria-label="${esc(tr(dir<0?'wallet.order.up':'wallet.order.down')+' : '+name)}"
+      ${(dir<0?!reorder.up:!reorder.down)?'disabled':''}>${dir<0?'↑':'↓'}</button>`).join('')}
+    </div>` : '';
   const actionButtons = archived
     ? `
       <button class="btn" type="button" data-wallet-action="journal" data-wallet-id="${esc(id)}">${esc(tr('wallet.action.journal'))}</button>
@@ -179,8 +233,11 @@ export function renderWalletCard({
   return `
     <div class="tb-wallet-card-layout">
       <div class="tb-wallet-card-main">
-        <h3>${esc(name)} (${esc(currency)}) ${archived ? `<span class="pill">${esc(tr('wallet.archived'))}</span>` : ''}</h3>
+        <h3>${isCard ? cardNetworkMark(network) : ''}${esc(name)} (${esc(currency)}) ${archived ? `<span class="pill">${esc(tr('wallet.archived'))}</span>` : ''}</h3>
+        ${isCard ? `<p class="muted">${esc(tr('wallet.card.type'))}${networkName ? ' · '+esc(networkName) : ''}</p>` : ''}
         <p>${esc(tr('wallet.balance'))} : <strong style="color:var(--text);">${esc(balance)}</strong></p>
+        ${availability ? `<p class="tb-wallet-availability muted">${esc(tr('wallet.available'))} : <strong>${esc(availability.available)}</strong> · ${esc(tr('wallet.blocked'))} : ${esc(availability.blocked)}</p>` : ''}
+        ${arrows}
         ${isBase
           ? `<p class="muted">${esc(tr('wallet.today_budget', { date: today }))} <strong>${esc((Number(budgetToday) || 0).toFixed(2))} ${esc(base)}</strong></p>`
           : `<p class="muted">${esc(tr('wallet.daily_budget_base', { currency: base }))}</p>`}
@@ -390,6 +447,28 @@ export function renderDailyBudgetDay({
   `;
 }
 
+function renderSavingsLockField({id, amount=0, labels, esc}) {
+  return `<div class="tb-dlg-row" data-wallet-savings-lock hidden>
+    <label for="${id}">${esc(labels.blocked || 'Montant bloqué')}</label>
+    <input id="${id}" data-wallet-locked-balance type="text" inputmode="decimal" value="${esc(amount)}" />
+    <div class="hint">${esc(labels.blockedHint || 'Dans la devise du Wallet. Le montant bloqué fait partie du solde, mais n’est pas disponible. Si une partie est débloquée, indique le montant encore bloqué. Si tout est débloqué, saisis 0.')}</div>
+    </div>`;
+}
+
+function renderCardNetworkField({ id, value, labels, esc }) {
+  const selected = normalizeCardNetwork(value) || '';
+  const label = labels.cardNetwork || 'Réseau de paiement (facultatif)';
+  const option = (network) => `${cardNetworkMark(network)}<span>${esc(cardNetworkName(network) || (network === 'other' ? (labels.cardOther || 'Autre') : (labels.cardUnknown || 'Non renseigné')))}</span>`;
+  return `<div class="tb-dlg-row" data-wallet-card-network hidden>
+    <label id="${id}-label">${esc(label)}</label>
+    <details class="tb-network-select">
+      <summary aria-labelledby="${id}-label ${id}-value" id="${id}-value">${option(selected)}</summary>
+      <div class="tb-network-list">${['', ...cardNetworks].map((network) =>
+        `<button type="button" data-card-network="${network}" aria-pressed="${selected === network}">${option(network)}</button>`).join('')}</div>
+    </details>
+  </div>`;
+}
+
 export function renderWalletCreateDialog({
   labels = {},
   currencyCodes = [],
@@ -426,6 +505,8 @@ export function renderWalletCreateDialog({
             <label for="tbWBal">${esc(labels.balance || 'Solde initial')}</label>
             <input id="tbWBal" type="text" inputmode="decimal" placeholder="0" value="0" />
           </div>
+          ${renderSavingsLockField({id:"tbWBlocked",labels,esc})}
+          ${renderCardNetworkField({id:"tbWCard",labels,esc})}
           <div id="tbWErr" class="tb-dlg-err"></div>
         </div>
         <div class="tb-dlg-f">
@@ -462,6 +543,8 @@ export function renderWalletEditDialog({
             ${renderWalletTypeOptions({ selected: type, labels: labels.typeOptions, esc })}
           </select>
         </div>
+        ${renderSavingsLockField({id:"tbWEditBlocked",amount:wallet.blockedBalance??0,labels,esc})}
+        ${renderCardNetworkField({id:"tbWEditCard",value:wallet.cardNetwork,labels,esc})}
       </div>
       <div class="tb-dlg-f">
         <button class="tb-dlg-btn" id="tbWEditCancel">${esc(labels.cancel || 'Annuler')}</button>

@@ -867,12 +867,22 @@ async function loadFromSupabase(opts = {}) {
   const storedActivePeriodId = (() => {
     try { return String(localStorage.getItem(ACTIVE_PERIOD_KEY) || "").trim() || null; } catch (_) { return null; }
   })();
-  const fetchWalletsForTravel = (travelId) => sb
-    .from(TB_CONST.TABLES.wallets)
-    .select("id,user_id,travel_id,period_id,name,currency,balance,type,archived,archived_at,created_at,balance_snapshot_at")
-    .eq("user_id", sbUser.id)
-    .eq("travel_id", travelId)
-    .order("created_at", { ascending: true });
+  const walletOptionalColumns = new Set(["blocked_balance", "card_network"]);
+  const fetchWalletsForTravel = async (travelId) => {
+    const cols = "id,user_id,travel_id,period_id,name,currency,balance,type,archived,archived_at,created_at,balance_snapshot_at";
+    const read = (suffix) => sb.from(TB_CONST.TABLES.wallets)
+      .select(cols + suffix)
+      .eq("user_id", sbUser.id)
+      .eq("travel_id", travelId)
+      .order("created_at", { ascending: true });
+    while (true) {
+      const requested = [...walletOptionalColumns];
+      const res = await read(requested.map(name => "," + name).join(""));
+      const missing = requested.find(name => String(res.error?.message || "").includes(name));
+      if (!missing || !["42703", "PGRST204"].includes(String(res.error?.code))) return res;
+      walletOptionalColumns.delete(missing);
+    }
+  };
   const fetchSegmentsForPeriods = (periodIds) => sb
     .from(TB_CONST.TABLES.budget_segments)
     .select("id,period_id,start_date,end_date,base_currency,daily_budget_base,transport_night_budget,fx_mode,eur_base_rate_fixed,sort_order")
@@ -1188,12 +1198,7 @@ if (!p) throw new Error("Période active introuvable.");
     const { error: insWErr } = await sb.from(TB_CONST.TABLES.wallets).insert(initial);
     if (insWErr) throw insWErr;
 
-    const { data: w2, error: w2Err } = await sb
-      .from(TB_CONST.TABLES.wallets)
-      .select("id,user_id,travel_id,period_id,name,currency,balance,type,archived,archived_at,created_at,balance_snapshot_at")
-      .eq("user_id", sbUser.id)
-      .eq("travel_id", activeTravelId)
-      .order("created_at", { ascending: true });
+    const { data: w2, error: w2Err } = await fetchWalletsForTravel(activeTravelId);
     if (w2Err) throw w2Err;
     w = w2 || [];
   }
@@ -1564,6 +1569,8 @@ state.wallets = (w || []).map((x) => ({
   name: x.name,
   currency: x.currency,
   balance: Number(x.balance),
+  blockedBalance: Number(x.blocked_balance) || 0,
+  cardNetwork: x.card_network || null,
   type: x.type || "other",
   archived: x.archived === true,
   archivedAt: x.archived_at || null,

@@ -34,6 +34,7 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     const pass = overlay.locator('#auth-pass');
     const confirm = overlay.locator('#auth-pass-confirm');
     await expect(language).toHaveValue('fr');
+    await expect(language).toHaveCSS('background-image', /flag-fr\.svg/);
     await expect(language.locator('option')).toHaveText(['Français', 'English', 'Español']);
     await overlay.locator('#auth-tab-signup').click();
     await email.fill('voyageur@example.test');
@@ -42,6 +43,7 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     await language.focus();
     await language.press('ArrowDown');
     await expect(language).toHaveValue('en');
+    await expect(language).toHaveCSS('background-image', /flag-en\.svg/);
     await expect(language).toBeFocused();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(overlay.getByRole('combobox', { name: 'Language' })).toBeVisible();
@@ -80,6 +82,7 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
 
     await language.selectOption('es');
     await expect(language).toHaveValue('es');
+    await expect(language).toHaveCSS('background-image', /flag-es\.svg/);
     await expect(overlay.getByRole('combobox', { name: 'Idioma' })).toBeVisible();
     await expect(overlay.locator('#auth-submit')).toHaveText('Enviar enlace de restablecimiento');
     await expect(email).toHaveValue('voyageur@example.test');

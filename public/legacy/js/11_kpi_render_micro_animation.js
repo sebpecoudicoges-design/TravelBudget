@@ -984,12 +984,20 @@ function renderKPI() {
   // - secondary value in the current display segment currency (display date segment)
   let walletTotalEUR = 0; // kept name for backward compat in template
   let walletTotalBase = 0;
+  let walletBlockedPivot = 0;
+  let hasBlockedWallet = false;
   for (const w of (state.wallets || [])) {
     const bal = (typeof window.tbGetWalletEffectiveBalance === "function")
       ? Number(window.tbGetWalletEffectiveBalance(w.id) || 0)
       : (Number(w.balance) || 0);
     const cur = w.currency || "EUR";
     walletTotalEUR += _toPivot(bal, cur, displayDateISO);
+    const locked = window.TBDashboardView?.walletAvailableAmounts?.(w,bal)?.blocked || 0;
+    if (locked > 0) {
+      hasBlockedWallet = true;
+      const converted = _toPivotStrict(locked,cur,displayDateISO);
+      walletBlockedPivot = converted === null ? NaN : walletBlockedPivot + converted;
+    }
 
     // Segment/base view for the current display date
     if (typeof window.amountToDisplayForDate === "function") {
@@ -1191,7 +1199,10 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
   const kpiCardsHTML = window.TBKpiView?.renderKpiCards?.({
     cards: [
       { id: "available", title: T("kpi.available_budget"), budgetStatus: budgetPeriods[0], valueHtml: `${budgetToday.toFixed(0)} <span class="muted kpi-mini-unit">${escapeHTML(base)}</span>`, footerHtml: escapeHTML(T("kpi.today")) },
-      { id: "wallet", title: _lang === "en" ? "Wallet total" : "Total wallets", valueHtml: `${escapeHTML(fmtKPICompact(walletTotalEUR))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: `≈ ${escapeHTML(fmtKPICompact(walletTotalBase))} ${escapeHTML(displayCur)}` },
+      { id: "wallet", title: _lang === "en" ? "Wallet total" : "Total wallets", valueHtml: `${escapeHTML(fmtKPICompact(walletTotalEUR))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: `≈ ${escapeHTML(fmtKPICompact(walletTotalBase))} ${escapeHTML(displayCur)}${hasBlockedWallet
+        ? `<br><span>${escapeHTML(T("wallet.available"))} : <strong>${Number.isFinite(walletBlockedPivot)
+          ? escapeHTML(fmtKPICompact(walletTotalEUR-walletBlockedPivot)+" "+displayCurPivot) : "—"}</strong></span>`
+        : ""}` },
       { id: "sport", title: _lang === "en" ? "Sport logged" : "Sport fait", valueHtml: `${Math.round(activityToday.sportKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.sportCount)} ${_lang === "en" ? "workout(s)" : "séance(s)"}` },
       { id: "work", title: _lang === "en" ? "Work logged" : "Travail fait", valueHtml: `${Math.round(activityToday.workKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.workMinutes / 60 * 10) / 10}h · ${Math.round(activityToday.workCount)} ${_lang === "en" ? "day(s)" : "journée(s)"}` },
       { id: "fx-rate", title: _lang === "en" ? "Period / account FX" : "FX période / compte", valueHtml: escapeHTML(fxRateText), footerHtml: `${escapeHTML(base)} vs ${escapeHTML(displayCurPivot)}`, compact: true },

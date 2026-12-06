@@ -1,3 +1,8 @@
+// Suppress floating-point residue at zero, without rounding actual balances to cents.
+export function normalizeWalletZero(balance) {
+  return Math.abs(balance) < 1e-10 ? 0 : balance;
+}
+
 export function computeWalletBalanceRows(walletRows, transactionRows, periodId = null) {
   const rows = [];
   const txByWallet = new Map();
@@ -56,7 +61,7 @@ export function computeWalletBalanceRows(walletRows, transactionRows, periodId =
       baseline_balance: baseline,
       balance_snapshot_at: snapshotRaw,
       transactions_delta: delta,
-      effective_balance: baseline + delta,
+      effective_balance: normalizeWalletZero(baseline + delta),
       included_tx_count: included,
       excluded_internal_count: excludedInternal,
       excluded_unpaid_count: excludedUnpaid,

@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `ef40a3ef8d0d65154f6cbc7790a4bd2202c8fa93`
-> Empreinte du snapshot : `6c7faee12e1394b706cf586253043798b9ad5f77d7dd4ebfc5bff9645b41d27a`
-> Généré le : `2026-12-05T07:55:30.599Z`
+> Commit analysé : `f7e954cf024d8a9a484d402b48629c62161f8422`
+> Empreinte du snapshot : `0c91e9c2125f30242ae647839bc54857d855e47814156f9b38f1f255bb70da82`
+> Généré le : `2026-12-06T04:37:32.715Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,9 +16,9 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 72 |
-| Fichiers de tests | 248 |
-| Migrations Supabase | 185 |
+| Modules features | 73 |
+| Fichiers de tests | 250 |
+| Migrations Supabase | 187 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -277,6 +277,7 @@ Modules :
 - `src/features/dashboard/dashboardDailyBudgetState.js`
 - `src/features/dashboard/dashboardView.js`
 - `src/features/dashboard/dashboardWalletRules.js`
+- `src/features/dashboard/walletCardNetwork.js`
 - `src/features/dashboard/walletJournal.js`
 - `src/features/documents/documentView.js`
 - `src/features/inbox/inboxView.js`
@@ -428,6 +429,7 @@ Modules :
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
+- `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
@@ -542,6 +544,7 @@ Modules :
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
+- `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
 - `tests/e2e/wallet-layout.spec.js`
@@ -576,6 +579,7 @@ Modules :
 - `tests/features/dashboard/dashboardDailyBudgetToday.test.js`
 - `tests/features/dashboard/dashboardView.test.js`
 - `tests/features/dashboard/dashboardWalletRules.test.js`
+- `tests/features/dashboard/walletAvailabilityOrder.test.js`
 - `tests/features/documents/documentView.test.js`
 - `tests/features/inbox/inboxView.test.js`
 - `tests/features/kpi/kpiBudgetPeriods.test.js`
@@ -893,6 +897,8 @@ Modules :
 - `supabase/migrations/20261205074500_support_admin_member_roles.sql`
 - `supabase/migrations/20261205075500_announcement_play_audience.sql`
 - `supabase/migrations/20261205081000_recipient_open_announcement.sql`
+- `supabase/migrations/20261206041000_wallet_savings_blocked_balance.sql`
+- `supabase/migrations/20261206042700_wallet_card_network.sql`
 
 ## Android et budgets de modules
 
