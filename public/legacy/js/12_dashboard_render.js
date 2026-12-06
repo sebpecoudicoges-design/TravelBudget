@@ -29,8 +29,12 @@ function _flushDashboardAnnouncementTap() {
   if (!actor || !document.getElementById("app-root")?.hasAttribute("data-tb-nav-ready")
     || document.body.classList.contains("tb-auth-visible")) return;
   tbPendingAnnouncementTap = null;
-  if (typeof showView === "function") showView("inbox");
-  void _openNotificationAnnouncement(tap.id);
+  if (tap.trip) {
+    void window.tbOpenTripPushNotice?.(tap.trip);
+  } else {
+    if (typeof showView === "function") showView("inbox");
+    void _openNotificationAnnouncement(tap.id);
+  }
 }
 
 function _bindNativeAnnouncementTap() {
@@ -45,7 +49,13 @@ function _bindNativeAnnouncementTap() {
   const fail = () => { observer?.disconnect(); window.__tbAnnouncementTapBound = false; };
   try {
     const listen = push.addListener("pushNotificationActionPerformed", event => {
-      if (event?.notification?.data?.source !== "admin_announcement") return;
+      const data = event?.notification?.data;
+      if (data?.source === "trip_pilot") {
+        tbPendingAnnouncementTap = {trip:data,actor:window.sbUser?.id || "",expires:Date.now()+90000};
+        _flushDashboardAnnouncementTap();
+        return;
+      }
+      if (data?.source !== "admin_announcement") return;
       // Use only the announcement UUID, never a sender-provided route or URL.
       const raw = event.notification.data.announcement_id;
       const id = typeof raw === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(raw) ? raw : null;

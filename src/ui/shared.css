@@ -501,3 +501,21 @@ body.theme-dark .card.trip-link-audit-card {
     min-width: 0;
   }
 }
+
+.trip-badge--dispute,.tb-trip-dispute{--dispute-tone:var(--tb-warning)}
+.trip-badge--dispute[data-dispute-status="correction_needed"]{--dispute-tone:#818cf8}
+.trip-badge--dispute[data-dispute-status="corrected"]{--dispute-tone:var(--tb-success)}
+.trip-badge--dispute[data-dispute-status="disagreed"]{--dispute-tone:var(--tb-danger)}
+.trip-badge--dispute[data-dispute-status="withdrawn"]{--dispute-tone:var(--tb-muted)}
+.trip-badge--dispute,.card.tb-trip-dispute{
+  border-color:color-mix(in srgb,var(--dispute-tone) 72%,transparent)!important;
+  background:color-mix(in srgb,var(--dispute-tone) 17%,transparent)!important;
+}
+.card.tb-trip-dispute{border-inline-start:4px solid var(--dispute-tone)!important}
+
+dialog.tb-trip-self-name{width:min(440px,calc(100% - 32px));max-width:none;margin:auto;padding:20px;color:var(--tb-text)}
+dialog.tb-trip-self-name::backdrop{background:#081222a0}
+.tb-trip-self-name form{display:grid;gap:10px}
+.tb-trip-self-name [data-name-error]:empty{display:none}
+button.trip-participant-pill[data-rename-self]{cursor:pointer;font:inherit}
+button.trip-participant-pill[data-rename-self]:after{content:"✎";margin-inline-start:4px}

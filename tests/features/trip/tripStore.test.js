@@ -73,3 +73,27 @@ describe('Trip store', () => {
     expect(store.readActiveTripId(storage)).toBeNull();
   });
 });
+
+describe('auditOwnTripLinks', () => {
+  const bob = { id:'b',authUserId:'bob' };
+  const alice = { id:'a',authUserId:'alice',isMe:true };
+  const expenses = [
+    {id:'e1',paidByMemberId:'b',transactionId:'bob-payment'},
+    {id:'e2',paidByMemberId:'a',transactionId:'alice-payment'},
+  ];
+  const shares = [
+    {expenseId:'e1',memberId:'a',transactionId:'alice-budget',userId:'alice'},
+    {expenseId:'e1',memberId:'b',transactionId:'bob-budget',userId:'bob'},
+  ];
+  const main = {id:'alice-payment',trip_expense_id:'e2',user_id:'alice'};
+  const share = {id:'alice-budget',trip_expense_id:'e1',user_id:'alice'};
+  const state = {expenses,members:[alice,bob],budgetLinks:shares,budgetTxById:new Map([[share.id,share]])};
+  it('never reports a second participant’s private payment or budget link as lost', () => {
+    const {auditOwnLinks} = createTripStore(state);
+    expect(auditOwnLinks('alice',[main],[main,share])).toEqual([]);
+  });
+  it('still reports genuinely missing links owned by this user', () => {
+    const {auditOwnLinks} = createTripStore({...state,budgetTxById:new Map()});
+    expect(auditOwnLinks('alice',[],[]).map(x=>x.type)).toEqual(['missing_transaction','missing_share_transaction']);
+  });
+});

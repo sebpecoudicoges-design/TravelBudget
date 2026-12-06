@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `4ce30470333e3f80bb4033dbb026bd7f8fa2b5fc`
-> Empreinte du snapshot : `44fd31815e1d20c8a86b1a537b0049144e7806434328699f8c7d00c7d0e7b2cc`
-> Généré le : `2026-12-06T05:21:30.447Z`
+> Commit analysé : `655f9215aa9305eeb787253f1f371ab89170fdd5`
+> Empreinte du snapshot : `427a99b10e8f501e675ee695b2cf79cde6bbff3d8337ac6135cabab540268835`
+> Généré le : `2026-12-06T06:17:04.338Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,14 +11,14 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.407` |
+| Version | `10.5.408` |
 | Écrans déclarés | 19 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 74 |
-| Fichiers de tests | 251 |
-| Migrations Supabase | 188 |
+| Fichiers de tests | 252 |
+| Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -616,6 +616,7 @@ Modules :
 - `tests/features/testing/testCampaignRules.test.js`
 - `tests/features/testing/testCampaignView.test.js`
 - `tests/features/transactions/transactionView.test.js`
+- `tests/features/trip/tripPushWorker.test.js`
 - `tests/features/trip/tripStore.test.js`
 - `tests/features/trip/tripView.test.js`
 - `tests/features/work/workView.test.js`
@@ -903,6 +904,9 @@ Modules :
 - `supabase/migrations/20261206041000_wallet_savings_blocked_balance.sql`
 - `supabase/migrations/20261206042700_wallet_card_network.sql`
 - `supabase/migrations/20261206052000_whats_left_partage_restricted_web_pilot.sql`
+- `supabase/migrations/20261206054500_trip_email_invitation_and_joined_notices.sql`
+- `supabase/migrations/20261206060000_trip_pilot_notices.sql`
+- `supabase/migrations/20261206061500_trip_own_display_name.sql`
 
 ## Android et budgets de modules
 

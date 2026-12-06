@@ -18,20 +18,6 @@ export function renderPendingTripInvites({ invites, language = 'fr', escapeHTML 
 <div class="card" style="margin-bottom:12px;border-color:rgba(59,130,246,.35);background:rgba(59,130,246,.08);"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;"><div><h2 style="margin:0 0 6px 0;">${escapeHTML(en ? 'Pending Trip invitation' : 'Invitation Trip en attente')}</h2><div class="muted">${escapeHTML(en ? 'You have been invited to join a shared trip.' : 'Tu as une invitation pour rejoindre un partage Trip.')}</div></div><span class="trip-badge">${rows.length}</span></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">${rows.map((invite) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><strong>${escapeHTML(invite.tripName)}</strong><div class="muted" style="font-size:12px;">${escapeHTML(en ? 'Invited by' : 'Invité par')} ${escapeHTML(invite.inviterName || invite.inviterEmail || 'TravelBudget')} &middot; ${escapeHTML(en ? 'as' : 'en tant que')} ${escapeHTML(invite.memberName)} &middot; ${escapeHTML(roleLabel(invite.role))}</div></div><button class="btn primary" type="button" data-accept-pending-invite="${escapeHTML(invite.token)}">${escapeHTML(en ? 'Join' : 'Rejoindre')}</button></div>`).join('')}</div></div>`;
 }
 
-export function renderTripInviteNotice({ invites, language = 'fr', escapeHTML = fallbackEscape }) {
-  const rows = Array.isArray(invites) ? invites.filter((row) => row?.token && row?.tripId) : [];
-  if (!rows.length) return '';
-  const en = language === 'en';
-  const first = rows[0] || {};
-  return `
-        <span class="tb-trip-invite-dot">${rows.length}</span>
-        <span class="tb-trip-invite-copy">
-          <strong>${escapeHTML(en ? 'Trip invitation' : 'Invitation Trip')}</strong>
-          <small>${escapeHTML(first.tripName || 'Trip')} · ${escapeHTML(first.inviterName || first.inviterEmail || 'TravelBudget')}</small>
-        </span>
-      `;
-}
-
 export function renderTripManagementCard({
   title = 'Trip',
   members,
@@ -42,32 +28,54 @@ export function renderTripManagementCard({
   myRole = 'viewer',
   canWrite = false,
   isMobile = false,
+  selfRenameMemberId = null,
   labels = {},
   escapeHTML = fallbackEscape,
 }) {
   const rows = Array.isArray(members) ? members : [];
   const txt = (key, fallback) => labels[key] || fallback;
   const canManageTrip = trip && myRole !== 'viewer';
+  const memberStatus = (member) => {
+    const joined = member?.joined ?? Boolean(member?.authUserId);
+    if (joined) return ['joined', txt('memberJoined', 'A rejoint')];
+    if (member?.email) return ['pending', txt('pendingInvite', 'Invitation en attente')];
+    return ['guest', txt('memberGuest', 'Sans invitation')];
+  };
+  const renderMemberStatus = (member) => {
+    const [status, label] = memberStatus(member);
+    return `<span class="tb-trip-member-status" data-member-status="${status}">${escapeHTML(label)}</span>`;
+  };
   const memberPillsHTML = rows.length
-    ? `<div class="trip-mobile-member-pills">${rows.map((member) => `<span class="trip-participant-pill">${escapeHTML(member?.name || '—')}${member?.isMe ? ` · ${escapeHTML(txt('me', 'moi'))}` : ''}</span>`).join('')}</div>`
+    ? `<div class="trip-mobile-member-pills">${rows.map((member) => {
+      const [status, label] = memberStatus(member);
+      const isSelfEditable = selfRenameMemberId && member?.id === selfRenameMemberId;
+      const tag = isSelfEditable ? 'button' : 'span';
+      return `<${tag} class="trip-participant-pill" data-trip-member-id="${escapeHTML(member?.id || '')}" data-member-status="${status}"${isSelfEditable ? ` type="button" data-rename-self aria-label="${escapeHTML(txt('renameSelf','Changer mon nom'))}"` : ''}>${escapeHTML(member?.name || '—')}${member?.isMe && member?.name?.toLowerCase() !== txt('me','moi').toLowerCase() ? ` · ${escapeHTML(txt('me', 'moi'))}` : ''}<span class="tb-trip-member-status-label"> · ${escapeHTML(label)}</span></${tag}>`;
+    }).join('')}</div>`
     : `<div class="muted">${escapeHTML(txt('noParticipants', 'Aucun participant.'))}</div>`;
   const memberRowsHTML = rows.length
     ? rows.map((member) => {
       const id = String(member?.id || '');
+      const [status] = memberStatus(member);
+      const settingsLabel = `${txt('memberSettings', 'Réglages du participant')} : ${member?.name || '—'}`;
       return `
-              <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid rgba(0,0,0,0.04); gap:12px;">
+              <div class="tb-trip-member-row" data-trip-member-id="${escapeHTML(id)}" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid rgba(0,0,0,0.04); gap:12px;">
                 <div style="min-width:0;">
                   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <strong>${escapeHTML(member?.name || '—')}</strong>
                     ${member?.isMe ? `<span class="pill" style="font-size:12px;">${escapeHTML(txt('mePill', 'Moi'))}</span>` : ''}
+                    ${renderMemberStatus(member)}
                   </div>
-                  <div class="muted" style="font-size:12px; ${member?.isMe ? 'font-weight:600;' : ''}">
-                    ${member?.email ? escapeHTML(member.email) : `<em>${escapeHTML(txt('pendingInvite', 'invitation en attente'))}</em>`}
-                  </div>
+                  ${member?.email ? `<div class="muted tb-trip-member-email">${escapeHTML(member.email)}</div>` : ''}
                 </div>
-                ${canWrite && !member?.isMe ? `<button class="btn" type="button" data-resend-invite="${escapeHTML(id)}">${escapeHTML(txt('resendInvite', 'Renvoyer invitation'))}</button>` : ''}
-                ${canWrite ? `<button class="btn" type="button" data-rename-member="${escapeHTML(id)}">${escapeHTML(txt('renameMember', 'Renommer'))}</button>` : ''}
-                ${canWrite ? `<button class="btn danger" type="button" data-del-member="${escapeHTML(id)}">${escapeHTML(txt('delete', 'Supprimer'))}</button>` : ''}
+                ${canWrite ? `<details class="tb-trip-member-settings">
+                  <summary class="btn" aria-label="${escapeHTML(settingsLabel)}" title="${escapeHTML(settingsLabel)}"><span aria-hidden="true">⚙</span></summary>
+                  <div class="tb-trip-member-settings-actions">
+                    ${!member?.isMe && status !== 'joined' ? `<button class="btn" type="button" data-resend-invite="${escapeHTML(id)}">${escapeHTML(status === 'pending' ? txt('resendInvite', 'Renvoyer l’invitation') : txt('inviteMember', 'Inviter'))}</button>` : ''}
+                    ${id === selfRenameMemberId ? `<button class="btn" type="button" data-rename-self>${escapeHTML(txt('renameSelf','Changer mon nom'))}</button>` : `<button class="btn" type="button" data-rename-member="${escapeHTML(id)}">${escapeHTML(txt('renameMember', 'Renommer'))}</button>`}
+                    <button class="btn danger" type="button" data-del-member="${escapeHTML(id)}">${escapeHTML(txt('delete', 'Supprimer'))}</button>
+                  </div>
+                </details>` : ''}
               </div>
             `;
     }).join('')
@@ -80,10 +88,10 @@ export function renderTripManagementCard({
               <h2>${escapeHTML(title)}</h2>
               ${memberPillsHTML}
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            ${trip && canWrite ? `<div class="tb-trip-mobile-quick-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
               <button class="btn primary trip-mobile-add-expense" type="button" data-trip-open-add-exp ${trip && canWrite ? '' : 'disabled'}>${escapeHTML(txt('quickAddExpense', '+ Depense partagee'))}</button>
               <button class="btn trip-mobile-add-income" type="button" data-trip-open-add-income ${trip && canWrite ? '' : 'disabled'}>${escapeHTML(txt('quickAddIncome', '+ Entree partagee'))}</button>
-            </div>
+            </div>` : ''}
           </div>
           <details class="trip-manage-panel" ${isMobile ? '' : 'open'}>
             <summary>${escapeHTML(txt('manageSummary', 'Gerer le partage'))}</summary>

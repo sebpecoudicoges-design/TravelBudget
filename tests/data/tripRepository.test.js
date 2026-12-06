@@ -135,6 +135,18 @@ describe('trip repository', () => {
     ]));
   });
 
+  it('uses a dedicated self-name mutation and insists on a server receipt', async () => {
+    let data = true;
+    const client = mutationClient(() => ({data}));
+    const repo = createTripRepository(client);
+    const request = {tripId:'trip-1',memberId:'member-1',name:'Camille'};
+    expect(await repo.renameOwnMember(request)).toBe(true);
+    expect(client.calls).toContainEqual({method:'rpc',name:'trip_rename_own_member_v1',
+      args:{p_trip_id:'trip-1',p_member_id:'member-1',p_name:'Camille'}});
+    data=false;
+    expect(await repo.renameOwnMember(request)).toBe(false);
+  });
+
   it('only confirms a whole Trip deletion after the single server operation succeeds', async () => {
     let reply = { error: new Error('delete failed') };
     const client = mutationClient(() => reply);

@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="What’s Left">
   <script>
-    window.TB_VERSION = window.__TB_BUILD = "10.5.407";
+    window.TB_VERSION = window.__TB_BUILD = "10.5.408";
     window.TB_BUILD_LABEL = "V" + window.TB_VERSION;
     console.warn("TB BUILD/TB VERSION " + window.TB_VERSION);
   </script>
@@ -195,58 +195,6 @@
       font-size:11px;
       font-weight:900;
       line-height:1;
-    }
-    .tb-trip-invite-notice{
-      position:fixed;
-      right:16px;
-      top:86px;
-      z-index:99996;
-      align-items:center;
-      gap:10px;
-      max-width:min(340px,calc(100vw - 32px));
-      border:1px solid rgba(37,99,235,.24);
-      border-radius:14px;
-      background:rgba(255,255,255,.97);
-      color:#0f172a;
-      box-shadow:0 18px 54px rgba(15,23,42,.18);
-      padding:10px 12px;
-      cursor:pointer;
-      text-align:left;
-      font-family:inherit;
-    }
-    .tb-trip-invite-dot{
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      min-width:24px;
-      height:24px;
-      padding:0 7px;
-      border-radius:999px;
-      background:#2563eb;
-      color:#fff;
-      font-size:12px;
-      font-weight:900;
-    }
-    .tb-trip-invite-copy{
-      display:flex;
-      flex-direction:column;
-      min-width:0;
-      gap:2px;
-    }
-    .tb-trip-invite-copy strong,
-    .tb-trip-invite-copy small{
-      overflow:hidden;
-      text-overflow:ellipsis;
-      white-space:nowrap;
-    }
-    .tb-trip-invite-copy strong{
-      font-size:13px;
-      font-weight:900;
-    }
-    .tb-trip-invite-copy small{
-      color:#64748b;
-      font-size:12px;
-      font-weight:800;
     }
     .tb-simple-mode-note{ margin-bottom:12px; padding:10px 12px; border:1px solid var(--border); border-radius:14px; background:rgba(37,99,235,.08); color:var(--muted); }
 
@@ -5160,7 +5108,7 @@
         border-top:1px solid rgba(15,23,42,.06)!important;
         padding-top:8px!important;
       }
-      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel summary{
+      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel > summary{
         cursor:pointer!important;
         list-style:none!important;
         display:inline-flex!important;
@@ -5174,14 +5122,14 @@
         background:rgba(15,23,42,.05)!important;
         border:1px solid rgba(15,23,42,.07)!important;
       }
-      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel summary::-webkit-details-marker{
+      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel > summary::-webkit-details-marker{
         display:none!important;
       }
-      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel summary::after{
+      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel > summary::after{
         content:"+"!important;
         font-weight:950!important;
       }
-      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel[open] summary::after{
+      body.tb-capacitor-app[data-tb-view="trip"] .trip-manage-panel[open] > summary::after{
         content:"-"!important;
       }
       body.tb-capacitor-app[data-tb-view="trip"] #trip-root .row .field[style*="align-self:flex-end"]{

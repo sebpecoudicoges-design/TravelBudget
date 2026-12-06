@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   renderPendingTripInvites,
-  renderTripInviteNotice,
   renderTripManagementCard,
   renderTripShell,
   renderTripTabs,
@@ -38,23 +37,6 @@ describe('Trip view', () => {
     expect(html).toContain('proprietaire');
   });
 
-  it('renders the floating invite notice from the Trip view module', () => {
-    const html = renderTripInviteNotice({
-      language: 'en',
-      invites: [{
-        token: 'token-1',
-        tripId: 'trip-1',
-        tripName: '<Road trip>',
-        inviterName: '<Alex>',
-      }],
-    });
-
-    expect(html).toContain('tb-trip-invite-dot');
-    expect(html).toContain('Trip invitation');
-    expect(html).toContain('&lt;Road trip&gt;');
-    expect(html).toContain('&lt;Alex&gt;');
-  });
-
   it('renders the Trip management card with stable controls and escaped members', () => {
     const html = renderTripManagementCard({
       title: '<Trip>',
@@ -67,6 +49,7 @@ describe('Trip view', () => {
       trip: { id: 'trip-1' },
       tripClosed: false,
       myRole: 'owner',
+      selfRenameMemberId: 'seb',
       canWrite: true,
       isMobile: false,
       labels: {
@@ -100,10 +83,47 @@ describe('Trip view', () => {
     expect(html).toContain('id="trip-add-member"');
     expect(html).toContain('data-trip-open-add-exp');
     expect(html).toContain('data-trip-open-add-income');
+    expect(html).toContain('data-rename-self');
+    expect(html).not.toContain('data-rename-member="seb"');
     expect(html).toContain('data-resend-invite="alex"');
     expect(html).toContain('data-rename-member="alex"');
     expect(html).toContain('data-del-member="alex"');
     expect(html).not.toContain('onclick=');
+  });
+
+  it('distinguishes joined, invited and uninvited participants and groups only available actions', () => {
+    const html = renderTripManagementCard({
+      trip: { id: 'trip-1' }, myRole: 'owner', canWrite: true,
+      members: [
+        { id: 'owner', name: 'Moi', isMe: true, authUserId: 'uuid-owner' },
+        { id: 'joined', name: '<Ami>', email: 'ami@example.com', authUserId: 'uuid-ami' },
+        { id: 'joined-explicit', name: 'Confirmation explicite', joined: true },
+        { id: 'pending', name: 'En attente', email: 'pending@example.com', authUserId: 'historical', joined: false },
+        { id: 'guest', name: 'Sans e-mail' },
+      ],
+    });
+    expect(html).toContain('data-member-status="joined">A rejoint');
+    expect(html).toContain('data-member-status="pending">Invitation en attente');
+    expect(html).toContain('data-member-status="guest">Sans invitation');
+    expect(html).toContain('aria-label="Réglages du participant : &lt;Ami&gt;"');
+    expect(html).toMatch(/<details class="tb-trip-member-settings">[^]*?data-rename-member="joined"[^]*?data-del-member="joined"[^]*?<\/details>/);
+    expect(html).not.toContain('data-resend-invite="owner"');
+    expect(html).not.toContain('data-resend-invite="joined"');
+    expect(html).not.toContain('data-resend-invite="joined-explicit"');
+    expect(html).toContain('data-resend-invite="pending">Renvoyer l’invitation');
+    expect(html).toContain('data-resend-invite="guest">Inviter');
+  });
+
+  it('exposes quick actions on both platforms without replacing the web inline form', () => {
+    const trip = { id: 'trip-1' };
+    const mobile = renderTripManagementCard({ trip, canWrite: true, isMobile: true });
+    const desktop = renderTripManagementCard({ trip, canWrite: true });
+    expect(mobile).toContain('data-trip-open-add-exp');
+    expect(mobile).toContain('data-trip-open-add-income');
+    expect(desktop).toContain('data-trip-open-add-exp');
+    expect(desktop).toContain('data-trip-open-add-income');
+    const desktopShell = renderTripShell({ tripManagementHTML: desktop, expenseFormHTML: '<section id="web-inline-test"></section>' });
+    expect(desktopShell).toContain('id="web-inline-test"');
   });
 
   it('renders the main Trip shell from delegated HTML slots', () => {

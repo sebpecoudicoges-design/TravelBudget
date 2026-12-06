@@ -49,6 +49,11 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
         await db.exec(await readFile(resolve(baseDir+'hosted-rpcs.snapshot.sql'),'utf8'));
       }
     }
+    await db.exec(`create role service_role;
+      alter table auth.users add column banned_until timestamptz, add column email_confirmed_at timestamptz;
+      create table trip_invites(token text primary key,trip_id uuid,member_id uuid,created_by uuid,expires_at timestamptz,used_at timestamptz);`);
+    await db.exec(await readFile(resolve('supabase/migrations/20261206060000_trip_pilot_notices.sql'),'utf8'));
+    await db.exec(await readFile(resolve('supabase/migrations/20261206061500_trip_own_display_name.sql'),'utf8'));
     await db.exec("update trip_dispute_private.settings set accepting_new=true;");
     await db.query("insert into wallets values($1,$2,'NZD',false,$3,$4)",[wallet,a,period,travel]);
     await db.query("insert into wallets values($1,$2,'AUD',false,$3,$4)",[payerWallet,b,period,travel]);
@@ -58,7 +63,10 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
     await db.query('insert into trip_payer_review_private.pilot_accounts values($1),($2)',[a,b]);
     await db.query("update trip_groups set name='Pilote Partage' where id=$1",[t]);
     await db.query('delete from trip_participants where auth_user_id not in($1,$2)',[a,b]);
-
+    await db.query("update auth.users set email='pilot-invite@example.test',email_confirmed_at=now() where id=$1",[b]);
+    await db.query("update trip_members set auth_user_id=null,email='pilot-invite@example.test' where id=$1",[mb]);
+    await db.query("insert into trip_invites values('synthetic-token',$1,$2,$3,now()+interval '1 day',null)",[t,mb,a]);
+    expect((await db.query("select kind,user_id from claim_trip_pilot_push_v1()")).rows).toEqual([{kind:'invitation',user_id:b}]);
     async function open(uid){
       const transfer = o => ({...o,user_id:uid});
       const account={id:uid,email:uid===a?(process.env.PILOT_AUTHOR_EMAIL || 'alice@example.invalid'):(process.env.PILOT_PAYER_EMAIL || 'bob@example.invalid')};
@@ -91,12 +99,14 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
         const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method();
         const table=path.split('/').at(-1);
         const json=body=>route.fulfill({json:body});
-        const d=method==='POST'?req.postDataJSON():null;
+        const d=['POST','PATCH'].includes(method)?req.postDataJSON():null;
         try {
           switch (table) {
             case 'trip_web_pilot_available_v2': return json((await as(uid,'select trip_web_pilot_available_v2($1) as enabled',[d.p_trip_id]))[0].enabled);
             case 'trip_reserve_offline_budget_pilot_v1': return json((await as(uid,'select trip_reserve_offline_budget_pilot_v1($1) as value',[d.p_device_id]))[0].value);
             case 'trip_create_payer_decision_expense_v2': return json(await as(uid,'select * from trip_create_payer_decision_expense_v2($1,$2,$3,$4)',[d.p_trip_id,d.p_request_id,d.p_wallet_id,JSON.stringify(d.p_payload)]));
+            case 'trip_rename_own_member_v1': return json((await as(uid,'select trip_rename_own_member_v1($1,$2,$3) as value',[d.p_trip_id,d.p_member_id,d.p_name]))[0].value);
+            case 'trip_pilot_notices_v1': return json(await as(uid,'select * from trip_pilot_notices_v1()'));
             case 'trip_share_disputes_v1': return json(await as(uid,'select * from trip_share_disputes_v1($1,$2)',[d.p_trip_id,d.p_expense_id]));
             case 'trip_open_share_dispute_v1': return json((await as(uid,'select trip_open_share_dispute_v1($1,$2,$3) as value',[d.p_expense_id,d.p_request_id,d.p_reason]))[0].value);
             case 'trip_reply_share_dispute_v1': return json((await as(uid,'select trip_reply_share_dispute_v1($1,$2,$3) as value',[d.p_case_id,d.p_response_id,d.p_action]))[0].value);
@@ -106,8 +116,17 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
               if (!lostReceipts.has(d.p_accept)) { lostReceipts.add(d.p_accept); return route.abort('connectionreset'); }
               return json(rows[0].value);
             }
+            case 'trip_pending_invites_for_current_user':
+              return json(uid===b ? await as(b,"select token,trip_id,member_id,'Pilote Partage' as trip_name,'Alice' as inviter_name,'Bob' as member_name,'member' as role from trip_invites where used_at is null") : []);
+            case 'accept_trip_invite':
+              if (uid!==b || d.p_token!=='synthetic-token') throw Error('Unexpected invite acceptance');
+              await db.transaction(async tx => {
+                await tx.query("update trip_invites set used_at=now() where token='synthetic-token'");
+                await tx.query("update trip_members set auth_user_id=$1 where id=$2",[b,mb]);
+              });
+              return json([{trip_id:t,member_id:mb,role:'member'}]);
             case 'list_my_announcements':
-            case 'trip_pending_invites_for_current_user': return json([]);
+            case 'trip_joined_notices_v1': return json([]);
             case 'bind_trip_member_to_auth':
             case 'trip_bind_member_to_auth':
             case 'app_error_logs': return route.fulfill({status:204});
@@ -115,6 +134,7 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
           }
           if(method!=='GET' && method!=='HEAD') throw Error('Unexpected fixture write '+path);
           let rows;
+          if(table==='trip_members') rows=await as(uid,'select * from trip_members where trip_id=$1',[t]);
           if(table==='inbox_items') rows=await as(uid,'select * from inbox_items where user_id=$1',[uid]);
           if(table==='trip_expenses') rows=await as(uid,'select *, $1::date as date,$2::timestamptz as created_at from trip_expenses',[day,constAt]);
           if(table==='trip_expense_shares') rows=await as(uid,"select (s.expense_id::text||s.member_id::text) as id,s.* from trip_expense_shares s");
@@ -146,8 +166,49 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
       }
       await expect(page.locator('#view-'+key)).toBeVisible();
     };
+    await payer.page.evaluate(async () => {
+      await window.tbLoadLegacyDomain('trip');
+      await window.renderTrip();
+      document.querySelector('#view-trip').classList.remove('hidden');
+    });
+    await payer.page.locator('[data-accept-pending-invite]').click();
+    const joinedName=payer.page.getByRole('dialog',{name:'Changer mon nom'});
+    await joinedName.locator('input').fill('Bob à l’arrivée');
+    await joinedName.getByRole('button',{name:'Enregistrer'}).click();
+    await expect(joinedName).toHaveCount(0);
+    expect(await as(b,'select name from trip_members where id=$1',[mb])).toEqual([{name:'Bob à l’arrivée'}]);
+    expect((await db.query("select kind,user_id from claim_trip_pilot_push_v1()")).rows).toEqual([{kind:'joined',user_id:a}]);
     await navigate(author.page,'transactions');
     await navigate(author.page,'trip');
+    await expect.poll(()=>author.page.evaluate(uid=>JSON.parse(localStorage.getItem('travelbudget_trip_offline_pilot_v1_'+uid)||'{}').permit,a)).toMatch(/^[\da-f-]{36}$/);
+    await author.page.locator('button.trip-participant-pill[data-rename-self]').click();
+    const rename=author.page.getByRole('dialog',{name:'Changer mon nom'});
+    await rename.locator('input').fill('Alice pilote');
+    await rename.getByRole('button',{name:'Enregistrer'}).click();
+    await expect(rename).toHaveCount(0);
+    await expect(author.page.locator('button.trip-participant-pill[data-rename-self]')).toContainText('Alice pilote');
+    expect(await as(a,'select name from trip_members where id=$1',[ma])).toEqual([{name:'Alice pilote'}]);
+    await author.page.locator('[data-trip-open-add-income]').click();
+    await expect(author.page.locator('#trip-exp-kind')).toHaveValue('income');
+    await author.page.locator('[data-trip-open-add-exp]').click();
+    await expect(author.page.locator('#trip-exp-kind')).toHaveValue('expense');
+    // An otherwise eligible share with dates outside the author's budget must
+    // give an actionable message, with no ledger write or queued fallback.
+    const outside=author.page.locator('#trip-exp-label');
+    await outside.fill('Ticket hors période');
+    await author.page.locator('#trip-exp-amount').fill('60');
+    await author.page.locator('#trip-exp-paidby').selectOption(mb);
+    await author.page.locator('#trip-exp-currency').selectOption('AUD');
+    await author.page.locator('#trip-exp-date').fill('2026-10-26');
+    await author.page.locator('#trip-exp-budget-start').fill('2026-10-26');
+    await author.page.locator('#trip-exp-budget-end').fill('2026-10-26');
+    await author.page.locator('#trip-add-exp').click();
+    await expect(author.page.getByText(/comprises dans la période active/)).toBeVisible();
+    expect(await as(a,'select id from trip_expenses')).toEqual([]);
+    expect(await author.page.evaluate(()=>window.tbOfflineQueuePending())).toEqual([]);
+    await author.page.locator('#trip-exp-date').fill(day);
+    await author.page.locator('#trip-exp-budget-start').fill(day);
+    await author.page.locator('#trip-exp-budget-end').fill(day);
     const readQueue=()=>author.page.evaluate(()=>window.tbOfflineQueuePending());
     const draft=async (label,offline)=>{
       await expect.poll(()=>author.page.evaluate(uid=>JSON.parse(localStorage.getItem('travelbudget_trip_offline_pilot_v1_'+uid)||'{}').permit,a)).toMatch(/^[\da-f-]{36}$/);
@@ -232,6 +293,8 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
     await authorDispute.locator('textarea').fill('Ma part de transport est à vérifier.');
     await authorDispute.getByRole('button',{name:'Contester ma part'}).click();
     await expect(authorDispute).toContainText('En discussion');
+    expect((await as(b,'select kind from trip_pilot_notices_v1()')).map(r=>r.kind)).toContain('dispute_open');
+    expect((await as(a,'select kind from trip_pilot_notices_v1()')).map(r=>r.kind)).not.toContain('dispute_open');
 
     // Open the same accessible Partage route in the narrower second window.
     await payer.page.evaluate(async () => {
@@ -242,6 +305,13 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
     await payer.page.locator('#trip-tab-history').click();
     const payerRow=payer.page.locator('[data-trip-expense-row="'+confirmedExpenseId+'"]');
     await expect(payerRow).toContainText('Contestation');
+    await expect(payer.page.locator('button.trip-participant-pill[data-rename-self]')).toHaveCount(1);
+    expect(await as(b,'select trip_rename_own_member_v1($1,$2,$3) as ok',[t,ma,'Wrong'])).toEqual([{ok:false}]);
+    expect(await as(b,'select trip_rename_own_member_v1($1,$2,$3) as ok',[t,mb,'Bob pilote'])).toEqual([{ok:true}]);
+    await expect(payerRow.locator('.trip-badge--dispute')).toBeVisible();
+    await expect(payer.page.locator('.trip-link-audit-card')).toHaveCount(0);
+    await payer.page.locator('#tb-notification-button').click();
+    await expect(payer.page.locator('#tb-notification-panel')).toContainText('Une part a été contestée');
     await payerRow.locator('[data-exp-detail]').click();
     const payerDispute=payer.page.locator('.tb-trip-dispute');
     await expect(payerDispute).toContainText('Ma part de transport est à vérifier.');
@@ -250,6 +320,19 @@ test('Partage V2: author creates, payer alone receives, refuse then post one pay
     await expect(payerDispute).toContainText('Fais la correction manuellement');
     await payerDispute.getByRole('button',{name:'Marquer comme effectuée'}).click();
     await expect(payerDispute).toContainText('Correction déclarée effectuée');
+    expect((await as(a,'select kind from trip_pilot_notices_v1()')).map(r=>r.kind)).toEqual(expect.arrayContaining(['dispute_agree','dispute_complete']));
+    expect((await as('00000000-0000-0000-0000-000000000003','select kind from trip_pilot_notices_v1()'))).toEqual([]);
+    await as(a,'select trip_report_own_link_issue_v1($1)',[t]);
+    await as(b,'select trip_report_own_link_issue_v1($1)',[t]);
+    expect((await db.query("select 1 from trip_notice_private.events where kind='link_issue'")).rows).toEqual([]);
+    expect((await db.query("select has_function_privilege('authenticated','claim_trip_pilot_push_v1()','execute') as allowed")).rows).toEqual([{allowed:false}]);
+    const pushed = (await db.query("select * from claim_trip_pilot_push_v1()")).rows;
+    expect(pushed).toEqual(expect.arrayContaining([
+      expect.objectContaining({kind:'dispute_open',user_id:b}),
+      expect.objectContaining({kind:'dispute_complete',user_id:a}),
+    ]));
+    const nextBatch = (await db.query("select * from claim_trip_pilot_push_v1()")).rows;
+    expect(nextBatch.some(r=>pushed.some(p=>p.id===r.id))).toBe(false);
     expect(await as(a,'select count(*)::int as n from trip_expenses where id=$1',[confirmedExpenseId])).toEqual([{n:1}]);
     expect(await as(a,'select amount,pay_now from transactions where user_id=$1',[a])).toEqual([{amount:'27.00',pay_now:false}]);
     expect((await payerRows()).map(row=>({...row,amount:String(Number(row.amount))}))).toEqual(expectedPayerRows);

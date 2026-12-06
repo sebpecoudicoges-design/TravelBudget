@@ -1643,3 +1643,13 @@ body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
 #wallets-create-actions .tb-wallet-transfer{background:#cceeea!important;color:#145552!important;border-color:#cceeea!important}
 .tb-wallet-list-tools .tb-wallet-arrange{display:inline-flex;align-items:center;gap:7px;border-radius:var(--tb-radius-sm)!important}
 @media(max-width:600px){#wallets-create-actions{width:100%;display:grid;grid-template-columns:auto auto minmax(0,1fr)}#wallets-create-actions .btn{white-space:normal;padding-inline:8px;font-size:12px}}
+
+.tb-trip-member-status{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+:is(.tb-trip-member-status,.trip-participant-pill)[data-member-status]:before{content:"";background:var(--tb-muted);border-radius:50%;width:8px;height:8px;flex:none}
+:is(.tb-trip-member-status,.trip-participant-pill)[data-member-status="joined"]:before{background:var(--tb-success)}
+:is(.tb-trip-member-status,.trip-participant-pill)[data-member-status="pending"]:before{background:var(--tb-warning)}
+.trip-participant-pill .tb-trip-member-status-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tb-trip-member-settings>summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0}
+.tb-trip-member-settings>summary::-webkit-details-marker{display:none}
+.tb-trip-member-settings-actions{display:grid;gap:4px;margin-top:4px}
+.tb-trip-member-email{font-size:12px;overflow-wrap:anywhere}

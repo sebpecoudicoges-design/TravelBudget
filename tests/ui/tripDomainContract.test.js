@@ -97,7 +97,7 @@ describe('Trip domain contract', () => {
   });
 
   it('delegates the extracted Trip view surfaces to src/features/trip', () => {
-    for (const token of ['renderPendingTripInvites', 'renderTripInviteNotice', 'renderTripManagementCard', 'renderTripExpenseForm', 'renderTripContextHelp', 'renderTripLinkAuditCard', 'renderTripShell', 'renderTripTransactionMatchContent', 'renderTripSettlementModalContent', 'renderTripSettlementModalActions', 'renderTripAnalysisBars', 'renderTripTabs', 'renderTripSplitParticipants', 'renderTripSplitBox']) {
+    for (const token of ['renderPendingTripInvites', 'renderTripManagementCard', 'renderTripExpenseForm', 'renderTripContextHelp', 'renderTripLinkAuditCard', 'renderTripShell', 'renderTripTransactionMatchContent', 'renderTripSettlementModalContent', 'renderTripSettlementModalActions', 'renderTripAnalysisBars', 'renderTripTabs', 'renderTripSplitParticipants', 'renderTripSplitBox']) {
       expect(view).toContain(`export function ${token}`);
       expect(legacy).toContain(`tripView?.${token}`);
     }

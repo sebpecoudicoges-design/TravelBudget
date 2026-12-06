@@ -18,9 +18,9 @@ describe('Android remote notification tap contract', () => {
     expect(legacy).not.toMatch(/<data|BROWSABLE/);
   });
 
-  it('uses the default launcher for both push types while preserving Play-only announcements', () => {
+  it('uses the default launcher for the default launcher and restricts announcements and Partage pushes to Play', () => {
     expect(builder).toContain('restricted_package_name: "fr.pecloud.travelbudget"');
-    expect(builder).toContain('isAnnouncement ? { tag: notificationKey } : {}');
+    expect(builder).toContain('playOnly ? { tag: notificationKey } : {}');
     expect(builder).toContain('data,');
     expect(builder).not.toMatch(/\bclick_action\b|OPEN_TRAVELBUDGET/);
   });

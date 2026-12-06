@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { runTripPushBatch } from "../_shared/trip-push-worker.mjs";
 import { runAnnouncementPushBatch } from "../_shared/announcement-push-worker.mjs";
 
 type Slot = "morning" | "midday" | "evening" | "health" | "manual" | "custom";
@@ -443,7 +444,28 @@ Deno.serve(async (req: Request) => {
         console.warn("[TB announcements] queue unavailable");
       }
     }
-    if (requestedSlot === "announcements") return json({ ok: true, dry_run: dryRun, announcements });
+    let tripPush = null;
+    if (!dryRun && (!requestedSlot || requestedSlot === "trip" || ["announcements","morning","midday","evening","health"].includes(requestedSlot))) {
+      try {
+        tripPush = await runTripPushBatch({
+          claim: async () => {
+            const { data, error } = await admin.rpc("claim_trip_pilot_push_v1");
+            if (error) throw error;
+            return data || [];
+          },
+          send: (message: Record<string, unknown>) => sendPush(message, false),
+          finish: async (id: string, outcome: string) => {
+            const { error } = await admin.rpc("finish_trip_pilot_push_v1", {p_id:id,p_outcome:outcome});
+            if (error) throw error;
+          },
+        });
+      } catch (_) {
+        if (requestedSlot === "trip") return json({ok:false,error:"trip_queue_unavailable"},503);
+        console.warn("[TB trip] queue unavailable");
+      }
+    }
+    if (requestedSlot === "trip") return json({ok:true,dry_run:dryRun,tripPush});
+    if (requestedSlot === "announcements") return json({ok:true,dry_run:dryRun,announcements,tripPush});
     const { data: settingsRows, error } = await admin.from("settings").select("user_id,notification_prefs").not("notification_prefs", "is", null);
     if (error) throw error;
 
@@ -556,7 +578,7 @@ Deno.serve(async (req: Request) => {
       await admin.from("mobile_notification_deliveries").insert({ user_id: row.user_id, notification_key: notificationKey, slot, sent_for_date: parts.date, status: "sent", title, body, payload: { source: "daily_budget", tone: message.tone } });
       results.push({ user_id: row.user_id, slot, sent: send.sent || 0, failed: send.failed || 0 });
     }
-    return json({ ok: true, dry_run: dryRun, checked: settingsRows?.length || 0, results, announcements });
+    return json({ ok: true, dry_run: dryRun, checked: settingsRows?.length || 0, results, announcements, tripPush });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
   }

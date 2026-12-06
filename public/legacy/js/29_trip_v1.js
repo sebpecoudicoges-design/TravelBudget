@@ -134,7 +134,7 @@
 
   async function _sendInviteForExistingMember(memberId) {
     const member = (tripState.members || []).find((m) => String(m.id) === String(memberId));
-    if (!member) throw new Error("Participant introuvable.");
+    if (!member || member.isMe || member.authUserId || member.joined) return null;
     const currentEmail = String(member.email || "").trim();
     const nextEmail = prompt(`Email pour ${member.name || "ce participant"} :`, currentEmail);
     if (nextEmail === null) return null;
@@ -168,10 +168,16 @@
     if (!token) return false;
 
     try {
-      await _rpcAcceptInvite(token);
+      const pending = (await _loadPendingTripInvites()).find(row=>row.token===token);
+      const joined = await _rpcAcceptInvite(token);
+      const tripId = joined?.trip_id || pending?.tripId || null;
+      if (tripId) {
+        _setActiveTripId(tripId);
+        pendingOwnNamePrompt = {tripId, uid:sbUser?.id};
+      }
 
       const cleaned = hash.replace(/([#&?])invite=[^&]+&?/g, "$1").replace(/[#&?]$/, "");
-      window.location.hash = cleaned || "#trip";
+      history.replaceState(history.state,"",cleaned || "#trip");
       toastOk("[Trip] Invitation acceptée.");
       try { tripState._tripsLoaded = false; } catch (_) {}
       return true;
@@ -184,12 +190,14 @@
 async function _rpcAcceptInvite(token) {
   const rpcName = TB_CONST?.RPCS?.accept_trip_invite || "accept_trip_invite";
   const legacy = TB_CONST?.RPCS?.trip_accept_invite || "trip_accept_invite";
-  let { error } = await sb.rpc(rpcName, { p_token: token });
+  const { data,error } = await sb.rpc(rpcName, { p_token: token });
   if (error) {
     // fallback
     const res2 = await sb.rpc(legacy, { p_token: token });
     if (res2.error) throw res2.error;
+    return null;
   }
+  return Array.isArray(data) ? data[0] : data;
 }
 
   async function _requestPayerApprovalIfNeeded(expenseId, paidByMemberId) {
@@ -287,6 +295,7 @@ async function _rpcAcceptInvite(token) {
       try {
         if (typeof window.tbSetNotificationBucket === "function") {
           window.tbSetNotificationBucket("trip_invites", rows.map((invite) => ({
+            source: "trip_invites", actor: sbUser?.id, notificationKey: `trip-invited:${sbUser?.id}:${invite.tripId}:${invite.memberId}`,
             title: (typeof window.tbGetLang === "function" && window.tbGetLang() === "en") ? "Trip invitation" : "Invitation Trip",
             body: `${invite.tripName || "Trip"} · ${invite.inviterName || invite.inviterEmail || "TravelBudget"}`,
             view: "trip",
@@ -300,42 +309,62 @@ async function _rpcAcceptInvite(token) {
         tab.title = rows.length ? `${rows.length} invitation Trip en attente` : "";
       }
 
-      let box = document.getElementById("tb-trip-invite-notice");
-      if (!rows.length) {
-        if (box) box.remove();
-        return;
-      }
-
-      const en = typeof window.tbGetLang === "function" && window.tbGetLang() === "en";
-      if (!box) {
-        box = document.createElement("button");
-        box.id = "tb-trip-invite-notice";
-        box.type = "button";
-        box.className = "tb-trip-invite-notice";
-        box.addEventListener("click", () => {
-          try { showView("trip"); } catch (_) { window.location.hash = "#trip"; }
-        });
-        document.body.appendChild(box);
-      }
-      box.innerHTML = window.UI?.tripView?.renderTripInviteNotice?.({
-        invites: rows,
-        language: en ? "en" : "fr",
-        escapeHTML,
-      }) || "";
-      box.style.display = "inline-flex";
     } catch (e) {
       console.warn("[Trip] invite notification sync failed:", e);
     }
   }
 
+  async function _refreshTripJoinedNotices() {
+    const uid = sbUser?.id;
+    if (!uid || typeof window.tbSetNotificationBucket !== "function") return;
+    try {
+      const { data, error } = await sb.rpc("trip_joined_notices_v1");
+      if (error || sbUser?.id !== uid) return;
+      const rows = Array.isArray(data) ? data : [];
+      window.tbSetNotificationBucket("trip_joined", rows.map(row => ({
+        source: "trip_joined", actor: uid, notificationKey: `trip-joined:${uid}:${row.member_id}:${row.joined_at}`,
+        title: _tripT("trip.notice.joined"),
+        body: `${row.member_name} · ${row.trip_name}`,
+        view: "trip",
+      })));
+      const joined = new Set(rows.filter(row => row.trip_id === tripState.activeTripId).map(row=>row.member_id));
+      for (const member of tripState.members || []) {
+        if (!joined.has(member.id)) continue;
+        member.joined = true;
+      }
+      for (const item of _root()?.querySelectorAll("[data-trip-member-id]") || []) {
+        if (!joined.has(item.dataset.tripMemberId)) continue;
+        const status = item.querySelector(".tb-trip-member-status");
+        if (status) {
+          status.dataset.memberStatus = "joined";
+          status.textContent = _tripT("trip.member.joined");
+        } else {
+          item.dataset.memberStatus = "joined";
+          const label = item.querySelector(".tb-trip-member-status-label");
+          if (label) label.textContent = ` · ${_tripT("trip.member.joined")}`;
+        }
+        item.querySelector("[data-resend-invite]")?.remove();
+      }
+    } catch (_) {}
+  }
+
   async function _refreshTripInviteNotification() {
+    const uid = sbUser?.id;
     const invites = await _loadPendingTripInvites();
+    if (uid && sbUser?.id !== uid) return [];
     tripState.pendingInvites = invites;
     _syncTripInviteNotification(invites);
+    void _refreshTripJoinedNotices();
+    void window.tbRefreshTripPilotNotices?.();
     return invites;
   }
 
   window.tbRefreshTripInviteNotifications = _refreshTripInviteNotification;
+  const _refreshVisibleTripNotices = () => {
+    if (document.visibilityState === "visible" && sbUser?.id && navigator.onLine) void _refreshTripInviteNotification();
+  };
+  window.addEventListener("focus", _refreshVisibleTripNotices);
+  window.setInterval(_refreshVisibleTripNotices, 45000);
 
 async function _rpcBindMe(tripId) {
   if (!tripId || typeof tripId !== "string") return;
@@ -1516,48 +1545,15 @@ async function _linkCreatedShareTransaction({ tx, expenseId, memberId, date, tar
     _syncTripStateToAppState("trip:list");
   }
 
-  async function _auditTripTransactionLinks() {
-    const issues = [];
-    const expenses = Array.isArray(tripState.expenses) ? tripState.expenses : [];
-    const expenseIds = expenses.map((x) => String(x?.id || "")).filter(Boolean);
-    if (!expenseIds.length) return issues;
-
-    const expenseById = new Map(expenses.map((ex) => [String(ex.id || ""), ex]));
-    const mainTxIds = Array.from(new Set(expenses.map((ex) => String(ex?.transactionId || "")).filter(Boolean)));
-    const [mainRows, reverseRows] = await _tripRepository().loadLinkAuditTransactions({
-      table: TB_CONST.TABLES.transactions, mainTxIds, expenseIds,
+  async function _auditTripTransactionLinks(uid) {
+    const expenses = tripState.expenses || [];
+    if (!expenses.length) return [];
+    const [mains,reverse] = await _tripRepository().loadLinkAuditTransactions({
+      table: TB_CONST.TABLES.transactions,
+      mainTxIds: [...new Set(expenses.map(e => e.transactionId).filter(Boolean))],
+      expenseIds: expenses.map(e => e.id),
     });
-    const mainTxById = new Map(mainRows.map(tx => [String(tx.id), tx]));
-    if (mainTxIds.length) {
-      for (const ex of expenses) {
-        const txId = String(ex?.transactionId || "");
-        if (!txId) continue;
-        const tx = mainTxById.get(txId);
-        if (!tx) {
-          issues.push({ type: "missing_transaction", expenseId: ex.id, transactionId: txId, label: ex.label || "" });
-        } else if (String(tx.trip_expense_id || "") !== String(ex.id || "")) {
-          issues.push({ type: "missing_reverse_link", expenseId: ex.id, transactionId: txId, label: ex.label || "" });
-        }
-      }
-    }
-
-    for (const tx of (reverseRows || [])) {
-      const expenseId = String(tx.trip_expense_id || "");
-      const ex = expenseById.get(expenseId);
-      if (ex && String(ex.transactionId || "") !== String(tx.id || "")) {
-        issues.push({ type: "missing_expense_link", expenseId, transactionId: tx.id, label: ex.label || tx.label || "" });
-      }
-    }
-
-    const budgetTxIds = Array.from(new Set((tripState.budgetLinks || []).map((row) => String(row?.transactionId || "")).filter(Boolean)));
-    for (const txId of budgetTxIds) {
-      if (!tripState.budgetTxById?.has(String(txId))) {
-        const link = (tripState.budgetLinks || []).find((row) => String(row?.transactionId || "") === String(txId));
-        issues.push({ type: "missing_share_transaction", expenseId: link?.expenseId || null, transactionId: txId, label: "" });
-      }
-    }
-
-    return issues;
+    return tripStore.auditOwnLinks(uid,mains,reverse);
   }
 
   let activeLoadRevision = 0;
@@ -1616,9 +1612,13 @@ async function _linkCreatedShareTransaction({ tx, expenseId, memberId, date, tar
           .filter(r=>r.status==="open" || r.status==="correction_needed").map(r=>r.expense_id)) };
       } catch (_) { if (current()) disputeScope={tripId,accountId:uid,active:new Set()}; }
     }
-    const linkIssues = await _auditTripTransactionLinks();
+    const linkIssues = await _auditTripTransactionLinks(uid);
     if (!current()) return;
     tripState.linkIssues = linkIssues;
+    if (_webTripPilot() && linkIssues.length) {
+      void sb.rpc("trip_report_own_link_issue_v1",{p_trip_id:tripId})
+        .then(({error})=>{ if (!error && current()) void window.tbRefreshTripPilotNotices?.(); },()=>{});
+    }
     _syncTripStateToAppState("trip:active");
   }
 
@@ -2659,6 +2659,66 @@ async function _persistSettlementWithWallet(wallet) {
   return _persistSettlement(wallet);
 }
 
+  let pendingOwnNamePrompt = null;
+  function _ownTripNameMember() {
+    const uid = sbUser?.id;
+    const trip = tripState.trips.find(t=>t.id===tripState.activeTripId);
+    return uid && trip && !trip.closed_at
+      ? tripState.members.find(m=>m.authUserId===uid) : null;
+  }
+
+  function _openOwnTripNameDialog() {
+    const member = _ownTripNameMember();
+    const uid = sbUser?.id, tripId = tripState.activeTripId;
+    if (!member || document.querySelector(".tb-trip-self-name[open]")) return;
+    const modal = document.createElement("dialog");
+    const tx = key=>escapeHTML(_tripT(key));
+    modal.className = "card tb-trip-self-name";
+    modal.setAttribute("aria-labelledby","trip-self-name-title");
+    modal.innerHTML = `<form>
+      <h2 id="trip-self-name-title">${tx("trip.member.rename_self")}</h2>
+      <p class="muted">${tx("trip.member.rename_self_hint")}</p>
+      <label for="trip-self-name-input">${tx("trip.member.name")}</label>
+      <input id="trip-self-name-input" required maxlength="120" autocomplete="off">
+      <p role="alert" data-name-error></p>
+      <div class="trip-help-card-actions"><button class="btn" type="button" data-cancel>${tx("documents.action.cancel")}</button>
+      <button class="btn primary" type="submit">${tx("documents.action.save")}</button></div>
+    </form>`;
+    document.body.appendChild(modal);
+    const input = modal.querySelector("input"), form = modal.querySelector("form");
+    const submit = form.querySelector('[type="submit"]'), cancel = form.querySelector("[data-cancel]");
+    const feedback = form.querySelector("[data-name-error]");
+    input.value = member.name || "";
+    modal.addEventListener("close",()=>modal.remove(),{once:true});
+    modal.addEventListener("cancel",ev=>{ if (submit.disabled) ev.preventDefault(); });
+    cancel.onclick = ()=>modal.close();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (!name) { feedback.textContent=_tripT("trip.member.rename_self_required"); input.focus(); return; }
+      if (name === member.name) { modal.close(); return; }
+      const stillMine = () => sbUser?.id === uid && tripState.activeTripId === tripId && _ownTripNameMember()?.id === member.id;
+      if (!stillMine() || submit.disabled) return;
+      submit.disabled = cancel.disabled = true;
+      try {
+        const saved = await _tripRepository().renameOwnMember({
+          tripId,memberId:member.id,name,
+        });
+        if (!saved) throw new Error("Name update not confirmed");
+        modal.close();
+        if (!stillMine()) return;
+        member.name = name;
+        await _renderUI();
+        toastOk(_tripT("trip.member.rename_self_saved"));
+      } catch (_) {
+        feedback.textContent=_tripT("trip.member.rename_self_failed");
+      } finally { submit.disabled = cancel.disabled = false; }
+    };
+    modal.showModal();
+    input.focus();
+    input.select();
+  }
+
   async function _createTrip(name) {
     const uid = await _ensureSession();
     const baseCur = state?.period?.baseCurrency || "THB";
@@ -2671,6 +2731,7 @@ async function _persistSettlementWithWallet(wallet) {
     });
     if (result.defaultMemberError) console.warn("[Trip] default member insert failed (non-blocking):", result.defaultMemberError);
     _setActiveTripId(result.trip.id);
+    return result.trip.id;
   }
 
   async function _deleteTrip(tripId) {
@@ -2689,13 +2750,22 @@ async function _persistSettlementWithWallet(wallet) {
     if (!cleanName) throw new Error("Nom requis.");
 
     const cleanEmail = String(email || "").trim();
+    if (cleanEmail) {
+      if (!_isTripEmail(cleanEmail)) throw new Error(_tripT("trip.invite.email_invalid"));
+      const { error } = await sb.rpc("trip_add_member_with_invite_v1", {
+        p_trip_id: tripId, p_name: cleanName, p_email: cleanEmail,
+      });
+      if (error) throw error;
+      return true;
+    }
     await _tripRepository().addMember({
       table: TB_CONST.TABLES.trip_members,
       tripId,
       userId: uid,
       name: cleanName,
-      email: cleanEmail || null,
+      email: null,
     });
+    return false;
   }
 
   async function _deleteMember(memberId) {
@@ -3433,11 +3503,11 @@ async function _persistSettlementWithWallet(wallet) {
     return id;
   }
 
-  // The server alone grants the audience, and the installed client stays on V1.
-  const isNativeTripClient = window.Capacitor?.isNativePlatform?.() === true;
-  const TRIP_ATOMIC_OFFLINE_CREATE_ENABLED = !isNativeTripClient;
-  const TRIP_PAYER_DECISION_V2_ENABLED = !isNativeTripClient;
-  const TRIP_SHARE_DISPUTES_ENABLED = !isNativeTripClient;
+  // Release .408 supports the scoped pilot in both browser and Android.
+  // The authoritative RPC still decides participant eligibility per trip.
+  const TRIP_ATOMIC_OFFLINE_CREATE_ENABLED = true;
+  const TRIP_PAYER_DECISION_V2_ENABLED = true;
+  const TRIP_SHARE_DISPUTES_ENABLED = true;
   let webPilotScope = null;
   const _webTripPilot = () => !!webPilotScope && webPilotScope.tripId === tripState.activeTripId
     && webPilotScope.uid === sbUser?.id;
@@ -3548,18 +3618,38 @@ async function _persistSettlementWithWallet(wallet) {
     const pilotUid = String(sbUser?.id || "");
     const pilotEnabled = TRIP_ATOMIC_OFFLINE_CREATE_ENABLED && _webTripPilot() && mode === "create" && pilotUid && navigator.locks?.request;
     const pilot = pilotEnabled ? tripPilotStored(pilotUid) : {};
+    const payer = (tripState.members || []).find(m => m.id === input.paidByMemberId);
+    const expectsDecision = requirePayerDecision || (pilotEnabled && input.kind === "expense" && !input.outOfBudget
+      && payer?.authUserId && payer.authUserId !== pilotUid);
+    const period = state?.period;
+    const budgetStart = input.budgetDateStart || input.date;
+    const budgetEnd = input.budgetDateEnd || budgetStart;
+    const readyWallet = input.walletId ? findWallet(input.walletId) : _activeWallets().find(w => w.currency === period?.baseCurrency
+      && (w.periodId || w.period_id) === period?.id && (w.travelId || w.travel_id) === state?.activeTravelId);
+    if (expectsDecision) {
+      if (!period?.id || !period.start || !period.end || ![input.date,budgetStart,budgetEnd].every(d=>d>=period.start && d<=period.end)) {
+        const explanation = period?.start && period?.end
+          ? _tripT("trip.payer.invalid_budget_period", { date:input.date,start:budgetStart,end:budgetEnd,from:period.start,to:period.end })
+          : _tripT("trip.payer.no_budget_period");
+        throw new Error(explanation + " " + _tripT("trip.payer.not_sent"));
+      }
+      if (!readyWallet || readyWallet.archived || (readyWallet.userId || readyWallet.user_id) !== pilotUid
+          || readyWallet.currency !== String(period.baseCurrency || "").toUpperCase()
+          || (readyWallet.periodId || readyWallet.period_id) !== period.id
+          || (readyWallet.travelId || readyWallet.travel_id) !== state?.activeTravelId) {
+        throw new Error(_tripT("trip.payer.missing_budget_wallet") + " " + _tripT("trip.payer.not_sent"));
+      }
+      if (!pilot.enabled) throw new Error(_tripT("trip.payer.not_ready") + " " + _tripT("trip.payer.not_sent"));
+    }
     const atomicArgs = (pilot.enabled === true)
       ? _buildAtomicOfflineCreate({
           input, parts, members: tripState.members || [], accountId: sbUser?.id,
-          tripId: tripState.activeTripId,
-          wallet: input.walletId ? findWallet(input.walletId) : _activeWallets().find(w => w.currency === state?.period?.baseCurrency
-            && (w.periodId || w.period_id) === state?.period?.id && (w.travelId || w.travel_id) === state?.activeTravelId),
-          period: state?.period, travelId: state?.activeTravelId,
+          tripId: tripState.activeTripId, wallet: readyWallet, period, travelId: state?.activeTravelId,
         })
       : null;
     // A distinct queue kind prevents older clients from treating it as a legacy create.
     const payerV2 = TRIP_PAYER_DECISION_V2_ENABLED && !!atomicArgs?.p_payload?.expected_payer_account_id;
-    if (requirePayerDecision && !payerV2) throw new Error("Impossible de lancer la validation du payeur. Vérifie le Wallet, les dates et la part du payeur. Rien n’a été envoyé.");
+    if (expectsDecision && !payerV2) throw new Error(_tripT("trip.payer.invalid_budget_split") + " " + _tripT("trip.payer.not_sent"));
     const kind = mode === "update" ? "trip.expense.update"
       : payerV2 ? "trip.expense.create_payer_v2"
       : atomicArgs ? "trip.expense.create_atomic_v1" : "trip.expense.create";
@@ -3961,7 +4051,7 @@ try {
             && disputeScope.accountId===(sbUser?.id || sbUser?.user?.id) && disputeScope.active.has(ex.id);
           const disputeLabel = lang.startsWith("en") ? "Dispute" : lang.startsWith("es") ? "Reclamación" : "Contestation";
           const linkedBadges = [
-            disputeActive ? `<span class="trip-badge">${escapeHTML(disputeLabel)}</span>` : '',
+            disputeActive ? `<span class="trip-badge trip-badge--dispute" data-dispute-status="open">${escapeHTML(disputeLabel)}</span>` : '',
             pendingPayer ? `<span class="trip-badge">${escapeHTML(payerPendingLabel)}</span>` : '',
             ex.transactionId ? `<span class="trip-badge">${escapeHTML(_tripT("trip.linked.main_transaction"))}</span>` : '',
             hasShareBudgetLink ? `<span class="trip-badge">${escapeHTML(_tripT("trip.linked.share_transaction"))}</span>` : '',
@@ -4045,11 +4135,16 @@ return `
       myRole,
       canWrite,
       isMobile: isTripMobileApp,
+      selfRenameMemberId: _ownTripNameMember()?.id,
       labels: {
         me: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "me" : "moi",
         mePill: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "Me" : "Moi",
         noParticipants: stxtSummary("Aucun participant.", "No participants."),
         quickAddExpense: tripQuickAddLabel,
+        memberJoined: _tripT("trip.member.joined"),
+        memberGuest: _tripT("trip.member.guest"),
+        memberSettings: _tripT("trip.member.settings"),
+        inviteMember: _tripT("trip.member.invite"),
         quickAddIncome: _tripT("trip.income.quick_add"),
         manageSummary: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "Manage split" : "Gerer le partage",
         activeTrip: _tripT("trip.active"),
@@ -4065,6 +4160,7 @@ return `
         pendingInvite: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "pending invitation" : "invitation en attente",
         resendInvite: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "Resend invite" : "Renvoyer invitation",
         renameMember: _tripT("trip.member.rename"),
+        renameSelf: _tripT("trip.member.rename_self"),
       },
       escapeHTML,
     }) || "";
@@ -4224,9 +4320,10 @@ return `
         try {
           const name = _el("trip-new-name").value.trim();
           if (!name) return toastWarn("Nom de trip requis.");
-          await _createTrip(name);
-          if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
-toastOk("Trip créé.");
+          const createdId = await _createTrip(name);
+          if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ forceTrips: true });
+          toastOk("Trip créé.");
+          if (tripState.activeTripId === createdId && _ownTripNameMember()?.name === "Moi") _openOwnTripNameDialog();
         } catch (e) {
           console.warn("[Trip] edit blocked", e);
           toastWarn(e?.message || String(e));
@@ -4306,12 +4403,13 @@ toastOk("Trip supprimé.");
           const name = _el("trip-member-name").value.trim();
           const email = (_el("trip-member-email")?.value || "").trim();
           if (!name) return toastWarn("Nom requis.");
-          await _addMember(name, email);
+          btnAddMem.disabled = true;
+          const invited = await _addMember(name, email);
           if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
-toastOk("Participant ajouté.");
+          toastOk(invited ? _tripT("trip.invite.ready_in_app") : "Participant ajouté.");
         } catch (e) {
           toastWarn(e?.message || String(e));
-        }
+        } finally { btnAddMem.disabled = false; }
       };
     }
 
@@ -4321,7 +4419,13 @@ toastOk("Participant ajouté.");
           const token = btn.getAttribute("data-accept-pending-invite");
           if (!token) return;
           btn.disabled = true;
-          await _rpcAcceptInvite(token);
+          const invite = tripState.pendingInvites.find(row=>row.token===token);
+          const joined = await _rpcAcceptInvite(token);
+          const joinedId = joined?.trip_id || invite?.tripId;
+          if (joinedId) {
+            _setActiveTripId(joinedId);
+            pendingOwnNamePrompt = {tripId:joinedId, uid:sbUser?.id};
+          }
           tripState.pendingInvites = (tripState.pendingInvites || []).filter((row) => String(row?.token || "") !== String(token));
           _syncTripInviteNotification(tripState.pendingInvites);
           tripState._tripsLoaded = false;
@@ -4349,6 +4453,8 @@ toastOk("Participant ajouté.");
         }
       };
     });
+
+    root.querySelectorAll("[data-rename-self]").forEach(btn=>{btn.onclick=_openOwnTripNameDialog;});
 
     root.querySelectorAll("[data-rename-member]").forEach(btn => {
       btn.onclick = async () => {
@@ -4704,19 +4810,24 @@ const amt = Number(_el("trip-exp-amount")?.value || 0);
         toastOk("Depense Trip en attente de synchro.");
         return;
       }
+      const justJoined = (tripState.members || []).find(m => m.id === paidByMemberId && m.joined && !m.authUserId);
+      if (justJoined) {
+        await _loadActiveData();
+        if (!(tripState.members || []).some(m => m.id === paidByMemberId && m.authUserId)) {
+          throw new Error(_tripT("trip.payer.not_ready") + " " + _tripT("trip.payer.not_sent"));
+        }
+      }
       // Eligible online requests use the same durable, versioned receipt as
       // offline requests. Never fall back to the old write after queuing V2.
       const selectedPayer = (tripState.members || []).find(m => m.id === paidByMemberId);
       if (TRIP_PAYER_DECISION_V2_ENABLED && _webTripPilot() && kind === "expense" && !outOfBudget
           && selectedPayer?.authUserId && selectedPayer.authUserId !== sbUser?.id) {
         await _refreshTripPilotPermit();
-        if (tripPilotStored(String(sbUser?.id || "")).enabled === true) {
-          await _queueTripExpenseMutation({ mode: "create", form: expenseForm, requirePayerDecision: true });
-          tripState.addExpenseOpen = false;
-          await window.tbOfflineQueueSync?.("manual");
-          await _renderUI();
-          return;
-        }
+        await _queueTripExpenseMutation({ mode: "create", form: expenseForm, requirePayerDecision: true });
+        tripState.addExpenseOpen = false;
+        await window.tbOfflineQueueSync?.("manual");
+        await _renderUI();
+        return;
       }
       const createdExpenseId = await _addExpense({
         kind,
@@ -4766,7 +4877,7 @@ const amt = Number(_el("trip-exp-amount")?.value || 0);
     root.querySelectorAll("[data-trip-open-add-exp]").forEach(btn => {
       btn.onclick = async () => {
         try {
-          tripState.addExpenseOpen = true;
+          tripState.addExpenseOpen = isTripMobileApp;
           tripState.editingExpenseId = null;
           tripState.editingExpenseDraft = { kind: "expense" };
           await _renderUI();
@@ -4780,7 +4891,7 @@ const amt = Number(_el("trip-exp-amount")?.value || 0);
     root.querySelectorAll("[data-trip-open-add-income]").forEach(btn => {
       btn.onclick = async () => {
         try {
-          tripState.addExpenseOpen = true;
+          tripState.addExpenseOpen = isTripMobileApp;
           tripState.editingExpenseId = null;
           tripState.editingExpenseDraft = { kind: "income", incomeSource: "external", incomeDueBack: true };
           await _renderUI();
@@ -5031,6 +5142,15 @@ Cette suppression retirera aussi les liens budget/wallet associés.`
       await _loadTrips();
     }
 
+    const focus = window.__tbTripNoticeFocus;
+    if (focus) {
+      window.__tbTripNoticeFocus = null;
+      if (focus.uid === sbUser?.id && tripState.trips.some(t => t.id === focus.tripId)) {
+        _setActiveTripId(focus.tripId);
+        window.__tbFocusTripExpenseId = focus.expenseId;
+        _setTripStoredTab("history");
+      }
+    }
     // Ensure activeTripId remains valid (even in activeOnly mode)
     if (tripState.activeTripId && !(tripState.trips || []).some(t => t.id === tripState.activeTripId)) {
       tripState.activeTripId = tripState.trips[0]?.id || null;
@@ -5040,10 +5160,14 @@ Cette suppression retirera aussi les liens budget/wallet associés.`
     }
 
     if (tripState.activeTripId) _setActiveTripId(tripState.activeTripId);
-    tripState.pendingInvites = await _loadPendingTripInvites();
-    _syncTripInviteNotification(tripState.pendingInvites);
+    await _refreshTripInviteNotification();
     await _loadActiveData();
     await _renderUI();
+    if (pendingOwnNamePrompt && pendingOwnNamePrompt.uid !== sbUser?.id) pendingOwnNamePrompt = null;
+    if (pendingOwnNamePrompt?.tripId === tripState.activeTripId && _ownTripNameMember()) {
+      pendingOwnNamePrompt = null;
+      _openOwnTripNameDialog();
+    }
   }
     // Expose for modal callbacks
     window.__tripRefresh = refresh;
@@ -5074,7 +5198,7 @@ Cette suppression retirera aussi les liens budget/wallet associés.`
         await _acceptInviteFromURL();
         void _refreshTripPilotPermit();
       }
-      if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
+      if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: !pendingOwnNamePrompt });
 } catch (e) {
       root.innerHTML = `
         <div class="card">

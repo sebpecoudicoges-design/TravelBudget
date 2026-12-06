@@ -151,7 +151,7 @@ async function caller(req: Request, url: string, anonKey: string, serviceRoleKey
 
 function fcmBody(token: string, payload: Required<Pick<PushPayload, "title" | "body">> & PushPayload) {
   const notificationKey = String(payload.notification_key || payload.data?.notificationKey || payload.data?.notification_key || `${payload.source || "app"}:${Date.now()}`);
-  const isAnnouncement = payload.source === "admin_announcement";
+  const playOnly = payload.source === "admin_announcement" || payload.source === "trip_pilot";
   const data = stringifyData({
     ...(payload.data || {}),
     notificationKey,
@@ -170,11 +170,11 @@ function fcmBody(token: string, payload: Required<Pick<PushPayload, "title" | "b
       data,
       android: {
         priority: "HIGH",
-        ...(isAnnouncement ? { restricted_package_name: "fr.pecloud.travelbudget" } : {}),
+        ...(playOnly ? { restricted_package_name: "fr.pecloud.travelbudget" } : {}),
         notification: {
           channel_id: "travelbudget",
           // Let FCM open the default launcher on both old and new Android builds.
-          ...(isAnnouncement ? { tag: notificationKey } : {}),
+          ...(playOnly ? { tag: notificationKey } : {}),
         },
       },
     },
@@ -197,7 +197,7 @@ function prefEnabled(rawPrefs: unknown, key: string) {
   const prefs = rawPrefs && typeof rawPrefs === "object" ? rawPrefs as Record<string, unknown> : {};
   if (key === "announcementAndroid") return prefs.announcementAndroid === true && prefs.serverPush !== false;
   if (key === "dailyBudget") return prefs.dailyBudget === true;
-  if (key === "trip") return prefs.trip !== false;
+  if (key === "trip") return prefs.trip !== false && prefs.serverPush !== false;
   if (key === "lowBudget") return prefs.lowBudget !== false;
   return prefs.inbox !== false;
 }
@@ -218,6 +218,10 @@ Deno.serve(async (req: Request) => {
     const auth = await caller(req, supabaseUrl, anonKey, serviceRoleKey);
     if (auth.mode === "none") return json({ error: "Unauthorized" }, 401);
 
+    const isTripPilot = payload.source === "trip_pilot";
+    if (isTripPilot && (auth.mode !== "internal" || payload.force)) {
+      return json({ error: "Trip dispatcher required" },403);
+    }
     const isAnnouncement = prefKeyForPayload(payload) === "announcementAndroid";
     if (isAnnouncement) {
       if (auth.mode !== "internal" || payload.force) return json({ error: "Announcement dispatcher required" }, 403);
@@ -260,7 +264,9 @@ Deno.serve(async (req: Request) => {
 
     let tokenQuery = adminClient.from("mobile_push_tokens").select("id,token")
       .eq("user_id", targetUserId).is("revoked_at", null);
-    if (isAnnouncement) tokenQuery = tokenQuery.eq("platform", "android").eq("installation_source", "google_play");
+    if (isAnnouncement || isTripPilot) tokenQuery = tokenQuery.eq("platform", "android").eq("installation_source", "google_play");
+    // No pushes to older Play clients unable to show the decision/dispute trail.
+    if (isTripPilot) tokenQuery = tokenQuery.eq("app_version", "10.5.408");
     const { data: tokens, error: tokenError } = await tokenQuery.order("last_seen_at", { ascending: false }).limit(20);
 
     if (tokenError) throw tokenError;

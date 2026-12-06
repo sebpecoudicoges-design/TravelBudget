@@ -118,14 +118,50 @@ function normalizeRemoteAggregate(raw, identity = {}) {
       expenseId: row.expense_id,
       transactionId: row.transaction_id,
       memberId: row.member_id || null,
+      userId: row.user_id || null,
     })),
     budgetTxById: new Map((raw?.budgetTransactions || []).map((row) => [String(row.id), row])),
   };
 }
 
+// Trip metadata is shared, but transactions are private. A missing row in
+// the current session cannot diagnose another participant's transaction.
+export function auditOwnTripLinks({ expenses, members, budgetLinks, budgetTxById }, uid, mainRows, reverseRows) {
+  const myMembers = new Set(members.filter(m => m.authUserId === uid || (m.isMe && !m.authUserId)).map(m => m.id));
+  const byId = new Map(expenses.map(e => [e.id,e]));
+  const main = new Map(mainRows.filter(t => t.user_id === uid).map(t => [t.id,t]));
+  const shares = budgetLinks.filter(l => l.userId ? l.userId === uid : myMembers.has(l.memberId));
+  const ownShareById = new Map(shares.map(l => [l.transactionId,l]));
+  const issues = new Map();
+  function issue(type, ex, transactionId) {
+    issues.set(`${type}:${ex?.id || ''}:${transactionId}`, {
+      type, expenseId:ex?.id || null, transactionId, label:ex?.label || '',
+    });
+  }
+  for (const e of expenses) {
+    if (!e.transactionId || !myMembers.has(e.paidByMemberId)) continue;
+    const tx = main.get(e.transactionId);
+    if (!tx) issue('missing_transaction',e,e.transactionId);
+    else if (tx.trip_expense_id !== e.id) issue('missing_reverse_link',e,tx.id);
+  }
+  for (const tx of reverseRows) {
+    const ex = byId.get(tx.trip_expense_id);
+    if (tx.user_id === uid && ex && ex.transactionId !== tx.id && ownShareById.get(tx.id)?.expenseId !== ex.id) {
+      issue('missing_expense_link',ex,tx.id);
+    }
+  }
+  for (const link of shares) {
+    if (link.transactionId && !budgetTxById.has(link.transactionId)) {
+      issue('missing_share_transaction',byId.get(link.expenseId),link.transactionId);
+    }
+  }
+  return [...issues.values()];
+}
+
 export function createTripStore(initialState = {}) {
   const state = Object.assign(createInitialTripState(), initialState);
   return {
+    auditOwnLinks(uid, mains, reverse) { return auditOwnTripLinks(state,uid,mains,reverse); },
     state,
     reset() {
       return replaceState(state, createInitialTripState());

@@ -107,7 +107,7 @@
       const buckets = NOTIF_STATE.buckets || {};
       const rows = Object.values(buckets)
         .flatMap((bucket) => Array.isArray(bucket?.items) ? bucket.items : [])
-        .filter((row) => (row?.source !== "admin_announcement" || row.actor === window.sbUser?.id) && !isNotificationRead(row));
+        .filter((row) => (!["admin_announcement","trip_invites","trip_joined","trip_pilot"].includes(row?.source) || row.actor === window.sbUser?.id) && !isNotificationRead(row));
       let host = document.getElementById('tb-notification-center');
       if(!host){
         host = document.createElement('div');
@@ -140,6 +140,9 @@
             markNotificationRead(row);
             if (row?.source === "admin_announcement" && row.actor === window.sbUser?.id) {
               void openRecipientAnnouncementDialog(row.id);
+            } else if(row?.source === "trip_pilot" && row.actor === window.sbUser?.id && row.expenseId) {
+              window.__tbTripNoticeFocus = {tripId:row.tripId,expenseId:row.expenseId,uid:row.actor};
+              window.showView?.("trip");
             } else if(row?.view && typeof window.showView === 'function') window.showView(row.view);
             else if(row?.href) window.location.href = row.href;
             panel.style.display = 'none';
@@ -387,7 +390,7 @@
           try {
             const data = event?.notification?.data || {};
             // The eagerly loaded Dashboard listener handles retained announcement taps.
-            if (data.source === 'admin_announcement') return;
+            if (['admin_announcement','trip_pilot'].includes(data.source)) return;
             markNotificationRead({
               notificationKey: data.notificationKey || data.notification_key || (data.source && data.id ? `${data.source}:${data.id}` : ''),
               source: data.source,

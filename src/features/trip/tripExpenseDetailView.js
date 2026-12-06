@@ -177,7 +177,7 @@ export function renderTripDisputePanel({ cases = [], canOpen = false, lang = 'fr
           'The payer agreed. The correction still needs to be made manually.',
           'El pagador aceptó. La corrección aún debe hacerse manualmente.'))
       : '';
-    return `<div class="card"><span class="trip-badge">${escapeHTML(statuses[row.status] || '')}</span>
+    return `<div class="card"><span class="trip-badge trip-badge--dispute" data-dispute-status="${Object.hasOwn(statuses,row.status) ? row.status : ''}">${escapeHTML(statuses[row.status] || '')}</span>
       <p>${escapeHTML(row.reason)}</p>${guidance ? `<p class="muted">${escapeHTML(guidance)}</p>` : ''}
       <div class="trip-help-card-actions">${actions}</div></div>`;
   }).join('');

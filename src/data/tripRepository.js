@@ -55,7 +55,7 @@ export function createTripRepository(getClient) {
         allPages(() => read(tables.shares)),
         allPages(() => read(tables.settlementEvents).is('cancelled_at', null)),
         tables.budgetLinks && tables.transactions
-          ? allPages(() => read(tables.budgetLinks, 'id,expense_id,transaction_id,member_id'))
+          ? allPages(() => read(tables.budgetLinks, 'id,expense_id,transaction_id,member_id,user_id'))
           : [],
       ]);
       members.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -91,7 +91,7 @@ export function createTripRepository(getClient) {
 
     async loadLinkAuditTransactions({ table, mainTxIds, expenseIds }) {
       const client = requireClient(getClient);
-      const columns = 'id,trip_expense_id,label';
+      const columns = 'id,user_id,trip_expense_id,label';
       return Promise.all([
         readByIds(client, table, columns, 'id', mainTxIds),
         readByIds(client, table, columns, 'trip_expense_id', expenseIds),
@@ -150,6 +150,13 @@ export function createTripRepository(getClient) {
     async renameMember({ table, tripId, memberId, name }) {
       const client = requireClient(getClient);
       return unwrap(await client.from(table).update({ name }).eq('trip_id', tripId).eq('id', memberId));
+    },
+
+    async renameOwnMember({ tripId, memberId, name }) {
+      const client = requireClient(getClient);
+      return unwrap(await client.rpc('trip_rename_own_member_v1',{
+        p_trip_id:tripId,p_member_id:memberId,p_name:name,
+      })) === true;
     },
 
     async deleteMember({ table, tripId, memberId }) {

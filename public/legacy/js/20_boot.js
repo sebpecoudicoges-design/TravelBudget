@@ -2,6 +2,41 @@
    Boot
    ========================= */
 
+window.tbRefreshTripPilotNotices = async function () {
+  const uid = window.sbUser?.id;
+  if (!uid || !navigator.onLine || document.visibilityState !== "visible") return;
+  try {
+    const {data,error} = await sb.rpc("trip_pilot_notices_v1");
+    if (error || window.sbUser?.id !== uid) return;
+    const rows = Array.isArray(data) ? data : [];
+    if (rows.length && typeof window.tbSetNotificationBucket !== "function") await window.tbLoadLegacyDomain?.("inbox");
+    if (window.sbUser?.id !== uid) return;
+    window.tbSetNotificationBucket?.("trip_pilot", rows.map(row => ({
+      source:"trip_pilot", actor:uid, tripId:row.trip_id, expenseId:row.expense_id,
+      notificationKey:`trip-pilot:${row.id}`, title:window.tbT(`trip.notice.${row.kind}`),
+      body:window.tbT("trip.notice.open_partage"),view:"trip",
+    })));
+  } catch (_) {}
+};
+window.tbOpenTripPushNotice = async function (payload) {
+  const uid = window.sbUser?.id;
+  if (!uid || payload?.source !== "trip_pilot") return;
+  if (payload.trip_event === "payment_pending") { window.showView?.("inbox"); return; }
+  const key = String(payload.notificationKey || payload.notification_key || "");
+  const wanted = key.match(/^trip-pilot:([\da-f-]{36})$/i)?.[1];
+  if (wanted) {
+    try {
+      const {data,error} = await sb.rpc("trip_pilot_notices_v1");
+      if (window.sbUser?.id !== uid) return;
+      const event = !error && Array.isArray(data) && data.find(row=>row.id===wanted);
+      if (event?.expense_id) window.__tbTripNoticeFocus = {tripId:event.trip_id,expenseId:event.expense_id,uid};
+    } catch (_) {}
+  }
+  if (window.sbUser?.id === uid) window.showView?.("trip");
+};
+window.addEventListener("focus",()=>void window.tbRefreshTripPilotNotices());
+window.setInterval(()=>{if (!window.tbRefreshTripInviteNotifications) void window.tbRefreshTripPilotNotices();},120000);
+
 function tbEnsureBootOverlay() {
   let el = document.getElementById("tb-boot-overlay");
   if (el) {
@@ -209,7 +244,7 @@ window.onload = async function () {
         }
         if (typeof ensureBootstrap === "function") await ensureBootstrap();
         await refreshFromServer({ force: false });
-        try { if (typeof window.tbRefreshTripInviteNotifications === "function") window.tbRefreshTripInviteNotifications(); } catch (_) {}
+        try { if (window.tbRefreshTripInviteNotifications) void window.tbRefreshTripInviteNotifications(); else void window.tbRefreshTripPilotNotices(); } catch (_) {}
         safeShowAuth(false);
       } catch (e) {
         console.warn('[Boot] auth change refresh failed:', e?.message || e);
@@ -299,7 +334,7 @@ window.onload = async function () {
     try {
       if (typeof refreshFromServer === "function") await refreshFromServer({ force: false });
       try { await tbHydrateDashboardAfterInitialData("boot:post-refresh"); } catch (_) {}
-      try { if (typeof window.tbRefreshTripInviteNotifications === "function") window.tbRefreshTripInviteNotifications(); } catch (_) {}
+      try { if (window.tbRefreshTripInviteNotifications) void window.tbRefreshTripInviteNotifications(); else void window.tbRefreshTripPilotNotices(); } catch (_) {}
       setTimeout(() => {
         try {
           const view = (typeof activeView === "string" && activeView) ? activeView : "dashboard";

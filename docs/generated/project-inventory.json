@@ -1,11 +1,11 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "4ce30470333e3f80bb4033dbb026bd7f8fa2b5fc",
-  "snapshotFingerprint": "44fd31815e1d20c8a86b1a537b0049144e7806434328699f8c7d00c7d0e7b2cc",
-  "generatedAt": "2026-12-06T05:21:30.447Z",
+  "commit": "655f9215aa9305eeb787253f1f371ab89170fdd5",
+  "snapshotFingerprint": "427a99b10e8f501e675ee695b2cf79cde6bbff3d8337ac6135cabab540268835",
+  "generatedAt": "2026-12-06T06:17:04.338Z",
   "package": {
     "name": "travelbudget",
-    "version": "10.5.407"
+    "version": "10.5.408"
   },
   "npmScripts": {
     "version:sync": "node scripts/sync-version.mjs",
@@ -473,6 +473,7 @@
     "tests/features/testing/testCampaignRules.test.js",
     "tests/features/testing/testCampaignView.test.js",
     "tests/features/transactions/transactionView.test.js",
+    "tests/features/trip/tripPushWorker.test.js",
     "tests/features/trip/tripStore.test.js",
     "tests/features/trip/tripView.test.js",
     "tests/features/work/workView.test.js",
@@ -848,7 +849,10 @@
     "supabase/migrations/20261205081000_recipient_open_announcement.sql",
     "supabase/migrations/20261206041000_wallet_savings_blocked_balance.sql",
     "supabase/migrations/20261206042700_wallet_card_network.sql",
-    "supabase/migrations/20261206052000_whats_left_partage_restricted_web_pilot.sql"
+    "supabase/migrations/20261206052000_whats_left_partage_restricted_web_pilot.sql",
+    "supabase/migrations/20261206054500_trip_email_invitation_and_joined_notices.sql",
+    "supabase/migrations/20261206060000_trip_pilot_notices.sql",
+    "supabase/migrations/20261206061500_trip_own_display_name.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",
