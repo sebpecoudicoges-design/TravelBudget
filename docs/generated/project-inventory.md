@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `498515322e455f8aaaaaf052f6e5586c9034eeaf`
-> Empreinte du snapshot : `287888ad71628d20e3e485bd2ab942772c0ea057ef6efe4672bddc0167b3482f`
-> Généré le : `2026-12-06T20:25:09.538Z`
+> Commit analysé : `2a8bfdddf34a8177843a26d7f254d912472248e0`
+> Empreinte du snapshot : `90ee01c6ee886fdcd041d85d2e6d39dcd73fd27f85e6ca7f623136c2b593d586`
+> Généré le : `2026-12-06T21:46:28.872Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 74 |
-| Fichiers de tests | 253 |
+| Fichiers de tests | 258 |
 | Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -395,12 +395,14 @@ Modules :
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
 - `tests/e2e/android-release.spec.js`
+- `tests/e2e/appearance-without-palette.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
 - `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
 - `tests/e2e/documents-preview.spec.js`
@@ -409,6 +411,7 @@ Modules :
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/global-notification-bell.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/help-support-tickets.spec.js`
@@ -512,12 +515,14 @@ Modules :
 - `tests/e2e/analysis-language.spec.js`
 - `tests/e2e/android-ads.spec.js`
 - `tests/e2e/android-release.spec.js`
+- `tests/e2e/appearance-without-palette.spec.js`
 - `tests/e2e/asset-budget-loading.spec.js`
 - `tests/e2e/asset-sale-history.spec.js`
 - `tests/e2e/assistant-ai.spec.js`
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
 - `tests/e2e/documents-preview.spec.js`
@@ -526,6 +531,7 @@ Modules :
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
+- `tests/e2e/global-notification-bell.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/help-support-tickets.spec.js`
@@ -601,6 +607,7 @@ Modules :
 - `tests/features/portfolio/portfolioHistory.test.js`
 - `tests/features/portfolio/portfolioRules.test.js`
 - `tests/features/portfolio/portfolioWithdrawal.test.js`
+- `tests/features/settings/categoryAlphabeticalOrder.test.js`
 - `tests/features/settings/settingsAccountController.test.js`
 - `tests/features/settings/settingsView.test.js`
 - `tests/features/sport/sportBodyMeasurementController.test.js`
@@ -646,6 +653,7 @@ Modules :
 - `tests/ui/androidPushTapContract.test.js`
 - `tests/ui/androidReleaseBundleContract.test.js`
 - `tests/ui/androidSecurityContract.test.js`
+- `tests/ui/appearanceWithoutPalette.test.js`
 - `tests/ui/architectureDocsContract.test.js`
 - `tests/ui/assetsDomainContract.test.js`
 - `tests/ui/assetsModalContract.test.js`

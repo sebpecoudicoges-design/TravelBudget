@@ -77,6 +77,7 @@ describe('inboxView', () => {
 
   it('renders the notification center host, panel and responsive styles', () => {
     const host = renderNotificationCenterHost({ label: 'Notifications', count: 2 });
+    const quietHost = renderNotificationCenterHost();
     const panel = renderNotificationCenterPanel({
       rows: [{ title: 'Budget', body: 'Il reste 20 AUD' }],
       api,
@@ -87,6 +88,9 @@ describe('inboxView', () => {
     expect(notificationCenterStyles()).toContain('@media(max-width:720px)');
     expect(host).toContain('id="tb-notification-button"');
     expect(host).toContain('tb-notification-dot">2');
+    expect(host).toContain('aria-expanded="false"');
+    expect(quietHost).toContain('tb-notification-dot" hidden>0');
+    expect(quietHost).toContain('role="region" aria-label="Notifications" hidden');
     expect(panel).toContain('data-notification-idx="0"');
     expect(panel).toContain('Il reste 20 AUD');
     expect(empty).toContain('Aucune notification.');

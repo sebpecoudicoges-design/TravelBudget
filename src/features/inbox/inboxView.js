@@ -27,11 +27,14 @@ function renderModalFrame({ title, note, body, saveId, saveLabel, api = {} }) {
 
 export function notificationCenterStyles() {
   return `
-      #tb-notification-center{position:fixed;right:16px;top:82px;z-index:99998;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font-family:inherit;}
+      #tb-notification-center{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));top:calc(82px + env(safe-area-inset-top,0px));z-index:110;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font-family:inherit;}
       #tb-notification-button{border:1px solid rgba(37,99,235,.24);border-radius:999px;background:rgba(255,255,255,.97);color:#0f172a;box-shadow:0 16px 48px rgba(15,23,42,.18);padding:9px 12px;display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:900;font-size:13px;}
       body.theme-dark #tb-notification-button{background:rgba(15,23,42,.96);color:#f8fafc;border-color:rgba(148,163,184,.28);}
+      #tb-notification-center.tb-notification-quiet #tb-notification-button{box-shadow:none;}
+      [hidden].tb-notification-dot,#tb-notification-panel[hidden]{display:none;}
+      body.tb-auth-visible #tb-notification-center,body:has(#tb-boot-overlay,.tb-ad-launch,dialog[open],.tb-doc-preview-backdrop) #tb-notification-center,body.tb-mobile-nav-open #tb-notification-center{display:none;}
       .tb-notification-dot{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:#ef4444;color:#fff;font-size:12px;font-weight:900;}
-      #tb-notification-panel{width:min(380px,calc(100vw - 32px));max-height:min(460px,calc(100vh - 132px));overflow:auto;border:1px solid rgba(15,23,42,.10);border-radius:8px;background:rgba(255,255,255,.98);box-shadow:0 24px 70px rgba(15,23,42,.24);padding:12px;color:#0f172a;display:none;}
+      #tb-notification-panel{width:min(380px,calc(100vw - 32px));max-height:min(460px,calc(100vh - 132px));overflow:auto;border:1px solid rgba(15,23,42,.10);border-radius:8px;background:rgba(255,255,255,.98);box-shadow:0 24px 70px rgba(15,23,42,.24);padding:12px;color:#0f172a;}
       body.theme-dark #tb-notification-panel{background:rgba(15,23,42,.98);color:#f8fafc;border-color:rgba(148,163,184,.22);}
       .tb-notification-row{border:1px solid rgba(15,23,42,.08);border-radius:8px;padding:10px;background:rgba(248,250,252,.92);display:flex;flex-direction:column;gap:4px;cursor:pointer;margin-top:8px;}
       body.theme-dark .tb-notification-row{background:rgba(30,41,59,.72);border-color:rgba(148,163,184,.16);}
@@ -39,13 +42,14 @@ export function notificationCenterStyles() {
       .tb-notification-row small{font-size:12px;color:#64748b;line-height:1.35;}
       body.theme-dark .tb-notification-row small{color:#cbd5e1;}
       .tb-notification-empty{font-size:13px;color:#64748b;padding:8px;}
-      @media(max-width:720px){#tb-notification-center{right:12px;top:72px;}#tb-notification-button{padding:8px 10px;}.tb-notification-label{display:none;}}
+      body.theme-dark .tb-notification-empty{color:#cbd5e1;}
+      @media(max-width:720px){#tb-notification-center{right:calc(12px + env(safe-area-inset-right,0px));top:calc(76px + env(safe-area-inset-top,0px));}#tb-notification-button{min-width:44px;min-height:44px;justify-content:center;padding:8px 10px;}}
     `;
 }
 
 export function renderNotificationCenterHost({ label = 'Notifications', count = 0, api = {} } = {}) {
   const escapeHTML = api.escapeHTML || fallbackEscape;
-  return `<button id="tb-notification-button" type="button"><span class="tb-notification-dot">${escapeHTML(count)}</span><span class="tb-notification-label">${escapeHTML(label)}</span></button><div id="tb-notification-panel"></div>`;
+  return `<button id="tb-notification-button" type="button" aria-label="${escapeHTML(label)}" aria-controls="tb-notification-panel" aria-expanded="false"><span aria-hidden="true">🔔</span><span class="tb-notification-dot"${count ? '' : ' hidden'}>${escapeHTML(count)}</span></button><div id="tb-notification-panel" role="region" aria-label="${escapeHTML(label)}" hidden></div>`;
 }
 
 export function renderNotificationCenterPanel({ rows, api = {} }) {
@@ -53,7 +57,7 @@ export function renderNotificationCenterPanel({ rows, api = {} }) {
   const tr = api.translate || fallbackText;
   const list = Array.isArray(rows) ? rows : [];
   if (!list.length) {
-    return `<div class="tb-notification-empty">${escapeHTML(tr('Aucune notification.', 'No notifications.'))}</div>`;
+    return `<div class="tb-notification-empty">${escapeHTML(tr('Aucune notification.', 'No notifications.', 'No hay notificaciones.'))}</div>`;
   }
   return list.map((row, idx) => `
           <button class="tb-notification-row" type="button" data-notification-idx="${idx}">

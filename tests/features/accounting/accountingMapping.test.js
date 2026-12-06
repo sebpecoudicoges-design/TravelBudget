@@ -94,3 +94,29 @@ it('assigns explicit deposits automatically and keeps ambiguous operations revie
   {type:'income',category:'Autre',subcategory:'Remboursement'}
  ]) expect(inferAccount(tx).origin).toBe('review');
 });
+
+it('uses the existing accounts for the new expense categories, without confusing camping purchases with lodging', () => {
+  for (const [category, subcategory, account] of [
+    ['Transport', 'Entretien véhicule', '615510'],
+    ['Travail', 'Tenue et équipement', '606340'],
+    ['Travail', 'Démarches et certifications', '635130'],
+    ['Équipement', 'Accessoires électroniques', '606350'],
+    ['Équipement', 'Camping', '606350'],
+    ['Logement', 'Camping', '613240'],
+  ]) expect(inferAccount({type:'expense',category,subcategory})).toMatchObject({account,origin:'automatic'});
+  expect(inferAccount({type:'income',category:'Travail',subcategory:'Tenue et équipement'}).account).not.toBe('606340');
+});
+
+it('corrects only proven automatic assignments for the new expense categories', () => {
+  const tx = {type:'expense',category:'Équipement',subcategory:'Camping'};
+  const transport = {type:'expense',category:'Transport',subcategory:'Entretien véhicule'};
+  const work = {type:'expense',category:'Travail',subcategory:'Tenue et équipement'};
+  const lodging = {type:'expense',category:'Logement',subcategory:'Camping'};
+  const k = mappingKey(tx), t = mappingKey(transport), w = mappingKey(work), l = mappingKey(lodging);
+  const settings = {classificationVersion:4, mapping:{[k]:'613240',[t]:'606350',[w]:'auto',[l]:'613230'}, inferredMapping:{[k]:'613240',[l]:'613230'}};
+  const updated = completeInitialMapping([tx,transport,work,lodging], settings);
+  expect(updated.mapping).toEqual({[k]:'606350',[t]:'606350',[w]:'auto',[l]:'613230'});
+  expect(updated.inferredMapping).toEqual({[k]:'606350',[l]:'613230'});
+  expect(completeInitialMapping([tx,transport,work,lodging], updated)).toBe(updated);
+  expect(settings.mapping[k]).toBe('613240');
+});

@@ -6,6 +6,14 @@ export const mappingKey = tx => JSON.stringify([tx.type, tx.category || 'Sans ca
 export const normal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const legacy = { '601':'625710', '602':'613230', '603':'625190', '604':'622610', '605':'651130', '606':'658900', '607':'626190', '608':'627110', '609':'635130', '610':'618190', '611':'651150', '612':'616190', '613':'606340', '614':'635190', '615':'615590', '616':'606110', '701':'758110', '702':'762100', '708':'758900', '471':'471000' };
 const matches = (text, kind) => CHART.filter(a => a.kind === kind && a.keywords).flatMap(a => a.keywords.split(',').filter(k => (` ${text} `).includes(` ${k} `)).map(k => ({ a, score: k.length }))).sort((a, b) => b.score - a.score || a.a.code.localeCompare(b.a.code))[0]?.a;
+const newExpenseAccounts = new Map([
+  ['transport/entretien vehicule', '615510'],
+  ['travail/tenue et equipement', '606340'],
+  ['travail/demarches et certifications', '635130'],
+  ['equipement/accessoires electroniques', '606350'],
+  ['equipement/camping', '606350'],
+]);
+
 // Parent context disambiguates the configured catalogue without changing category names.
 const contextual = {
   'course': { '': '606310', eau: '606310', marche: '606310', snacks: '606310', 'produits maison': '606320' },
@@ -25,6 +33,8 @@ export function inferAccount(tx) {
   if (category === 'ajustement wallet') return result('471000', 'review', 'Ajustement de solde : contrepartie à identifier, hors résultat');
   if (category === 'caution' || sub === 'caution') return result('275000');
   if (['immo', 'immobilisation'].includes(category)) return result(sub === 'voiture' ? '218200' : '218800', tx.type === 'expense' ? 'automatic' : 'review', 'Immobilisation : rapprocher du bien du Patrimoine');
+  const categoryAccount = tx.type === 'expense' && newExpenseAccounts.get(`${category}/${sub}`);
+  if (categoryAccount) return result(categoryAccount);
   if (tx.type === 'expense' && contextual[category]?.[sub]) return result(contextual[category][sub]);
   if (category === 'frais bancaire' && sub === 'retrait atm') return result('627130', 'review', 'Frais ATM uniquement ; le montant retiré relève de la trésorerie');
   const refund = tx.type === 'income' && /\b(remboursement|remboursements|refund|avoir)\b/.test(combined);
@@ -49,22 +59,26 @@ export function resolveAccount(tx, settings = {}) {
 }
 export const mappedAccount = (tx, settings = {}) => resolveAccount(tx, settings).account;
 export function completeInitialMapping(transactions, settings = {}) {
-  if (settings.classificationVersion === 4) return settings;
   const mapping = { ...settings.mapping }, inferredMapping = { ...settings.inferredMapping };
+  let changed = false;
   for (const tx of transactions.filter(t => ['income', 'expense'].includes(t.type))) {
     // Internal cash movements must never seed a shared category classification.
     if (internalAccounting(tx) || normal(tx.category) === 'mouvement interne') continue;
     const key = mappingKey(tx), existing = mapping[key];
-    const valid = code => accountInfo(code) || code === '471' || Object.values(settings.walletAccounts || {}).includes(code);
     const inferred = existing && settings.inferredMapping?.[key] === existing;
-    // Version 3 repair is deliberately limited to demonstrably automatic bank mappings.
-    if (settings.classificationVersion === 3 && !(inferred && /^512/.test(existing))) continue;
+    if (settings.classificationVersion >= 3) {
+      const revised = tx.type === 'expense' && newExpenseAccounts.get(`${normal(tx.category)}/${normal(tx.subcategory)}`);
+      if (!inferred || existing === 'auto' || (settings.classificationVersion === 4 ? !revised || existing === revised : !revised && !/^512/.test(existing))) continue;
+    }
+    const valid = code => accountInfo(code) || code === '471' || Object.values(settings.walletAccounts || {}).includes(code);
     if (existing === 'auto' || (valid(existing) && !inferred) || (!existing && valid(mapping[categoryKey(tx)]))) continue;
     const resolved = inferred ? inferAccount(tx) : resolveAccount(tx, settings);
     mapping[key] = resolved.account;
     // Uncertain accounts retain their review state through a dedicated list.
     inferredMapping[key] = resolved.account;
+    changed = true;
   }
+  if (!changed && settings.classificationVersion === 4) return settings;
   return { ...settings, mapping, inferredMapping, classificationVersion: 4, mappingBeforeDetailedChart: settings.mappingBeforeDetailedChart || { ...settings.mapping } };
 }
 export function assetAccount(asset) {

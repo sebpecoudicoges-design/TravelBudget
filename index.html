@@ -1302,6 +1302,7 @@
 
     /* V9.2.11 settings design system */
     #view-settings{gap:20px;}
+    #view-settings .tb-settings-card--palette[hidden]{display:none!important;}
     :is(#view-settings, #view-budget) .tb-settings-card{padding:22px !important; border-radius:28px !important; background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(245,248,255,.94)); border:1px solid rgba(79,70,229,.12); box-shadow:0 18px 48px rgba(15,23,42,.08), 0 2px 8px rgba(79,70,229,.06), inset 0 1px 0 rgba(255,255,255,.7);}
     :is(#view-settings, #view-budget) .tb-settings-card h2{font-size:28px; letter-spacing:-.04em; margin-bottom:6px;}
     #view-settings .muted{color:#64748b;}
@@ -3514,6 +3515,13 @@
       box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
     }
     #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:hover { background: var(--tb-coral-strong, #e94f32) !important; }
+    body:has(#app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled) .tb-assist-btn {
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    body:has(#app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled) .tb-assist-panel {
+      bottom: calc(130px + env(safe-area-inset-bottom, 0px));
+      max-height: min(520px, calc(100dvh - 150px - env(safe-area-inset-bottom, 0px)));
+    }
     #tb-mobile-add-transaction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
     body:is(.tb-mobile-nav-open, .tb-auth-visible) #app-root[data-tb-nav-ready] #tb-mobile-add-transaction,
     body:has(#tb-boot-overlay, .tb-ad-launch, dialog[open], [aria-modal="true"]:not([hidden]), .tb-doc-modal-backdrop, .tb-doc-preview-backdrop, .tb-tour-overlay[style*="block"]) #app-root #tb-mobile-add-transaction {
@@ -4315,7 +4323,7 @@
           <div id="tb-account-box"></div>
         </div>
 
-        <div class="card tb-settings-card tb-settings-card--palette">
+        <div class="card tb-settings-card tb-settings-card--palette" hidden inert>
           <h2>Palette</h2>
           <div class="muted" style="margin-bottom:10px;">
             Personnalise les couleurs de ton interface. Les changements sont appliqués en temps réel.
@@ -4401,6 +4409,9 @@
             <button class="btn primary" onclick="addCategory()">+ Ajouter</button>
           </div>
 
+          <div class="row" style="justify-content:flex-end; margin-bottom:10px;">
+            <button id="cat-sort-az" class="btn" type="button" onclick="sortCategoriesAlphabetically()" data-t="settings.categories.sort_az">Trier A–Z</button>
+          </div>
           <div id="cat-list"></div>
         </div>
 

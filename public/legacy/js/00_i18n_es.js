@@ -791,6 +791,7 @@
     "settings.palette.save": "Guardar paleta",
     "settings.card.periods_title": "Períodos",
     "settings.card.categories_title": "Categorías",
+    "settings.categories.sort_az": "Ordenar A–Z",
     "settings.account.guided_setup": "Reiniciar la configuración guiada",
     "settings.account.summary": "Moneda base, modo de interfaz, umbral de alerta y contraseña.",
     "settings.account.email": "Correo electrónico",

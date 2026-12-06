@@ -33,13 +33,11 @@ function setStoredPreset(name) {
   if (!name) return;
   localStorage.setItem(PRESET_KEY, name);
 }
-function setCssPalette(p) {
-  const root = document.documentElement;
-  root.style.setProperty("--accent", p.accent);
-  root.style.setProperty("--good", p.good);
-  root.style.setProperty("--warn", p.warn);
-  root.style.setProperty("--bad", p.bad);
-  root.style.setProperty("--accent-soft", hexToRgba(p.accent, 0.14));
+function clearPaletteOverrides() {
+  // Keep existing saved preferences for compatibility with older versions.
+  // The current interface uses the shared theme colors instead of per-user overrides.
+  const { style } = document.documentElement;
+  for (const name of ["--accent", "--accent-soft", "--good", "--warn", "--bad"]) style.removeProperty(name);
 }
 
 async function savePaletteToServer(p, presetName) {
@@ -80,7 +78,7 @@ async function applyPalette(p, presetName, opts = {}) {
   const palette = isValidPalette(p) ? p : (getStoredPalette() || PALETTES["Ocean"]);
   const preset = presetName || findPresetNameForPalette(palette);
 
-  setCssPalette(palette);
+  clearPaletteOverrides();
 
   if (persistLocal) {
     localStorage.setItem(PALETTE_KEY, JSON.stringify(palette));
@@ -134,7 +132,8 @@ function syncPaletteUI() {
 
 function initPaletteUI() {
   const preset = document.getElementById("p-preset");
-  if (preset && !preset._bound) {
+  if (!preset || preset.closest(".tb-settings-card--palette")?.hidden) return;
+  if (!preset._bound) {
     preset._bound = true;
     preset.innerHTML = Object.keys(PALETTES).map(k => `<option value="${k}">${k}</option>`).join("");
 
@@ -183,8 +182,8 @@ function savePaletteFromUI(persist = true) {
   // If user changes any color manually -> preset becomes Custom unless it matches a preset.
   const presetName = findPresetNameForPalette(p);
 
-  // apply locally and optionally push
-  setCssPalette(p);
+  // Legacy settings values remain available without overriding theme colors.
+  clearPaletteOverrides();
   syncPaletteUI();
 
   if (persist) {

@@ -707,6 +707,7 @@
       "settings.palette.save": "Enregistrer la palette",
       "settings.card.periods_title": "Périodes",
       "settings.card.categories_title": "Catégories",
+      "settings.categories.sort_az": "Trier A–Z",
       "settings.account.guided_setup": "Relancer le paramétrage guidé",
       "settings.account.summary": "Devise de base, mode d’interface, seuil d’alerte et mot de passe.",
       "settings.account.email": "Email",

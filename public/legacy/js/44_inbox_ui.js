@@ -103,12 +103,17 @@
 
   function syncNotificationCenter(){
     try {
+      const actor = window.sbUser?.id;
+      let host = document.getElementById('tb-notification-center');
+      if (!actor || document.body.classList.contains('tb-auth-visible')) {
+        host?.remove();
+        return;
+      }
       ensureNotificationCenterStyles();
       const buckets = NOTIF_STATE.buckets || {};
       const rows = Object.values(buckets)
         .flatMap((bucket) => Array.isArray(bucket?.items) ? bucket.items : [])
-        .filter((row) => (!["admin_announcement","trip_invites","trip_joined","trip_pilot"].includes(row?.source) || row.actor === window.sbUser?.id) && !isNotificationRead(row));
-      let host = document.getElementById('tb-notification-center');
+        .filter((row) => (!["admin_announcement","trip_invites","trip_joined","trip_pilot"].includes(row?.source) || row.actor === actor) && !isNotificationRead(row));
       if(!host){
         host = document.createElement('div');
         host.id = 'tb-notification-center';
@@ -118,17 +123,30 @@
           api: { escapeHTML: esc },
         }) || '';
         document.body.appendChild(host);
-        host.querySelector('#tb-notification-button')?.addEventListener('click', () => {
-          const panel = document.getElementById('tb-notification-panel');
-          if(panel) panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-          if(panel?.style.display === 'block') void refreshAnnouncementNotifications();
+        host.addEventListener('click', (event) => {
+          if (!event.target.closest('#tb-notification-button')) return;
+          setPanelOpen(host, host.querySelector('#tb-notification-panel').hidden);
+          if (!host.querySelector('#tb-notification-panel').hidden) void refreshAnnouncementNotifications();
+        });
+        host.addEventListener('keydown', (event) => {
+          const button = host.querySelector('#tb-notification-button');
+          if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
+            event.stopPropagation();
+            setPanelOpen(host, false);
+            button.focus();
+          }
         });
       }
       const total = rows.length;
-      host.style.display = total ? 'flex' : 'none';
+      const label = tr('Notifications', 'Notifications', 'Notificaciones');
+      const button = host.querySelector('#tb-notification-button');
+      button.setAttribute('aria-label', total ? `${label} (${total})` : label);
+      host.classList.toggle('tb-notification-quiet', !total);
       const dot = host.querySelector('.tb-notification-dot');
-      if(dot) dot.textContent = String(total);
+      dot.textContent = String(total);
+      dot.hidden = total === 0;
       const panel = host.querySelector('#tb-notification-panel');
+      panel.setAttribute('aria-label', label);
       if(panel){
         panel.innerHTML = window.UI?.inboxView?.renderNotificationCenterPanel?.({
           rows,
@@ -145,7 +163,7 @@
               window.showView?.("trip");
             } else if(row?.view && typeof window.showView === 'function') window.showView(row.view);
             else if(row?.href) window.location.href = row.href;
-            panel.style.display = 'none';
+            setPanelOpen(host, false);
             syncNotificationCenter();
           });
         });
@@ -153,6 +171,11 @@
     } catch(e) {
       console.warn('[TB][notifications] sync failed', e);
     }
+  }
+
+  function setPanelOpen(host, open) {
+    host.querySelector('#tb-notification-panel').hidden = !open;
+    host.querySelector('#tb-notification-button').setAttribute('aria-expanded', String(open));
   }
 
   window.tbSetNotificationBucket = function tbSetNotificationBucket(name, items){
@@ -1777,12 +1800,15 @@
         clearInboxBadgeAndNotifications();
         return;
       }
+      const actor = window.sbUser?.id;
+      if (!actor) return;
       const { data, count, error } = await c
         .from(TABLE)
         .select('id,user_id,source,source_from,status,raw_text,media,target_type,target_id,created_at', { count:'exact' })
         .eq('status', 'pending')
         .order('created_at', { ascending:false })
         .limit(20);
+      if (window.sbUser?.id !== actor) return;
       if(error){
         if(error?.code === '42501' || error?.status === 401 || /unauthorized|permission denied/i.test(String(error?.message || ''))) {
           clearInboxBadgeAndNotifications();
@@ -2118,13 +2144,24 @@
         try {
           const view = (typeof activeView === 'string' && activeView) ? activeView : window.activeView;
           if(view === 'inbox') renderInboxShell();
+          syncNotificationCenter();
         } catch(_) {}
       });
     } catch(_) {}
     refreshInboxTabBadge();
     syncPreferenceDrivenNotifications();
     void refreshAnnouncementNotifications();
-    window.addEventListener("tb:auth_scope_changed", () => { clearAnnouncementNotificationScope(); void refreshAnnouncementNotifications(); });
+    window.addEventListener("tb:auth_scope_changed", () => {
+      CACHE.items = [];
+      CACHE.pendingNotifications = [];
+      clearAllNotifications();
+      clearAnnouncementNotificationScope();
+      void refreshAnnouncementNotifications();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      const host = document.getElementById('tb-notification-center');
+      if (host && !host.contains(event.target)) setPanelOpen(host, false);
+    });
     window.addEventListener("tb:nav-suspend", clearAnnouncementNotificationScope);
     window.addEventListener("tb:auth-ready", () => { void refreshAnnouncementNotifications(); });
     window.addEventListener("online", () => { announcementLastFetch = 0; void refreshAnnouncementNotifications(); });

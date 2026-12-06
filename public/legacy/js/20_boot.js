@@ -180,6 +180,9 @@ window.onload = async function () {
     try {
       // showAuth est défini dans 03_ui_auth.js
       if (typeof showAuth === "function") showAuth(show, msg);
+      if (!show && window.sbUser?.id) {
+        void window.tbLoadLegacyDomain?.("inbox")?.then(() => window.tbSyncNotificationCenter?.()).catch(() => {});
+      }
     } catch (e) {
       console.warn("[Boot] showAuth skipped (DOM not ready):", e);
     }

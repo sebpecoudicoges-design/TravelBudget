@@ -41,14 +41,27 @@ body.theme-dark .tb-wallet-journal { --tb-surface:var(--panel); --tb-ink:var(--t
   --panel2: var(--tb-surface-soft);
   --text: var(--tb-ink);
   --muted: var(--tb-muted);
+  --border: var(--tb-line);
+  --shadow: var(--tb-shadow);
+  --radius: var(--tb-radius-md);
+}
+
+/* Shared colors also win over the legacy inline stylesheet's :root fallbacks. */
+html:root {
   --accent: var(--tb-coral);
   --accent-soft: var(--tb-coral-soft);
   --good: var(--tb-success);
   --warn: var(--tb-warning);
   --bad: var(--tb-danger);
-  --border: var(--tb-line);
-  --shadow: var(--tb-shadow);
-  --radius: var(--tb-radius-md);
+}
+
+html body:not(.theme-dark),
+html body.theme-dark {
+  --accent: var(--tb-coral);
+}
+
+html body.theme-dark {
+  --accent-soft: color-mix(in srgb,var(--tb-coral) 18%,transparent);
 }
 
 body:not(.theme-dark) {

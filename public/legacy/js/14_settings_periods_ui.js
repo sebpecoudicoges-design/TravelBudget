@@ -2445,19 +2445,57 @@ function editCategory(currentName) {
   });
 }
 
+let _categoryOrderSaving = false;
+
+async function _saveCategoryOrder(ordered) {
+  if (_categoryOrderSaving || !sbUser?.id || ordered.length < 2) return;
+  const userId = sbUser.id;
+  const button = document.getElementById('cat-sort-az');
+  const updatedAt = new Date().toISOString();
+  _categoryOrderSaving = true;
+  if (button) button.disabled = true;
+  try {
+    for (const [index, row] of ordered.entries()) {
+      const sortOrder = (index + 1) * 10;
+      if (Number(row.sortOrder) === sortOrder) continue;
+      if (sbUser?.id !== userId) return;
+      const { error } = await sb.from(TB_CONST.TABLES.categories)
+        .update({ sort_order: sortOrder, updated_at: updatedAt }).eq('id', row.id).eq('user_id', userId);
+      if (error) throw error;
+    }
+  } finally {
+    try {
+      if (sbUser?.id === userId) {
+        await refreshFromServer();
+        renderSettings();
+      }
+    } finally {
+      if (button) button.disabled = false;
+      _categoryOrderSaving = false;
+    }
+  }
+}
+
 async function moveCategory(name, direction) {
   const ordered = (state?.categoriesRows || []).filter((row) => row?.id);
   const currentIndex = ordered.findIndex((row) => String(row.name).trim().toLowerCase() === String(name).trim().toLowerCase());
   const swapIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
   if (currentIndex < 0 || swapIndex < 0 || swapIndex >= ordered.length) return;
   [ordered[currentIndex], ordered[swapIndex]] = [ordered[swapIndex], ordered[currentIndex]];
-  const updatedAt = new Date().toISOString();
-  for (const [index, row] of ordered.entries()) {
-    const { error } = await sb.from(TB_CONST.TABLES.categories).update({ sort_order: (index + 1) * 10, updated_at: updatedAt }).eq('id', row.id).eq('user_id', sbUser.id);
-    if (error) throw error;
-  }
-  await refreshFromServer();
-  renderSettings();
+  await _saveCategoryOrder(ordered);
+}
+
+function sortCategoriesAlphabetically() {
+  return safeCall('Sort categories', async () => {
+    if (_categoryOrderSaving || !sbUser?.id) return;
+    const rows = (state?.categoriesRows || []).filter(row => row?.id);
+    if (rows.length < 2) return;
+    const sort = window.TBSettingsCategoriesView?.sortCategoryRowsAlphabetically;
+    if (!sort) return;
+    const ordered = sort(rows, String(document.documentElement.lang || 'fr').toLowerCase().split('-')[0]);
+    if (ordered.every((row, index) => row.id === rows[index].id)) return;
+    await _saveCategoryOrder(ordered);
+  });
 }
 
 async function importExistingSubcategory(categoryName, subcategoryName) {
@@ -2643,6 +2681,7 @@ window.addCategory = addCategory;
 window.deleteCategory = deleteCategory;
 window.editCategory = editCategory;
 window.moveCategory = moveCategory;
+window.sortCategoriesAlphabetically = sortCategoriesAlphabetically;
 window.addSubcategory = addSubcategory;
 window.editSubcategory = editSubcategory;
 window.deleteSubcategory = deleteSubcategory;

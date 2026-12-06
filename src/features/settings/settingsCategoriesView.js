@@ -3,6 +3,13 @@ function defaultEsc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ESC[char]);
 }
 
+export function sortCategoryRowsAlphabetically(rows, language = 'fr') {
+  const locale = ['fr', 'en', 'es'].includes(language) ? language : 'fr';
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+  return (Array.isArray(rows) ? rows : []).filter(row => row?.id).sort((a, b) =>
+    collator.compare(String(a.name ?? '').trim(), String(b.name ?? '').trim()));
+}
+
 export function renderSettingsCategoriesList({
   categories = [],
   colors = {},

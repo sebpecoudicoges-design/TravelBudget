@@ -165,10 +165,14 @@ function getCategories() {
     out.push(name);
   }
 
+  const saved = new Map((state.categoriesRows || []).filter(row => row?.id)
+    .map((row, index) => [String(row.name || '').trim().toLowerCase(), index]));
   const orderMap = Object.fromEntries(CATEGORY_DISPLAY_ORDER.map((name, idx) => [String(name).toLowerCase(), idx]));
   return out.slice().sort((a, b) => {
     const aKey = String(a || '').toLowerCase();
     const bKey = String(b || '').toLowerCase();
+    const savedOrder = (saved.get(aKey) ?? Infinity) - (saved.get(bKey) ?? Infinity);
+    if (savedOrder) return savedOrder;
     const aIdx = Object.prototype.hasOwnProperty.call(orderMap, aKey) ? orderMap[aKey] : 999;
     const bIdx = Object.prototype.hasOwnProperty.call(orderMap, bKey) ? orderMap[bKey] : 999;
     return (aIdx - bIdx) || String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });

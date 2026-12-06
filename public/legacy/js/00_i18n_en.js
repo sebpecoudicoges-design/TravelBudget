@@ -697,6 +697,7 @@
       "settings.palette.save": "Save palette",
       "settings.card.periods_title": "Periods",
       "settings.card.categories_title": "Categories",
+      "settings.categories.sort_az": "Sort A–Z",
       "settings.account.guided_setup": "Restart guided setup",
       "settings.account.summary": "Base currency, interface mode, alert threshold and password.",
       "settings.account.email": "Email",
