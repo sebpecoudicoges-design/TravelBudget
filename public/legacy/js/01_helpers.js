@@ -481,6 +481,24 @@ function _tbLegacyWalletEffectiveBalance(walletId) {
   return baseBal + delta;
 }
 
+window.tbApplyWalletBalanceRows = function tbApplyWalletBalanceRows(target, rows) {
+  target.walletBalances = (rows || []).map((x) => ({
+    walletId: x.wallet_id,
+    periodId: x.period_id,
+    walletCurrency: x.wallet_currency,
+    baselineBalance: Number(x.baseline_balance || 0),
+    balanceSnapshotAt: x.balance_snapshot_at || null,
+    transactionsDelta: Number(x.transactions_delta || 0),
+    effectiveBalance: Number(x.effective_balance || 0),
+    includedTxCount: Number(x.included_tx_count || 0),
+    excludedInternalCount: Number(x.excluded_internal_count || 0),
+    excludedUnpaidCount: Number(x.excluded_unpaid_count || 0),
+    excludedPreSnapshotCount: Number(x.excluded_pre_snapshot_count || 0),
+    lastTxCreatedAt: x.last_tx_created_at || null,
+  }));
+  target.walletBalanceMap = Object.fromEntries((target.walletBalances || []).map((x) => [String(x.walletId || ""), x]));
+};
+
 window.tbGetWalletBalanceRow = function tbGetWalletBalanceRow(walletId) {
   const wid = String(walletId || "");
   if (!wid || !window.state) return null;

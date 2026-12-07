@@ -309,7 +309,7 @@ describe('legacy domain loader', () => {
     expect(refresh).toContain('return await window.__tbActiveTravelTransactionsInFlight[tid]');
     expect(refresh).toContain('window.sbUser || window.__tbUser');
     expect(refresh).toContain('sbc.from(TB_CONST.TABLES.transactions)');
-    expect(refresh).toContain('window.state.transactions = (window.state.transactions || []).filter');
+    expect(refresh).toContain('target.transactions = (target.transactions || []).filter');
     expect(refresh).toContain('_tbRefreshLog("active travel transactions loaded"');
     expect(refresh).not.toContain('console.info("[TB] active travel transactions loaded"');
     expect(analysis).toContain('await window.tbEnsureActiveTravelTransactions?.("analysis", travelSel.value');

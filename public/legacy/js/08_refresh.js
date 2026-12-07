@@ -71,15 +71,21 @@ window.tbEnsureActiveTravelTransactions = async function tbEnsureActiveTravelTra
     const user = window.sbUser || window.__tbUser || (await sbc?.auth?.getUser?.())?.data?.user;
     if (!sbc || !user?.id) return false;
     const sel = "id,travel_id,period_id,wallet_id,type,amount,currency,category,subcategory,label,detached_trip_payment,trip_expense_id,trip_share_link_id,internal_transfer_id,is_internal,date_start,date_end,budget_date_start,budget_date_end,pay_now,paid_at,out_of_budget,night_covered,affects_budget,created_at,recurring_rule_id,occurrence_date,generated_by_rule,recurring_instance_status";
+    const beforeRead = window.state?.transactions;
+    const balanceBeforeRead = window.state?.walletBalanceMap;
+    const tokenBeforeRead = window.__TB_REFRESH_TOKEN__;
     let from = 0, rows = [];
     while (true) {
-      const { data, error } = await sbc.from(TB_CONST.TABLES.transactions).select(sel).eq("user_id", user.id).eq("travel_id", tid).order("created_at", { ascending: true }).range(from, from + 999);
+      const { data, error } = await sbc.from(TB_CONST.TABLES.transactions).select(sel).eq("user_id", user.id).eq("travel_id", tid).order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, from + 999);
       if (error) throw error;
       rows = rows.concat(data || []);
       if (!data || data.length < 1000) break;
       from += 1000;
     }
-    if (!rows.length) return false;
+    // A full refresh or sign-out may have replaced state while we were fetching.
+    if (!window.state || window.state.transactions !== beforeRead ||
+        window.state.walletBalanceMap !== balanceBeforeRead ||
+        window.__TB_REFRESH_TOKEN__ !== tokenBeforeRead) return false;
     const mapped = rows.map((x) => ({
       id: x.id, travelId: x.travel_id || null, travel_id: x.travel_id || null, periodId: x.period_id || null, period_id: x.period_id || null, walletId: x.wallet_id, wallet_id: x.wallet_id,
       type: x.type, amount: Number(x.amount), currency: x.currency, category: x.category, subcategory: x.subcategory || null, label: x.label || "",
@@ -91,7 +97,18 @@ window.tbEnsureActiveTravelTransactions = async function tbEnsureActiveTravelTra
       recurringRuleId: x.recurring_rule_id || null, recurring_rule_id: x.recurring_rule_id || null, occurrenceDate: x.occurrence_date || null, occurrence_date: x.occurrence_date || null, generatedByRule: !!x.generated_by_rule, generated_by_rule: !!x.generated_by_rule, recurringInstanceStatus: x.recurring_instance_status || null, recurring_instance_status: x.recurring_instance_status || null,
       createdAt: new Date(x.created_at).getTime(), created_at: x.created_at, date: x.date_start ? new Date(String(x.date_start) + "T00:00:00").getTime() : new Date(x.created_at).getTime()
     }));
-    window.state.transactions = (window.state.transactions || []).filter((tx) => String(tx?.travel_id || tx?.travelId || "") !== tid).concat(mapped);
+    const target = window.state;
+    const isActiveTravel = tid === String(target.activeTravelId || target.period?.travel_id || target.period?.travelId || "");
+    if (isActiveTravel) {
+      const compute = window.Core?.walletBalanceRules?.computeWalletBalanceRows;
+      if (typeof compute === "function" && typeof window.tbApplyWalletBalanceRows === "function") {
+        // Use the complete server history, not a truncated offline snapshot.
+        const balanceRows = compute(target.wallets, rows, target.period?.id || target.activePeriodId || null);
+        window.tbApplyWalletBalanceRows(target, balanceRows);
+      }
+    }
+    target.transactions = (target.transactions || []).filter((tx) => String(tx?.travel_id || tx?.travelId || "") !== tid).concat(mapped);
+    if (isActiveTravel) window.tbRefreshFinancialState?.("active-travel-transactions", { cashflow: false });
     window.__tbDeferredDataLoadedForTravel = tid;
     if (isAnalysis) window.__tbAnalysisTransactionsHydratedForTravel = tid;
     _tbRefreshLog("active travel transactions loaded", { reason, travelId: tid, before: txCount, count: mapped.length });

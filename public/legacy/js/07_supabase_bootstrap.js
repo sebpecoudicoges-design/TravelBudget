@@ -848,6 +848,7 @@ async function loadFromSupabase(opts = {}) {
       .eq("user_id", sbUser.id)
       .eq("travel_id", travelId)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
 
     if (error) return { data: rows, error };
@@ -1492,21 +1493,7 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
   state.exchangeRates["EUR-BASE"] = Number(p.eur_base_rate);
   state.exchangeRates["BASE-EUR"] = 1 / Number(p.eur_base_rate);
 
-  state.walletBalances = (walletBalanceRows || []).map((x) => ({
-    walletId: x.wallet_id,
-    periodId: x.period_id,
-    walletCurrency: x.wallet_currency,
-    baselineBalance: Number(x.baseline_balance || 0),
-    balanceSnapshotAt: x.balance_snapshot_at || null,
-    transactionsDelta: Number(x.transactions_delta || 0),
-    effectiveBalance: Number(x.effective_balance || 0),
-    includedTxCount: Number(x.included_tx_count || 0),
-    excludedInternalCount: Number(x.excluded_internal_count || 0),
-    excludedUnpaidCount: Number(x.excluded_unpaid_count || 0),
-    excludedPreSnapshotCount: Number(x.excluded_pre_snapshot_count || 0),
-    lastTxCreatedAt: x.last_tx_created_at || null,
-  }));
-  state.walletBalanceMap = Object.fromEntries((state.walletBalances || []).map((x) => [String(x.walletId || ""), x]));
+  window.tbApplyWalletBalanceRows(state, walletBalanceRows);
   if (!tripNetBalancesSkipped) {
     state.tripNetBalances = (Array.isArray(tripNetBalanceRows) ? tripNetBalanceRows : []).map((x) => ({
         tripId: x.trip_id || null,
