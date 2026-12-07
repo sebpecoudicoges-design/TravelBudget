@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `2a8bfdddf34a8177843a26d7f254d912472248e0`
-> Empreinte du snapshot : `755ee082916b0fb0f5da949f7ef7b61d1a00a9325d1a6af8ff5ab43d5886e337`
-> Généré le : `2026-12-06T21:50:49.094Z`
+> Commit analysé : `c92f18794ee7ab65348de08e036ce39ea93fcf73`
+> Empreinte du snapshot : `1f27f940bf900aa4deb6b8e61dce1f93d620b5c0d19abcb50773ed94988005ec`
+> Généré le : `2026-12-07T02:32:23.869Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 74 |
-| Fichiers de tests | 258 |
+| Fichiers de tests | 259 |
 | Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -702,6 +702,7 @@ Modules :
 - `tests/ui/tripModalContract.test.js`
 - `tests/ui/versionSyncContract.test.js`
 - `tests/ui/visualSystemContract.test.js`
+- `tests/ui/walletDashboardRefresh.test.js`
 - `tests/ui/whatsLeftBrandContract.test.js`
 - `tests/ui/workCareerModalContract.test.js`
 - `tests/ui/workDomainContract.test.js`

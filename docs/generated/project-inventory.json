@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "2a8bfdddf34a8177843a26d7f254d912472248e0",
-  "snapshotFingerprint": "755ee082916b0fb0f5da949f7ef7b61d1a00a9325d1a6af8ff5ab43d5886e337",
-  "generatedAt": "2026-12-06T21:50:49.094Z",
+  "commit": "c92f18794ee7ab65348de08e036ce39ea93fcf73",
+  "snapshotFingerprint": "1f27f940bf900aa4deb6b8e61dce1f93d620b5c0d19abcb50773ed94988005ec",
+  "generatedAt": "2026-12-07T02:32:23.869Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -555,6 +555,7 @@
     "tests/ui/tripModalContract.test.js",
     "tests/ui/versionSyncContract.test.js",
     "tests/ui/visualSystemContract.test.js",
+    "tests/ui/walletDashboardRefresh.test.js",
     "tests/ui/whatsLeftBrandContract.test.js",
     "tests/ui/workCareerModalContract.test.js",
     "tests/ui/workDomainContract.test.js"
