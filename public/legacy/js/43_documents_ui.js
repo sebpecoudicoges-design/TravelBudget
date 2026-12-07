@@ -710,16 +710,8 @@ function setSelectedSort(v){
   });
 }
 
-  function renderMain(){
-  const folder = selectedFolder();
-
-  let docs = visibleDocs();
-
-  const sort = selectedSort();
-  const tags = allDocumentTags();
-  const tagFilter = selectedTagFilter();
-
-  docs = [...docs].sort((a,b)=>{
+  function documentResults(sort){
+  const docs = [...visibleDocs()].sort((a,b)=>{
     if(sort === 'name_asc'){
       return String(a.name||'').localeCompare(String(b.name||''), 'fr');
     }
@@ -731,9 +723,25 @@ function setSelectedSort(v){
     return new Date(b.created_at||0) - new Date(a.created_at||0);
   });
 
-  return docView('renderDocumentMain', {
-    folderName: folder ? folder.name : '',
+  return {
     documentCount: docs.length,
+    loading: CACHE.loading,
+    error: CACHE.error || '',
+    documentCards: docs.map(renderDocCard).join(''),
+    esc,
+    tr,
+    atxt,
+  };
+}
+
+  function renderMain(){
+  const folder = selectedFolder();
+  const sort = selectedSort();
+  const tags = allDocumentTags();
+  const tagFilter = selectedTagFilter();
+  return docView('renderDocumentMain', {
+    ...documentResults(sort),
+    folderName: folder ? folder.name : '',
     sort,
     search: CACHE.search || '',
     tags: tags.map(t => ({ value: t, key: tagKey(t) })),
@@ -743,13 +751,7 @@ function setSelectedSort(v){
     onlyExpiring: CACHE.onlyExpiring,
     selectedCount: (CACHE.selectedIds || []).length,
     uploading: CACHE.uploading || '',
-    loading: CACHE.loading,
-    error: CACHE.error || '',
-    documentCards: docs.map(renderDocCard).join(''),
     dropTargetLabel: folder ? tr('documents.drop.target_folder', { folder: folder.name }) : tr('documents.drop.target_unclassified'),
-    esc,
-    tr,
-    atxt,
   });
 }
 
@@ -1680,7 +1682,20 @@ async function openDocumentAssetsModal(docId, message){
       window.tbOnLangChange.push(() => renderShell());
     }
   } catch(_) {}
-  window.tbDocumentsSetSearch = function(v){ CACHE.search = String(v || ''); renderShell(); }; 
+  window.tbDocumentsSetSearch = function(v){
+    const search = String(v || '');
+    if (CACHE.search === search) return;
+    CACHE.search = search;
+    const el = root();
+    const results = el?.querySelector('#tb-doc-results');
+    const count = el?.querySelector('#tb-doc-result-count');
+    if (!results || !count) return;
+    // Keep the actual input mounted so focus, caret and composition are preserved.
+    const view = documentResults(selectedSort());
+    count.textContent = String(view.documentCount);
+    results.innerHTML = docView('renderDocumentResults', view);
+    setTimeout(hydrateImageThumbs, 0);
+  };
   window.tbDocumentsSetTagFilter = function(v){ setSelectedTagFilter(v); renderShell(); };
   window.tbDocumentsSelectFolder = function(id){ setSelectedFolderId(id); renderShell(); };
   window.tbDocumentsCreateFolder = createFolder;

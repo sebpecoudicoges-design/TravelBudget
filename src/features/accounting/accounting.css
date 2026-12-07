@@ -64,3 +64,50 @@
 
 #tb-accounting-position { display:grid; gap:14px; }
 #tb-accounting-position label { display:grid; gap:6px; min-width:0; }
+
+/* Comptabilité : mêmes repères et surfaces que les autres modules. */
+.tb-accounting-kpis--three,.tb-accounting-kpis-compact { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.tb-accounting-kpis--three .tb-accounting-kpi,.tb-accounting-kpis-compact .tb-accounting-kpi { min-width:0; gap:5px; padding:15px; }
+.tb-accounting-stat { cursor:default; }
+.tb-accounting .tb-accounting-stat--emphasis,.tb-accounting .tb-accounting-kpi-primary { background:color-mix(in srgb,var(--tb-coral) 12%,var(--panel)); }
+.tb-accounting-extra > summary,.tb-accounting-balance-group > summary { cursor:pointer; font-weight:750; }
+.tb-accounting-extra > section,.tb-accounting-extra > .tb-accounting-panel { margin-top:12px; }
+.tb-accounting-monthly-grid { display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:14px;align-items:start; }
+.tb-accounting-monthly-axis { position:relative;min-width:0; }
+.tb-accounting-monthly-plot { display:block;width:100%;height:auto; }
+.tb-accounting-monthly-months { position:absolute;inset:0 3% 0 9.5%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr)); }
+.tb-accounting-monthly-months button { display:flex;align-items:end;justify-content:center;min-width:0;min-height:36px;border:0;border-radius:var(--tb-radius-sm);background:transparent;color:var(--text);font:inherit;font-size:clamp(10px,1.2vw,14px);padding:0 0 2px;cursor:pointer; }
+.tb-accounting-monthly-months button[aria-pressed=true] { background:color-mix(in srgb,var(--tb-coral) 12%,transparent);font-weight:750; }
+.tb-accounting-monthly-keys { display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0;color:var(--muted);font-size:12px; }
+.tb-accounting-monthly-key { display:inline-flex;align-items:center;gap:6px; }
+.tb-accounting-monthly-detail { background:color-mix(in srgb,var(--tb-coral) 7%,var(--panel));border:1px solid var(--border);border-radius:var(--tb-radius-sm);padding:12px;min-width:0; }
+.tb-accounting-monthly-detail .tb-accounting-line { padding:7px 0; }
+.tb-accounting-result-bridge { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px; }
+.tb-accounting-result-bridge > div { display:grid;gap:4px;padding:10px;min-width:0;border:1px solid var(--border);border-radius:var(--tb-radius-sm);background:color-mix(in srgb,var(--tb-coral) 7%,var(--panel)); }
+.tb-accounting-impact--positive { color:var(--ok,var(--tb-success)); }
+.tb-accounting-impact--negative { color:var(--danger,var(--tb-danger)); }
+.tb-accounting .tb-accounting-result-row { display:grid;grid-template-columns:minmax(0,1.75fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center; }
+.tb-accounting .tb-accounting-result-row::before { content:none; }
+.tb-accounting .tb-accounting-result-label { overflow-wrap:anywhere; }
+.tb-accounting .tb-accounting-result-value { text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+.tb-accounting-result-row--head { font-size:12px;color:var(--muted);padding:6px 0; }
+.tb-accounting-result-group-title { margin-top:14px; }
+.tb-accounting-balance-group { border-top:1px solid var(--border);padding:9px 0; }
+.tb-accounting-balance-composition { display:flex;gap:2px;min-height:8px;overflow:hidden;border-radius:var(--tb-radius-sm);margin:10px 0; }
+.tb-accounting-balance-composition span { min-width:0;flex-basis:0;background:var(--tb-lagoon); }
+.tb-accounting-balance-composition span:nth-child(2) { background:var(--tb-coral); }
+.tb-accounting-balance-composition span:nth-child(3) { background:color-mix(in srgb,var(--tb-lagoon) 55%,var(--panel)); }
+.tb-accounting-balance-composition span:nth-child(4) { background:var(--tb-warning); }
+@media(max-width:650px) {
+  .tb-accounting-kpis--three,.tb-accounting-kpis-compact,.tb-accounting-result-bridge { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tb-accounting-kpis--three > :first-child,.tb-accounting-kpis-compact > :first-child { grid-column:1/-1; }
+  .tb-accounting-monthly-grid { grid-template-columns:minmax(0,1fr); }
+  .tb-accounting .tb-accounting-result-row { gap:4px;font-size:11px;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr)); }
+}
+.tb-accounting-sr-only { position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.tb-accounting-monthly-keys { list-style:none;padding:0; }
+.tb-accounting-monthly-detail h4,.tb-accounting-monthly-detail p { margin:0 0 6px; }
+.tb-accounting-monthly-panel { min-width:0; }
+.tb-accounting-result-row--head > span:not(:first-child) { text-align:right; }
+.tb-accounting-result-label::before { content:'›';display:inline-block;margin-inline-end:.4em;color:var(--accent); }
+details[open] > summary .tb-accounting-result-label::before { transform:rotate(90deg); }

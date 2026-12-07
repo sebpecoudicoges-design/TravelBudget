@@ -1,3 +1,4 @@
+import { renderAccountingMonthly } from './accountingMonthly.js';
 import { depositMatcher } from './accountingPositions.js';
 import { internalAccounting } from './accountingRecognition.js';
 import { repaymentEligible, operationSearchText } from './accountingDebts.js';
@@ -46,22 +47,54 @@ function disposalHistory(report) {
     `<details class="tb-accounting-account" data-ac-disposed-history><summary><span>${esc(a.label)} · ${ac("Cédé le")} ${esc(a.date)}${a.otherTravel ? ' · ' + ac("Autre voyage") : ''}</span><strong>${amount(a.cumulative, a.currency)}</strong></summary>${a.installments.map(entry => row(entry.date, entry.amount, a.currency)).join('')}</details>`).join('')}</section>`;
 }
 
-function summary(report, previous) {
+function summary(report, previous, monthly) {
   const { currency: c } = report;
-  const card = (label, value, detail, tab) => `<button type="button" class="tb-accounting-kpi" data-ac-tab="${tab}"><span>${esc(label)}</span><strong>${value}</strong><small>${esc(detail)} →</small></button>`;
-  return `<div class="tb-accounting-kpis">${card(ac('Résultat personnel'), amount(report.result, c), ac('Produits − charges, dates budgétaires'), 'result')}${card(ac('Trésorerie actuelle'), amount(report.cash, c), ac('Somme des soldes des comptes, découverts inclus'), 'balance')}${card(ac('Patrimoine net recensé'), amount(report.netWorth, c), ac('Comptes + biens nets + créances, dont Trip − dettes'), 'balance')}${card(ac('Taux d’épargne courant'), report.savingRate === null ? ac('Non disponible') : `${money(report.savingRate)} %`, ac('(Revenus − charges hors amortissements) / revenus'), 'result')}</div>
-    <section class="tb-accounting-panel"><h3>${ac("Comprendre ta situation")}</h3>${row(ac('Revenus de la période'), report.income, c)}${row(ac('Charges hors amortissements'), difference(report.expenses, report.depreciation), c)}${row(ac('Amortissements de la période'), report.depreciation, c)}<p class="tb-accounting-muted">${ac("Les achats de biens liés à Patrimoine sont répartis par amortissement. Les virements internes ne changent pas le résultat. Le taux d’épargne exclut les achats de biens et remboursements de capital : ce n’est pas la variation de trésorerie.")}</p></section>${disposalHistory(report)}${performance(report, previous)}`;
+  const card = (label, value, detail, tab, primary = false) => `<button type="button" class="tb-accounting-kpi${primary ? ' tb-accounting-stat--emphasis' : ''}" data-ac-tab="${tab}"><span>${esc(label)}</span><strong>${value}</strong><small>${esc(detail)} →</small></button>`;
+  const locale = globalThis.document?.documentElement?.lang || 'fr';
+  const date = value => new Intl.DateTimeFormat(locale, { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' }).format(new Date(value + 'T12:00:00Z'));
+  return `<div class="tb-accounting-kpis tb-accounting-kpis--three">${card(ac('Résultat de la période'), amount(report.result, c), `${date(report.start)} → ${date(report.end)}`, 'result', true)}${card(ac('Trésorerie actuelle'), amount(report.cash, c), `${ac('Situation au')} ${date(report.today)}`, 'balance')}${card(ac('Patrimoine net recensé'), amount(report.netWorth, c), `${ac('Situation au')} ${date(report.today)}`, 'balance')}</div>
+    ${renderAccountingMonthly(monthly, { start:report.start, end:report.end, currency:c, ac, amount, locale })}
+    <details class="tb-accounting-panel tb-accounting-extra"><summary>${ac('Indicateurs de performance')}</summary><p class="tb-accounting-muted">${ac('Taux d’épargne courant')} : <strong>${report.savingRate === null ? ac('Non disponible') : money(report.savingRate) + ' %'}</strong> · ${ac('Autonomie de trésorerie')} : <strong>${Number.isFinite(report.autonomyMonths) ? money(report.autonomyMonths) + ' ' + ac('mois') : ac('Non disponible')}</strong></p><section class="tb-accounting-panel"><h3>${ac("Comprendre ta situation")}</h3>${row(ac('Revenus de la période'), report.income, c)}${row(ac('Charges hors amortissements'), difference(report.expenses, report.depreciation), c)}${row(ac('Amortissements de la période'), report.depreciation, c)}<p class="tb-accounting-muted">${ac("Les achats de biens liés à Patrimoine sont répartis par amortissement. Les virements internes ne changent pas le résultat. Le taux d’épargne exclut les achats de biens et remboursements de capital : ce n’est pas la variation de trésorerie.")}</p></section>${performance(report, previous)}</details>${disposalHistory(report)}`;
 }
 
 function resultView(report, previous) {
+  const { currency } = report;
+  const copy = (fr, es) => isEs() ? es : fr;
   const exclusions = report.excluded.filter(e => !/^(Mouvement interne|Caution suivie)/.test(e.reason));
-  const group = (kind, label) => {
-    const codes = [...new Set([...report.entries, ...previous.entries].filter(e => e.kind === kind).map(e => e.account))].sort();
-    const sum = (r, code) => total(r.entries.filter(e => e.account === code));
-    return `<section class="tb-accounting-panel"><h3>${label}</h3>${codes.map(code => `<details class="tb-accounting-account"><summary><span>${esc(code)} · ${esc(accountLabel(code))}</span><strong>${amount(sum(report, code), report.currency)}</strong></summary><p class="tb-accounting-muted">${ac("Période comparée :")} ${amount(sum(previous, code), report.currency)}</p>${groupedMovements(report.entries.filter(e => e.account === code), report.currency)}</details>`).join('') || ac('<p>Aucun mouvement.</p>')}</section>`;
+  const resultDifference = (current, compared) => Number.isFinite(current) && Number.isFinite(compared)
+    ? (Math.round(current * 100) - Math.round(compared * 100)) / 100 : null;
+  const signed = value => (value > 0 ? '+' : '') + amount(value, currency);
+  const tone = value => value > 0 ? ' tb-accounting-impact--positive' : value < 0 ? ' tb-accounting-impact--negative' : '';
+  const dates = ({ start, end, today = report.today }) => `${esc(start)} → ${esc(end > today && today >= start ? today : end)}`;
+  const delta = resultDifference(report.result, previous.result);
+  const labels = { current: copy('Période', 'Periodo'), compared: copy('Comparée', 'Comparación'), impact: copy('Effet', 'Efecto') };
+  const cell = (value, label, impact = false) => `<strong class="tb-accounting-result-value${impact ? tone(value) : ''}"><span class="tb-accounting-sr-only">${esc(label)} : </span>${impact ? signed(value) : amount(value, currency)}</strong>`;
+  const stat = (label, value, detail, { emphasis = false, impact = false } = {}) => `<article class="tb-accounting-kpi tb-accounting-stat${emphasis ? ' tb-accounting-stat--emphasis' : ''}"><span>${esc(label)}</span><strong class="${impact ? tone(value).trimStart() : ''}">${signed(value)}</strong><small>${detail}</small></article>`;
+  const contributions = [
+    [ac('Revenus'), resultDifference(report.income, previous.income)],
+    [ac('Charges hors amortissements'), resultDifference(previous.cashExpenses, report.cashExpenses)],
+    [ac('Amortissements'), resultDifference(previous.depreciation, report.depreciation)],
+    [copy('Effet sur le résultat', 'Efecto en el resultado'), delta]
+  ];
+  const accounts = (kind, label, keep = () => true) => {
+    const currentEntries = report.entries.filter(e => e.kind === kind && keep(e));
+    const comparedEntries = previous.entries.filter(e => e.kind === kind && keep(e));
+    const codes = [...new Set([...currentEntries, ...comparedEntries].map(e => e.account))].sort();
+    if (!codes.length) return '';
+    return `<h4 class="tb-accounting-result-group-title">${esc(label)}</h4>${codes.map(code => {
+      const current = currentEntries.filter(e => e.account === code);
+      const compared = comparedEntries.filter(e => e.account === code);
+      const now = total(current), before = total(compared);
+      const impact = kind === 'income' ? resultDifference(now, before) : resultDifference(before, now);
+      return `<details class="tb-accounting-account" data-ac-result-account="${esc(code)}"><summary class="tb-accounting-result-row"><span class="tb-accounting-result-label">${esc(code)} · ${esc(accountLabel(code))}</span>${cell(now, labels.current)}${cell(before, labels.compared)}${cell(impact, labels.impact, true)}</summary>${current.length ? groupedMovements(current, currency) : ac('<p>Aucun mouvement.</p>')}</details>`;
+    }).join('')}`;
   };
-  return `<p class="tb-accounting-muted">${ac("Comparaison :")} ${esc(previous.start)} ${ac("au")} ${esc(previous.end)}${ac(". Rattachement aux dates budgétaires, au prorata des jours, jusqu’à la date de lecture. Charges et revenus non réglés inclus ; soldes Trip suivis séparément, virements internes exclus.")}</p>${group('expense', ac('Charges'))}${group('income', ac('Revenus'))}${disposalHistory(report)}
-    <section class="tb-accounting-panel"><h3>${ac("Soldes de gestion")}</h3>${row(ac('Résultat courant hors financier et exceptionnel'), report.indicators.operatingResult, report.currency)}${row(ac('Résultat financier'), report.indicators.financialResult, report.currency)}${row(ac('Charges exceptionnelles'), report.indicators.exceptionalExpense, report.currency)}${row(ac('Résultat de la période'), report.result, report.currency)}${row(ac('Résultat de la période comparée'), previous.result, report.currency)}${row(ac('Écart'), difference(report.result, previous.result), report.currency)}</section><details class="tb-accounting-panel"><summary>${ac("Rapprochements et exclusions (")}${exclusions.length})</summary><p class="tb-accounting-muted">${ac("Les exclusions ne contribuent pas au résultat. Les virements internes restent hors résultat.")}</p>${exclusions.map(e => `${sourceButton(e, report.currency)}<p>${esc(ac(e.reason))}</p>`).join('') || ac('<p>Aucune autre exclusion.</p>')}</details>`;
+  const accountGroups = accounts('income', ac('Revenus')) + accounts('expense', ac('Charges hors amortissements'), e => e.account !== '681120') + accounts('expense', ac('Amortissements'), e => e.account === '681120');
+  return `<div class="tb-accounting-kpis tb-accounting-kpis--three">${stat(ac('Résultat de la période'), report.result, dates(report), { emphasis: true })}${stat(ac('Résultat de la période comparée'), previous.result, dates(previous))}${stat(ac('Écart'), delta, esc(copy('Entre les deux périodes', 'Entre ambos periodos')), { impact: true })}</div>
+    <section class="tb-accounting-panel"><h3>${esc(copy('D’où vient l’écart de résultat ?', '¿A qué se debe la diferencia en el resultado?'))}</h3><div class="tb-accounting-result-bridge">${contributions.map(([label, value]) => `<div><span>${esc(label)}</span><strong class="${tone(value).trimStart()}">${signed(value)}</strong></div>`).join('')}</div></section>
+    <section class="tb-accounting-panel"><h3>${esc(copy('Détail par compte', 'Detalle por cuenta'))}</h3><p class="tb-accounting-muted">${esc(copy('Déplie un compte pour retrouver les opérations de la période. La colonne « Effet » indique l’impact sur le résultat, pas le sens du paiement.', 'Despliega una cuenta para ver los movimientos del periodo. La columna «Efecto» indica el impacto en el resultado, no el sentido del pago.'))}</p>${accountGroups ? `<div class="tb-accounting-result-row tb-accounting-result-row--head" aria-hidden="true"><span>${esc(copy('Compte', 'Cuenta'))}</span><span>${esc(labels.current)}</span><span>${esc(labels.compared)}</span><span>${esc(labels.impact)}</span></div>${accountGroups}` : ac('<p>Aucun mouvement.</p>')}<p class="tb-accounting-muted">${ac("Comparaison :")} ${dates(previous)}${ac(". Rattachement aux dates budgétaires, au prorata des jours, jusqu’à la date de lecture. Charges et revenus non réglés inclus ; soldes Trip suivis séparément, virements internes exclus.")}</p></section>
+    ${disposalHistory(report)}
+    <section class="tb-accounting-panel"><h3>${ac("Soldes de gestion")}</h3>${row(ac('Résultat courant hors financier et exceptionnel'), report.indicators.operatingResult, currency)}${row(ac('Résultat financier'), report.indicators.financialResult, currency)}${row(ac('Charges exceptionnelles'), report.indicators.exceptionalExpense, currency)}${row(ac('Résultat de la période'), report.result, currency)}${row(ac('Résultat de la période comparée'), previous.result, currency)}${row(ac('Écart'), delta, currency)}</section><details class="tb-accounting-panel"><summary>${ac("Rapprochements et exclusions (")}${exclusions.length})</summary><p class="tb-accounting-muted">${ac("Les exclusions ne contribuent pas au résultat. Les virements internes restent hors résultat.")}</p>${exclusions.map(e => `${sourceButton(e, currency)}<p>${esc(ac(e.reason))}</p>`).join('') || ac('<p>Aucune autre exclusion.</p>')}</details>`;
 }
 
 function operationPicker(rows, name, label, empty, required = false) {
@@ -100,14 +133,81 @@ function positionsView(report, data, settings) {
 
 function balanceView(report, settings, data) {
   const c = report.currency;
+  const lbl = (fr, es) => isEs() ? es : ac(fr);
   const statuses = { calculated: ac('Bilan patrimonial calculé'), balanced: ac('Équilibré et confirmé dans le périmètre recensé'), review: ac('Égalité arithmétique · vérifications restantes'), unbalanced: ac('Écart réel à rapprocher'), incomplete: ac('Bilan incomplet · données à confirmer') };
-  const grouped = rows => [...new Set(rows.map(r => r.account))].sort().map(code => `<details class="tb-accounting-account"><summary><span>${code} · ${esc(report.accountLabels?.[code] || accountLabel(code))}</span><strong>${amount(total(rows.filter(r => r.account === code)), c)}</strong></summary>${list(rows.filter(r => r.account === code), c)}</details>`).join('');
+  const grouped = rows => [...new Set(rows.map(r => r.account))].sort().map(code => `<details class="tb-accounting-account"><summary><span>${esc(code)} · ${esc(report.accountLabels?.[code] || accountLabel(code))}</span><strong>${amount(total(rows.filter(r => r.account === code)), c)}</strong></summary>${list(rows.filter(r => r.account === code), c)}</details>`).join('');
   const cashRows = report.walletRows.filter(w => w.amount === null || w.amount >= 0);
   const overdrafts = report.walletRows.filter(w => w.amount < 0).map(w => ({ ...w, account: '519000', amount: -w.amount }));
-  return `<section class="tb-accounting-panel" data-ac-balance-status="${report.balanceStatus}"><h3>${esc(statuses[report.balanceStatus])}</h3><p>${ac("Situation au")} ${esc(report.today)}. ${report.equityMode === 'calculated' ? ac('Capital personnel net = actifs recensés − dettes recensées. L’égalité du bilan découle de cette définition ; elle ne certifie pas que tout ton patrimoine est recensé.') : ac('Contrôle facultatif : comparaison avec ton capital déclaré indépendamment.')}</p>${row(report.totalAssets === null ? ac('Actif recensé · part connue') : ac('Total actif recensé'), report.totalAssets ?? report.knownAssets, c)}${row(report.totalFunding === null ? ac('Passif recensé · part connue') : ac('Total passif recensé'), report.totalFunding ?? report.knownFunding, c)}${row(ac('Écart actif − passif'), report.balanceGap, c)}${report.balanceStatus === 'incomplete' ? `<p>${ac("Les parts connues excluent les montants inconnus ou sans taux FX. Elles ne constituent pas un bilan complet ; l’écart reste non calculable.")}</p>` : ''}${button(ac('Compléments facultatifs'), 'data-ac-tab="settings"')}</section>
-
-  <div class="tb-accounting-columns"><section class="tb-accounting-panel"><h3>${ac("Actif · emplois")}</h3><h4>${ac("Patrimoine financier hors trésorerie")}</h4><p class="tb-accounting-muted">${ac("Placements du compte, tous voyages : le net estimé au retrait est retenu quand une estimation existe. Hors disponibilités Wallet.")}</p>${grouped(report.investmentRows || [])}${!(report.investmentRows || []).length ? row(ac('Valeur des placements'), report.investments, c) : ''}<h4>${ac("Immobilisations · brut / amortissements / net")}</h4>${grouped(report.assetRows.map(a => ({ ...a, id: `gross:${a.sourceId}`, amount: a.gross })))}<h4>${ac("Amortissements cumulés · déduction de l’actif")}</h4>${grouped(report.assetRows.map(a => ({ ...a, id: `amort:${a.sourceId}`, account: amortizationAccount(a), amount: a.accumulated === null ? null : -a.accumulated })))}${report.assetRows.map(a => `<p class="tb-accounting-muted">${esc(ac(a.label))} ${ac(": brut")} ${amount(a.gross, c)} ${ac("− amorti")} ${amount(a.accumulated, c)} = net ${amount(a.amount, c)} ${ac("· quote-part")} ${money(a.share * 100)} %</p>`).join('')}${row(ac('Immobilisations nettes'), total(report.assetRows), c)}<h4>${ac("Disponibilités")}</h4>${grouped(cashRows)}<h4>${ac("Créances et régularisations")}</h4>${row(ac('275000 · Dépôts et cautions versés'), report.depositsNet, c)}${grouped(report.accrualRows.filter(r => r.side === 'asset'))}${grouped(report.positionRows || [])}<h4>${ac("Créances Trip")}</h4>${grouped(report.tripRows.filter(t => t.side === 'asset'))}${report.declaredReceivable ? row(ac('Autres créances saisies'), report.declaredReceivable, c) : ''}${row(report.totalAssets === null ? ac('Actif recensé · part connue') : ac('Total actif recensé'), report.totalAssets ?? report.knownAssets, c)}</section>
-  <section class="tb-accounting-panel"><h3>${ac("Passif · ressources")}</h3>${row(report.equityMode === 'calculated' ? ac('108000 · Capital personnel net calculé') : ac('108000 · Capital personnel déclaré'), report.confirmedEquity, c)}<h4>${ac("Dettes et régularisations")}</h4>${grouped(overdrafts)}${grouped(report.accrualRows.filter(r => r.side === 'liability'))}${grouped(report.debtRows.map(d => ({ ...d, ...d.balanceFx, id: `debt:${d.id}`, account: d.account || '467200', label: d.name, date: report.today, sourceType: 'debt', sourceId:d.id, explanation: ac('Capital restant dû : solde de départ − remboursements + ajustements datés.') })))}<h4>${ac("Dettes Trip")}</h4>${grouped(report.tripRows.filter(t => t.side === 'liability'))}${report.declaredDebt ? row(ac('Autres dettes saisies'), report.declaredDebt, c) : ''}${row(report.totalFunding === null ? ac('Passif recensé · part connue') : ac('Total passif recensé'), report.totalFunding ?? report.knownFunding, c)}<p class="tb-accounting-muted">${ac("Le capital net inclut déjà les effets des revenus et charges dans les soldes recensés. Le résultat n’est pas ajouté une seconde fois.")}</p></section></div>
+  const investmentRows = report.investmentRows || [];
+  const assetNet = total(report.assetRows);
+  const assetsLabel = ac('Actif · emplois'), fundingLabel = ac('Passif · ressources');
+  const cashLabel = ac('Disponibilités');
+  const investmentsLabel = ac('Patrimoine financier hors trésorerie');
+  const assetLabel = ac('Immobilisations nettes');
+  const receivableLabel = ac('Créances et régularisations');
+  const liabilityLabel = lbl('Dettes et découverts', 'Deudas y descubiertos');
+  const equityLabel = report.equityMode === 'calculated' ? ac('108000 · Capital personnel net calculé') : ac('108000 · Capital personnel déclaré');
+  const date = `${ac('Situation au')} ${report.today}`;
+  const composition = (segments, aggregate) => {
+    if (!Number.isFinite(aggregate) || aggregate <= 0 ||
+        segments.some(([, value]) => !Number.isFinite(value) || value < 0) ||
+        Math.round(segments.reduce((sum, [, value]) => sum + value, 0) * 100) !== Math.round(aggregate * 100)) return '';
+    return `<div class="tb-accounting-balance-composition" aria-hidden="true">${segments.map(([key, value]) => value > 0 ? `<span data-ac-balance-segment="${key}" style="flex-grow:${(value / aggregate).toFixed(8)}"></span>` : '').join('')}</div>`;
+  };
+  const card = (label, value, note, primary = false) => `<article class="tb-accounting-kpi${primary ? ' tb-accounting-kpi-primary' : ''}"><span>${esc(label)}</span><strong>${amount(value, c)}</strong><small>${esc(note)}</small></article>`;
+  const group = (label, value, body, open = false) => `<details class="tb-accounting-account tb-accounting-balance-group"${open ? ' open' : ''}><summary><span>${esc(label)}</span><strong>${amount(value, c)}</strong></summary>${body}</details>`;
+  const assetComposition = composition([['cash', report.availableCash], ['investment', report.investments], ['asset', assetNet], ['receivable', report.receivable]], report.totalAssets);
+  const fundingComposition = composition([['equity', report.confirmedEquity], ['liability', report.liabilities]], report.totalFunding);
+  const assetContents = `
+    <h4>${ac("Immobilisations · brut / amortissements / net")}</h4>
+    ${grouped(report.assetRows.map(a => ({ ...a, id: `gross:${a.sourceId}`, amount: a.gross })))}
+    <h4>${ac("Amortissements cumulés · déduction de l’actif")}</h4>
+    ${grouped(report.assetRows.map(a => ({ ...a, id: `amort:${a.sourceId}`, account: amortizationAccount(a), amount: a.accumulated === null ? null : -a.accumulated })))}
+    ${report.assetRows.map(a => `<p class="tb-accounting-muted">${esc(ac(a.label))} ${ac(": brut")} ${amount(a.gross, c)} ${ac("− amorti")} ${amount(a.accumulated, c)} = net ${amount(a.amount, c)} ${ac("· quote-part")} ${money(a.share * 100)} %</p>`).join('')}
+    ${row(assetLabel, assetNet, c)}`;
+  const receivableContents = `
+    ${row(ac('275000 · Dépôts et cautions versés'), report.depositsNet, c)}
+    ${grouped(report.accrualRows.filter(r => r.side === 'asset'))}${grouped(report.positionRows || [])}
+    <h4>${ac("Créances Trip")}</h4>${grouped(report.tripRows.filter(t => t.side === 'asset'))}
+    ${report.declaredReceivable ? row(ac('Autres créances saisies'), report.declaredReceivable, c) : ''}`;
+  const liabilityContents = `
+    ${grouped(overdrafts)}${grouped(report.accrualRows.filter(r => r.side === 'liability'))}
+    ${grouped(report.debtRows.map(d => ({ ...d, ...d.balanceFx, id: `debt:${d.id}`, account: d.account || '467200', label: d.name, date: report.today, sourceType: 'debt', sourceId:d.id, explanation: ac('Capital restant dû : solde de départ − remboursements + ajustements datés.') })))}
+    <h4>${ac("Dettes Trip")}</h4>${grouped(report.tripRows.filter(t => t.side === 'liability'))}
+    ${report.declaredDebt ? row(ac('Autres dettes saisies'), report.declaredDebt, c) : ''}`;
+  const totals = (label, knownLabel, value, known) => row(value === null ? knownLabel : label, value ?? known, c);
+  const assetTotal = totals(ac('Total actif recensé'), ac('Actif recensé · part connue'), report.totalAssets, report.knownAssets);
+  const fundingTotal = totals(ac('Total passif recensé'), ac('Passif recensé · part connue'), report.totalFunding, report.knownFunding);
+  return `
+    <div class="tb-accounting-kpis tb-accounting-kpis-compact" data-ac-balance-kpis>
+      ${card(ac('Patrimoine net recensé'), report.netWorth, lbl('Actifs recensés − dettes recensées', 'Activos registrados − deudas registradas'), true)}
+      ${card(lbl('Actif recensé', 'Activo registrado'), report.totalAssets, date)}
+      ${card(liabilityLabel, report.liabilities, date)}
+    </div>
+    <p class="tb-accounting-muted"><strong>${esc(date)}.</strong> ${esc(statuses[report.balanceStatus])}.</p>
+    <div class="tb-accounting-columns">
+      <section class="tb-accounting-panel">
+        <h3>${assetsLabel}</h3>${assetComposition}
+        ${group(cashLabel, report.availableCash, grouped(cashRows) || row(cashLabel, report.availableCash, c))}
+        ${group(investmentsLabel, report.investments, `<p class="tb-accounting-muted">${ac("Placements du compte, tous voyages : le net estimé au retrait est retenu quand une estimation existe. Hors disponibilités Wallet.")}</p>${grouped(investmentRows) || row(ac('Valeur des placements'), report.investments, c)}`, true)}
+        ${group(assetLabel, assetNet, assetContents, report.assetRows.length > 0)}
+        ${group(receivableLabel, report.receivable, receivableContents, report.tripRows.some(t => t.side === 'asset'))}
+        ${assetTotal}
+      </section>
+      <section class="tb-accounting-panel">
+        <h3>${fundingLabel}</h3>${fundingComposition}${row(equityLabel, report.confirmedEquity, c)}
+        ${group(liabilityLabel, report.liabilities, liabilityContents, true)}${fundingTotal}
+        <p class="tb-accounting-muted">${ac("Le capital net inclut déjà les effets des revenus et charges dans les soldes recensés. Le résultat n’est pas ajouté une seconde fois.")}</p>
+      </section>
+    </div>
+    <details class="tb-accounting-panel" data-ac-balance-status="${esc(report.balanceStatus)}"${report.balanceStatus === 'calculated' || report.balanceStatus === 'balanced' ? '' : ' open'}>
+      <summary>${lbl('Contrôles du bilan', 'Comprobaciones del balance')}</summary>
+      <h3>${esc(statuses[report.balanceStatus])}</h3>
+      <p>${esc(date)}. ${report.equityMode === 'calculated' ? ac('Capital personnel net = actifs recensés − dettes recensées. L’égalité du bilan découle de cette définition ; elle ne certifie pas que tout ton patrimoine est recensé.') : ac('Contrôle facultatif : comparaison avec ton capital déclaré indépendamment.')}</p>
+      ${assetTotal}${fundingTotal}${row(ac('Écart actif − passif'), report.balanceGap, c)}
+      ${report.balanceStatus === 'incomplete' ? `<p>${ac("Les parts connues excluent les montants inconnus ou sans taux FX. Elles ne constituent pas un bilan complet ; l’écart reste non calculable.")}</p>` : ''}
+      ${button(ac('Compléments facultatifs'), 'data-ac-tab="settings"')}
+    </details>
   ${positionsView(report, data, settings)}${debtsView(report, settings, data)}<details class="tb-accounting-panel"><summary>${ac("Soldes Trip · tous mes groupes (")}${report.tripRows.length})</summary><p>${ac("Soldes personnels après remboursements, hors Trips figés ou clôturés. En consolidé, les devises se compensent et un Trip soldé ne figure pas au bilan.")}</p>${report.tripRows.map(t => t.side === null ? sourceButton(t,c) : row(`${t.label} · ${t.side === 'asset' ? ac('à recevoir') : ac('à payer')}`, t.amount,c)).join('') || ac('<p>Aucun solde Trip recensé.</p>')}${button(ac('Ouvrir Trip'), 'data-ac-open="trip"')}</details>
   ${`<details class="tb-accounting-panel"><summary>${ac("Comptes du bilan sans solde recensé")}</summary><p>${ac("0 signifie aucune source recensée pour ce compte ; les sources inconnues restent signalées.")}</p>${CHART.filter(a => ['asset','liability','equity','contraAsset'].includes(a.kind) && ![...report.assetRows,...(report.investmentRows || []),...report.assetRows.map(a => ({account:amortizationAccount(a)})),...report.walletRows,...report.accrualRows,...report.tripRows,...(report.positionRows || []),{account:'108000'},{account:'275000'},...report.debtRows.map(d => ({account:d.account || '467200'})),...(report.overdraft ? [{account:'519000'}] : []),...(report.declaredReceivable ? [{account:'467100'}] : []),...(report.declaredDebt ? [{account:'467200'}] : [])].some(r => r.account === a.code)).map(a => row(`${a.code} · ${a.label}`,0,c)).join('')}</details>`}<section class="tb-accounting-panel">${row(ac('Patrimoine net calculé à partir des actifs et dettes'), report.netWorth, c)}<p>${ac("Comptes + biens nets + créances − dettes. Les compléments non saisis valent 0 ; seuls les montants sources invalides ou les taux FX manquants empêchent le calcul.")}</p>${button(ac('Renseigner les soldes'), 'data-ac-tab="settings"')}</section>`;
 }
@@ -131,7 +231,7 @@ function settingsView(report, data, settings) {
     <section class="tb-accounting-panel"><h3>${ac("Règles de calcul et FX")}</h3><p>${ac("Résultat : dates budgétaires de début et fin, prorata journalier avec arrondis cumulés. FX : taux de la date de trésorerie passée, ou du début budgétaire pour une échéance future. Comptes, dettes et créances : taux à la date du bilan. Biens et amortissements : taux historique d’acquisition conservé. Les dates budgétaires pilotent le rattachement, pas le taux historique de l’achat.")}</p><p>${ac("Le dernier taux publié antérieur est utilisé dans une limite de sept jours, notamment les week-ends. Un taux manuel FX daté peut servir de repli. La fiche source affiche montant d’origine, taux, date et provenance ; un taux manquant rend le total concerné non disponible.")}</p><p>${ac("Les virements internes sont exclus du résultat. Les quotes-parts personnelles Trip sont incluses selon leurs dates budgétaires ; les décaissements bruts Trip hors budget restent exclus. Les créances et dettes Trip proviennent des soldes des groupes, sans seconde régularisation des quotes-parts. Les soldes des comptes restent ceux des sources de trésorerie. Les ventes, financements et changements de propriétaire restent à rapprocher. Les amortissements sont linéaires en fin de mois dès le début budgétaire du bien, ou son achat en l’absence de date budgétaire, à ta quote-part.")}</p>${button(ac('Paramétrer les biens'), 'data-ac-open="assets"')}${button(ac('Paramétrer les comptes / FX'), 'data-ac-open="settings"')}</section>`;
 }
 
-export function renderAccounting({ report, previous, data, settings, ui, currencies, scopeName, status = '' }) {
+export function renderAccounting({ report, previous, monthly = [], data, settings, ui, currencies, scopeName, status = '' }) {
   const tabs = accountingTabs();
   const all = [...report.entries, ...report.excluded, ...report.assetRows, ...(report.investmentRows || []), ...report.walletRows, ...report.accrualRows, ...report.assetRows.map(a => ({...a,id:`gross:${a.sourceId}`,amount:a.gross,originalAmount:a.fxRate ? a.gross/a.fxRate : a.originalAmount,explanation:ac("Valeur brute d’acquisition à ta quote-part, avant amortissement.")})), ...(report.positionRows || []), ...(report.positionRows || []).flatMap(p => p.history), ...report.tripRows, ...report.debtRows.map(d => ({...d,...d.balanceFx,id:`debt:${d.id}`,label:d.name,sourceType:'debt',sourceId:d.id,date:report.today,account:d.account || '467200',explanation:ac('Capital restant dû après remboursements et ajustements datés.')})), ...report.assetRows.map(a => ({...a,id:`amort:${a.sourceId}`,account:amortizationAccount(a),originalAmount:a.fxRate ? -a.accumulated / a.fxRate : null,amount:a.accumulated === null ? null : -a.accumulated}))];
   const source = all.find(r => r.id === ui.source);
@@ -140,11 +240,11 @@ export function renderAccounting({ report, previous, data, settings, ui, currenc
     const fromPatrimoine = source.sourceType === 'asset' || source.sourceType === 'investment';
     const raw = source.sourceType === 'transaction' ? data.transactions.find(t => String(t.id) === String(source.sourceId)) : source.sourceType === 'asset' ? data.assets.find(a => String(a.id) === String(source.sourceId)) : null;
     content = `<section class="tb-accounting-panel" tabindex="-1" id="tb-accounting-detail">${button(`← ${tabs[ui.tab]}`, 'data-ac-back')}<h3>${esc(source.label)}</h3>${row(ac('Montant retenu / solde'), source.amount, source.currency || report.currency)}${fxDetail(source)}${source.tripParts ? `<h4>${ac("Détail par devise")}</h4>${source.tripParts.map(part => row(part.currency,part.net,part.currency)).join('')}<p>${ac("Les soldes signés se compensent en")} ${esc(source.tripPivot)} ${ac("avant présentation dans la devise du bilan.")}</p>` : ''}${source.budgetStart ? `<p>${ac("Dates budgétaires :")} ${esc(source.budgetStart)} → ${esc(source.budgetEnd)} ${ac("· date de trésorerie :")} ${esc(source.cashDate || ac('inconnue'))}${ac(". Montant source :")} ${amount(source.sourceAmount, source.originalCurrency)}.</p>` : ''}${source.account ? `<p>${ac("Compte")} ${esc(source.account)} · ${esc(report.accountLabels?.[source.account] || accountLabel(source.account))} · ${esc(source.reason || ac('Calcul automatique'))}</p>` : ''}<p>${esc(source.date)} · ${esc(source.sourceType === 'asset' ? ac('Bien du patrimoine') : source.sourceType === 'investment' ? ac('Placement financier') : source.sourceType === 'wallet' ? ac('Compte') : source.sourceType === 'position' ? ac('Avance') : source.sourceType === 'trip' ? ac('Solde Trip') : source.sourceType === 'debt' ? ac('Dette suivie') : ac('Transaction'))}</p><p>${esc(ac(source.explanation || source.reason))}</p>${raw && source.sourceType === 'transaction' ? `<p>${ac("Catégorie :")} ${esc(raw.category || ac('Sans catégorie'))}${raw.subcategory ? ` → ${esc(raw.subcategory)}` : ''} · ${raw.type === 'income' ? ac('revenu') : ac('dépense')}</p>` : ''}${source.sourceType === 'position' ? list(source.history || [], source.originalCurrency) : ''}${source.sourceType === 'debt' ? `<h4>${ac("Historique du capital")}</h4><p>${esc(source.openingDate)} ${ac("· départ")} ${amount(Number(source.openingAmount),source.originalCurrency)}</p>${(source.history || []).map(h => `<p>${esc(h.date)} · ${esc(h.label || h.reason)} · ${amount(h.delta,source.originalCurrency)} ${ac("· restant")} ${amount(h.balance,source.originalCurrency)}</p>`).join('')}` : ''}<details><summary>${ac("Traçabilité")}</summary><p>${ac("Source :")} ${esc(source.sourceId)}</p><p>${ac("Calcul :")} ${esc(source.id)}</p></details>${source.sourceType === 'transaction' ? button(ac('Ouvrir la transaction'), `data-ac-transaction="${esc(source.sourceId)}"`) : button(fromPatrimoine ? ac('Ouvrir Patrimoine') : ac('Ouvrir les comptes'), `data-ac-open="${fromPatrimoine ? 'assets' : source.sourceType === 'trip' ? 'trip' : source.sourceType === 'wallet' ? 'dashboard' : 'accounting'}"`)}</section>`;
-  } else if (ui.tab === 'summary') content = summary(report, previous);
+  } else if (ui.tab === 'summary') content = summary(report, previous, monthly);
   else if (ui.tab === 'result') content = resultView(report, previous);
   else if (ui.tab === 'balance') content = balanceView(report, settings, data);
   else if (ui.tab === 'settings') content = settingsView(report, data, settings);
   else if (ui.tab === 'chart') content = chartView(report);
-  else content = summary(report, previous);
+  else content = summary(report, previous, monthly);
   return `<div class="tb-accounting"><div class="tb-accounting-head"><div><span class="tb-accounting-kicker">${ac("📒 Finances personnelles")}</span><h2>${ac("Comptabilité")}</h2><p>${esc(scopeName)} ${ac("· vue de gestion personnelle · consolidation FX")}</p></div>${button(ac('Actualiser'), 'data-ac-refresh')}</div><form id="tb-accounting-period" class="tb-accounting-filters"><label>${ac("Du")}<input type="date" name="start" required value="${esc(report.start)}"></label><label>${ac("Au")}<input type="date" name="end" required value="${esc(report.end)}"></label><label>${ac("Devise de présentation")}<select name="currency">${currencies.map(c => `<option${c === report.currency ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label>${ac("Affichage")}<select name="mode"><option value="consolidated"${report.mode !== 'native' ? ' selected' : ''}>${ac("Consolidé (FX)")}</option><option value="native"${report.mode === 'native' ? ' selected' : ''}>${ac("Devise seule")}</option></select></label><button class="btn" type="submit">${ac("Appliquer")}</button></form><p class="tb-accounting-muted">${ac("Résultat budgétaire :")} ${esc(report.start)} → ${esc(report.end)} ${ac("· Bilan :")} ${esc(report.today)} · ${report.mode === 'native' ? ac('devise seule, sans conversion') : `${ac("toutes les devises consolidées en")} ${esc(report.currency)} ${ac("· taux FX datés")}`}</p><nav class="tb-accounting-tabs" aria-label="${ac("Vues comptables")}">${Object.entries(tabs).map(([key, label]) => button(label, `data-ac-tab="${key}" aria-pressed="${key === ui.tab}"`)).join('')}</nav><div role="status" class="tb-accounting-status">${esc(ac(status))}</div>${report.warnings.length ? `<details class="tb-accounting-notice"><summary>${report.warnings.length} ${ac("point(s) à vérifier · chiffres provisoires")}</summary><ul>${report.warnings.map(w => `<li>${esc(ac(w))}</li>`).join('')}</ul></details>` : ''}<main class="tb-accounting-content">${content}</main></div>`;
 }

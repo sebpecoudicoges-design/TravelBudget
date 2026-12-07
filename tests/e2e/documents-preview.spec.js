@@ -66,10 +66,32 @@ for (const [width, dark, native] of [[1440, false, false], [390, true, false], [
     const library = page.locator('#documents-root');
     const info = library.getByRole('button', { name: 'Infos', exact: true });
     await expect(info).toBeVisible();
-    await info.evaluate(el => el.dataset.testOriginalNode = 'yes');
     const listCalls = () => calls.filter(call => /\/rest\/v1\/(documents|document_folders)$/.test(call.path)).length;
     const requestsBeforeInfo = listCalls();
     expect(loadedPdfVendor).toHaveLength(0);
+
+    const search = library.locator('#tb-doc-search');
+    const resultCount = library.locator('#tb-doc-result-count');
+    await search.click();
+    await search.pressSequentially('Exemple');
+    await expect(search).toHaveValue('Exemple');
+    await expect(search).toBeFocused();
+    await expect(info).toBeVisible();
+    await search.press('Home');
+    await page.keyboard.type('x');
+    await expect(search).toHaveValue('xExemple');
+    await expect(search).toBeFocused();
+    await expect(resultCount).toHaveText('0');
+    await expect(info).toHaveCount(0);
+    await page.keyboard.press('Backspace');
+    await expect(search).toHaveValue('Exemple');
+    await expect(resultCount).toHaveText('1');
+    await expect(info).toBeVisible();
+    await search.fill('');
+    await expect(info).toBeVisible();
+    expect(listCalls()).toBe(requestsBeforeInfo);
+
+    await info.evaluate(el => el.dataset.testOriginalNode = 'yes');
     await info.click();
     await expect(page.locator('#tb-doc-info-notes')).toBeVisible();
     await expect(info).toHaveAttribute('data-test-original-node', 'yes');

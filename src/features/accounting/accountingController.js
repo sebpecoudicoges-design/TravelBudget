@@ -2,6 +2,7 @@ import { advanceSettings, depositMatcher, positionLedger, assetRattachements } f
 import { debtLedger, repaymentEligible, debtOriginEligible, matchesOperationSearch } from './accountingDebts.js';
 import { buildAccountingReport, validDate } from './accountingRules.js';
 import { loadAccountingData, readSettings, saveSettings } from './accountingData.js';
+import { accountingMonthRanges, buildAccountingMonthly } from './accountingMonthly.js';
 import { ac, renderAccounting } from './accountingView.js';
 import { loadAccountingFx } from './accountingFx.js';
 import { needsAccountingTransaction, accountingFxDate } from './accountingRecognition.js';
@@ -11,6 +12,8 @@ import './accounting.css';
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
 const priorYear = value => { const [y, m, d] = value.split('-').map(Number); const day = Math.min(d, new Date(Date.UTC(y - 1, m, 0)).getUTCDate()); return `${y - 1}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`; };
 
+const comparisonRange = ({ start, end }, today) => ({ start: priorYear(start), end: priorYear(start <= today && end > today ? today : end) });
+
 export function installAccountingRuntime(win = window) {
   if (win.renderAccounting) return;
   let generation = 0, scope = '', data = null, settings = {}, settingsRaw, ui = null, status = '', pending = false;
@@ -18,7 +21,7 @@ export function installAccountingRuntime(win = window) {
   const root = () => win.document.getElementById('accounting-root');
   const identity = () => `${win.sbUser?.id || ''}|${win.state?.activeTravelId || ''}`;
   function reset() { generation += 1; fxRequest?.abort(); scope = ''; data = null; settings = {}; ui = null; pending = false; status = ''; if (root()) root().replaceChildren(); }
-  async function prepareFx() {
+  async function prepareFx(focusMonth) {
     fxRequest?.abort();
     const request = new AbortController(); fxRequest = request;
     const snapshot = data, currentScope = scope;
@@ -26,7 +29,9 @@ export function installAccountingRuntime(win = window) {
     const inScope = r => !(r.travel_id || r.travelId) || String(r.travel_id || r.travelId) === String(win.state.activeTravelId);
     const assets = data.assets.filter(inScope);
     const depositRows = data.transactions.filter(depositMatcher(settings));
-    const transactions = data.transactions.filter(t => needsAccountingTransaction(t, ui.start, ui.end, today) || needsAccountingTransaction(t, priorYear(ui.start), priorYear(ui.end), today));
+    const chartStart = accountingMonthRanges(today)[0]?.start;
+    const compared = comparisonRange(ui, today);
+    const transactions = data.transactions.filter(t => needsAccountingTransaction(t, ui.start, ui.end, today) || needsAccountingTransaction(t, compared.start, compared.end, today) || (chartStart && needsAccountingTransaction(t, chartStart, today, today)));
     const tripFxRows = data.tripRate && /^[A-Z]{3}$/.test(data.tripCurrency || '') && data.tripBalances?.length
       ? [{ currency: data.tripCurrency }] : data.tripBalances || [];
     const rows = [...transactions, ...depositRows, ...data.wallets, ...assets, ...tripFxRows, ...(data.financialPortfolio || [])];
@@ -35,6 +40,7 @@ export function installAccountingRuntime(win = window) {
     const fx = await loadAccountingFx({ currencies: ui.mode === 'native' ? [] : [...rows.map(r => r.currency), ...Object.keys(settings.balances || {}), ...(settings.debts || []).map(d => d.currency), ...(settings.positions || []).map(p => p.currency)], target: ui.currency, dates, today, offline: win.tbIsOfflineMode?.() === true, manualRates: snapshot.manualRates || {}, signal: request.signal });
     if (request.signal.aborted || identity() !== currentScope || data !== snapshot) return;
     data.fx = fx; draw();
+    if (focusMonth) root()?.querySelector(`[data-ac-month="${focusMonth}"]`)?.focus();
   }
   function draw() {
     if (!root() || !data || !ui || identity() !== scope) return;
@@ -42,8 +48,9 @@ export function installAccountingRuntime(win = window) {
     const currencies = [...new Set([ui.currency, ...(settings.debts || []), ...(data.transactions || []), ...(data.wallets || []), ...(data.tripBalances || []), ...(data.financialPortfolio || []), ...(data.assets || [])].map(r => typeof r === 'string' ? r : r.currency).filter(Boolean).map(c => String(c).toUpperCase()))].sort();
     const options = { ...ui, settings, today, travelId: win.state.activeTravelId };
     const report = buildAccountingReport(data, options);
-    const previous = buildAccountingReport(data, { ...options, start: priorYear(ui.start), end: priorYear(ui.end) });
-    root().innerHTML = renderAccounting({ report, previous, data, settings, ui, currencies, status, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || ac('Voyage actif') });
+    const previous = buildAccountingReport(data, { ...options, ...comparisonRange(ui, today) });
+    const monthly = ui.tab === 'summary' && !ui.source ? buildAccountingMonthly(data, options) : [];
+    root().innerHTML = renderAccounting({ report, previous, monthly, data, settings, ui, currencies, status, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || ac('Voyage actif') });
     if (ui.dialog) win.document.getElementById(ui.dialog)?.showModal();
   }
   async function refresh() {
@@ -153,6 +160,14 @@ export function installAccountingRuntime(win = window) {
     }
     if (button.dataset.acUnlinkDebt) {
       persistDebts((settings.debts || []).map(d => d.id === button.dataset.acUnlinkDebt ? { ...d, detachedRepayments: [...(d.detachedRepayments || []), ...d.repayments.filter(p => String(p.transactionId) === button.dataset.acUnlinkTx).map(p => ({ ...p, detachedAt: new Date().toISOString() }))], repayments: d.repayments.filter(p => String(p.transactionId) !== button.dataset.acUnlinkTx) } : d)); return;
+    }
+    if (button.dataset.acMonth && ui.tab === 'summary' && data) {
+      const month = accountingMonthRanges(data.asOf || localToday()).find(m => m.key === button.dataset.acMonth);
+      if (month && (ui.start !== month.start || ui.end !== month.end)) {
+        ui.start = month.start; ui.end = month.end; ui.source = null;
+        prepareFx(month.key);
+      }
+      return;
     }
     if (button.dataset.acTab) { ui.tab = button.dataset.acTab; ui.source = null; draw(); root().querySelector(`.tb-accounting-tabs [data-ac-tab="${ui.tab}"]`)?.focus(); }
     else if (button.dataset.acSource) { ui.source = button.dataset.acSource; draw(); root().querySelector('#tb-accounting-detail')?.focus(); }

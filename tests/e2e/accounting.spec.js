@@ -266,6 +266,7 @@ test('one-time enrichment preserves user classification and shows signed subtota
     window.fixture.transactions.push({ ...window.fixture.transactions[1], id: 'refund', amount: -500 });
   });
   await page.locator('[data-ac-refresh]').click();
+  await page.locator('.tb-accounting-extra > summary').click();
   await expect(page.getByRole('region', { name: 'Indicateurs de performance' })).toBeVisible();
   await expect(page.locator('.tb-accounting-kpi').nth(2)).not.toContainText('Non disponible');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tb-accounting-v1:user-a:trip-a')));
@@ -737,4 +738,22 @@ test('shows an Australian car’s historical amortization in Compta from another
   await expect(page.getByText('681120 · Dotations aux amortissements', { exact: true })).not.toContainText('125,00');
   await page.locator('.tb-accounting-tabs [data-ac-tab="balance"]').click();
   await expect(page.locator('.tb-accounting-content')).not.toContainText('Toyota de test');
+});
+
+test('monthly view changes the accounting period, not the current cash or net worth', async ({ page }) => {
+  await setup(page, 390, 'dark');
+  const summary = page.locator('.tb-accounting-kpis--three').first();
+  const snapshots = await summary.locator('.tb-accounting-kpi strong').allTextContents();
+  await expect(page.locator('[data-ac-month]')).toHaveCount(6);
+  await page.locator('[data-ac-month="2025-12"]').click();
+  await expect(page.locator('[name="start"]')).toHaveValue('2025-12-01');
+  await expect(page.locator('[name="end"]')).toHaveValue('2025-12-31');
+  await expect(page.locator('[data-ac-month="2025-12"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-ac-month="2025-12"]')).toBeFocused();
+  const switched = await summary.locator('.tb-accounting-kpi strong').allTextContents();
+  expect(switched[0]).not.toBe(snapshots[0]);
+  expect(switched.slice(1)).toEqual(snapshots.slice(1));
+  await page.locator('.tb-accounting-tabs [data-ac-tab="result"]').click();
+  await expect(page.locator('[name="start"]')).toHaveValue('2025-12-01');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -204,7 +204,7 @@ export function renderDocumentMain({
       <div>
         <strong>${esc(title)}</strong>
         <div class="muted" style="font-size:12px;">
-          ${esc(documentCount)} document(s)
+          <span id="tb-doc-result-count">${esc(documentCount)}</span> document(s)
         </div>
       </div>
 
@@ -275,6 +275,20 @@ export function renderDocumentMain({
     ` : ''}
 
     ${uploading ? `<div class="tb-doc-uploading">${esc(uploading)}</div>` : ''}
+    <div id="tb-doc-results">${renderDocumentResults({ loading, error, documentCount, documentCards, esc, tr, atxt })}</div>
+  </div>`;
+}
+
+export function renderDocumentResults({
+  loading = false,
+  error = '',
+  documentCount = 0,
+  documentCards = '',
+  esc = defaultEsc,
+  tr = defaultText,
+  atxt = (fr, en) => fr || en || '',
+}) {
+  return `
     ${loading ? `<div class="tb-doc-empty">${esc(tr('documents.loading'))}</div>` : ''}
 
     ${error ? `
@@ -295,8 +309,7 @@ export function renderDocumentMain({
 
     ${(!loading && !error && documentCount)
       ? `<div class="tb-doc-grid">${documentCards}</div>`
-      : ''}
-  </div>`;
+      : ''}`;
 }
 
 export function renderDocumentShell({

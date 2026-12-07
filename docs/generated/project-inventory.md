@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `c92f18794ee7ab65348de08e036ce39ea93fcf73`
-> Empreinte du snapshot : `1f27f940bf900aa4deb6b8e61dce1f93d620b5c0d19abcb50773ed94988005ec`
-> Généré le : `2026-12-07T02:32:23.869Z`
+> Commit analysé : `f929a07b8dcca8ac8cf434da7c18a13898c549bf`
+> Empreinte du snapshot : `bff1649c14fd03e7ed973e02aa78ed637dfc04335ddd3f89201e94935b4a0208`
+> Généré le : `2026-12-07T05:27:31.579Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,8 +16,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 74 |
-| Fichiers de tests | 259 |
+| Modules features | 75 |
+| Fichiers de tests | 262 |
 | Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -259,6 +259,7 @@ Modules :
 - `src/features/accounting/accountingFx.js`
 - `src/features/accounting/accountingIndicators.js`
 - `src/features/accounting/accountingMapping.js`
+- `src/features/accounting/accountingMonthly.js`
 - `src/features/accounting/accountingPositions.js`
 - `src/features/accounting/accountingRecognition.js`
 - `src/features/accounting/accountingRestorePreview.js`
@@ -564,6 +565,7 @@ Modules :
 - `tests/e2e/wallet-period-projection.spec.js`
 - `tests/e2e/web-analysis-release.spec.js`
 - `tests/e2e/whats-left-brand.spec.js`
+- `tests/features/accounting/accountingBalanceView.test.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`
 - `tests/features/accounting/accountingData.test.js`
 - `tests/features/accounting/accountingDebts.test.js`
@@ -571,10 +573,12 @@ Modules :
 - `tests/features/accounting/accountingIndicators.test.js`
 - `tests/features/accounting/accountingInvestmentNet.test.js`
 - `tests/features/accounting/accountingMapping.test.js`
+- `tests/features/accounting/accountingMonthly.test.js`
 - `tests/features/accounting/accountingPositions.test.js`
 - `tests/features/accounting/accountingRecognition.test.js`
 - `tests/features/accounting/accountingRestoreContract.test.js`
 - `tests/features/accounting/accountingRestorePreview.test.js`
+- `tests/features/accounting/accountingResultView.test.js`
 - `tests/features/accounting/accountingRules.test.js`
 - `tests/features/analysis/analysisCashBreakdown.test.js`
 - `tests/features/analysis/analysisChartOptions.test.js`
