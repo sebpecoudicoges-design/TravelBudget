@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
   "commit": "641884aee64035cebca76f5ed15bfa8f22dac9c5",
-  "snapshotFingerprint": "9c5037e2dd09dc05e5c05a650b5543dc475d7e170f855c43514c90e352efc51c",
-  "generatedAt": "2026-12-08T09:21:27.543Z",
+  "snapshotFingerprint": "97024db25213cd2a475b22b8bf47283140a40a7dcd949d2cbd5401860a4a0683",
+  "generatedAt": "2026-12-08T09:18:55.677Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -417,8 +417,6 @@
     "tests/e2e/wallet-layout.spec.js",
     "tests/e2e/wallet-period-projection.spec.js",
     "tests/e2e/web-analysis-release.spec.js",
-    "tests/e2e/web-visual-help-partage.spec.js",
-    "tests/e2e/web-visual-refresh.spec.js",
     "tests/e2e/whats-left-brand.spec.js",
     "tests/features/accounting/accountingBalanceView.test.js",
     "tests/features/accounting/accountingChargeRegression.test.js",
@@ -678,8 +676,6 @@
     "tests/e2e/wallet-layout.spec.js",
     "tests/e2e/wallet-period-projection.spec.js",
     "tests/e2e/web-analysis-release.spec.js",
-    "tests/e2e/web-visual-help-partage.spec.js",
-    "tests/e2e/web-visual-refresh.spec.js",
     "tests/e2e/whats-left-brand.spec.js"
   ],
   "supabaseMigrations": [
