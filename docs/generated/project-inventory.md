@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
 > Commit analysé : `641884aee64035cebca76f5ed15bfa8f22dac9c5`
-> Empreinte du snapshot : `97024db25213cd2a475b22b8bf47283140a40a7dcd949d2cbd5401860a4a0683`
-> Généré le : `2026-12-08T09:18:55.677Z`
+> Empreinte du snapshot : `9c5037e2dd09dc05e5c05a650b5543dc475d7e170f855c43514c90e352efc51c`
+> Généré le : `2026-12-08T09:21:27.543Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 75 |
-| Fichiers de tests | 262 |
+| Fichiers de tests | 264 |
 | Migrations Supabase | 191 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -444,6 +444,8 @@ Modules :
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
 - `tests/e2e/web-analysis-release.spec.js`
+- `tests/e2e/web-visual-help-partage.spec.js`
+- `tests/e2e/web-visual-refresh.spec.js`
 - `tests/e2e/whats-left-brand.spec.js`
 
 ### Tous les fichiers de tests
@@ -564,6 +566,8 @@ Modules :
 - `tests/e2e/wallet-layout.spec.js`
 - `tests/e2e/wallet-period-projection.spec.js`
 - `tests/e2e/web-analysis-release.spec.js`
+- `tests/e2e/web-visual-help-partage.spec.js`
+- `tests/e2e/web-visual-refresh.spec.js`
 - `tests/e2e/whats-left-brand.spec.js`
 - `tests/features/accounting/accountingBalanceView.test.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`

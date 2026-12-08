@@ -1,5 +1,6 @@
 import './app/bridge.js';
 import './ui/premium-theme.css';
+import './ui/web-visual-refresh.css';
 import './features/testing/testCampaign.css';
 import { registerPwa } from './app/pwa.js';
 import { createRetryableLoader } from './app/retryableLoader.js';
@@ -41,6 +42,12 @@ const deferredModules = createModuleRegistry({
   tripPayerDecisionInbox: ['/src/features/trip/payerDecisionInbox.js', () => import('./features/trip/payerDecisionInbox.js')],
   accountingController: ['/src/features/accounting/accountingController.js', () => import('./features/accounting/accountingController.js')],
 }, { origin: window.location.origin });
+
+// Web-only visual layer. The classic URL switches off this CSS without writing
+// preferences or touching accounts, data, staged transactions or service calls.
+const showWebVisualRefresh = !window.Capacitor?.isNativePlatform?.()
+  && new URLSearchParams(window.location.search).get('ui') !== 'classic';
+window.document.documentElement.classList.toggle('wl-visual-refresh', showWebVisualRefresh);
 
 installGlobalFeedback();
 

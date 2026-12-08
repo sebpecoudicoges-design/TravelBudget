@@ -857,6 +857,7 @@
       rangePreset: filters.rangePreset,
       openGroups: filters.openGroups || [],
       feedback: filters.feedback,
+      visualRefresh: document.documentElement.classList.contains("wl-visual-refresh"),
       helpers: {
         frequencyLabel: _rrFreqLabel,
         lifecycle: window.tbSubscriptionLifecycleAvailable === true,

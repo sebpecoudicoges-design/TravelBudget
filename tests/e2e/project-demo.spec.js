@@ -265,10 +265,10 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/projet.html');
     const language = page.locator('#project-language');
-    await language.selectOption({ label: 'Español' });
+    await language.selectOption('es');
     await expect(page).toHaveURL(/lang=es/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await expect(page.getByRole('heading', { name: 'Mantén tu presupuesto de viaje bajo control.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ten claro cuánto te queda.' })).toBeVisible();
     await expect(language).toHaveValue('es');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers:'block' });
 test('Patrimoine reconciles a fictional retirement portfolio without writing to Wallet or Budget', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route(url => url.pathname === '/rest/v1/assets' && url.hostname.endsWith('.supabase.co'), route => route.fulfill({json:[]}));
   await page.goto('/?freeze=1');

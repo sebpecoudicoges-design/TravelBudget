@@ -50,21 +50,23 @@ describe('public project page visual contract', () => {
     expect(styles).not.toContain('.checklist-item');
   });
 
-  it('keeps the redesigned first fold compact, bilingual and mobile-safe', () => {
+  it('keeps the redesigned first fold compact, trilingual and mobile-safe', () => {
     const page = read('public/projet.html');
     const styles = read('public/project-enhancements.css');
 
-    expect(page).toContain('Garde le cap sur ton budget de voyage.');
-    expect(page).toContain('Stay on top of your travel budget.');
+    expect(page).toContain('Garde le cap sur ton budget.');
+    expect(page).toContain('Know what’s left.');
+    expect(page).toContain('Ten claro cuánto te queda.');
     expect(page).toContain('class="tb-product-shot"');
     expect(page).toContain('class="btn primary web-cta" href="/"');
     expect(page).toContain('href="/" data-i18n="landing.web"');
-    expect(page).toContain('<option value="fr" lang="fr">Français</option>');
-    expect(page).toContain('<option value="en" lang="en">English</option>');
-    expect(page).toContain('<option value="es" lang="es">Español</option>');
+    expect(page).toContain('<option value="fr" lang="fr">🇫🇷 Français</option>');
+    expect(page).toContain('<option value="en" lang="en">🇬🇧 English</option>');
+    expect(page).toContain('<option value="es" lang="es">🇪🇸 Español</option>');
     expect(read('public/project-alpha.css')).toContain('.nav-actions > .web-cta');
     expect(page).toContain('data-i18n="status.release"');
     expect(page).toContain('id="alpha-fermee"');
+    expect(page).toMatch(/name="travelbudget-alpha" method="POST" action="\/alpha-demande-recue" data-netlify="true"/);
     expect(page).toContain('id="project-journal"');
     expect(page).not.toContain('class="metrics"');
     expect(page).not.toContain('class="trust-strip"');
