@@ -43,6 +43,13 @@ export function estimateWithdrawal(currentCents, terms) {
   return { tax, net:currentCents-tax };
 }
 
+export function portfolioNetValues(entries, day = localDay()) {
+  return entries.filter(e => e.opening.date <= day).map(e => {
+    const gross = summarizeEnvelope(e, day).current;
+    return { currency: e.currency, amount: (estimateWithdrawal(gross, e.withdrawal)?.net ?? gross) / 100 };
+  });
+}
+
 const transactionCurrency = tx => String(tx?.currency || '').toUpperCase();
 export const safeWalletLink = (tx, kind, currency, day) => tx && tx.id && !!(tx.walletId ?? tx.wallet_id)
   && (tx.payNow ?? tx.pay_now ?? true) === true && (tx.outOfBudget ?? tx.out_of_budget ?? false) === true

@@ -1,4 +1,4 @@
-import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal } from './portfolioRules.js';
+import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal, portfolioNetValues } from './portfolioRules.js';
 import { installPortfolioHistory } from './portfolioHistory.js';
 import { readPortfolio, savePortfolio } from './portfolioData.js';
 
@@ -30,6 +30,8 @@ export function installPortfolio(win) {
   const txs = () => win.state?.transactions || [];
   const legacyAssets = () => win.state?.assets || [];
   win.tbPortfolioReclassifies = asset => uid() === owner && !!current && isReclassifiedAsset(asset,current.entries,owner,localDay());
+  win.tbPortfolioNetValues = () => uid() === owner && current ? portfolioNetValues(current.entries) : null;
+  const refreshTotals = () => win.dispatchEvent(new win.Event('tb:portfolio_totals_changed'));
   const repaintAssets = () => { if (!view.classList.contains('hidden')) void win.renderAssets?.('portfolio-reclassification'); };
   function addEnvelope(input) {
     const draft = newEnvelope(input);
@@ -94,6 +96,7 @@ export function installPortfolio(win) {
     for (const el of section.querySelectorAll('.tb-portfolio-chart')) win.tbAssetValueChart?.dispose(el);
   }
   function draw() {
+    refreshTotals();
     clearCharts();
     syncAdd();
     section.hidden = false;
@@ -206,6 +209,7 @@ export function installPortfolio(win) {
     if (dialog.open) dialog.close();
     clearCharts();
     section.replaceChildren();
+    refreshTotals();
     syncAdd();
     if (!view.classList.contains('hidden') && uid()) refresh();
   });

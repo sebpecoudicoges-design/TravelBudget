@@ -262,13 +262,21 @@ function showView(view, options) {
     if (typeof renderHelpFaq === "function") renderHelpFaq();
     else if (typeof window.tbLoadLegacyDomain === "function") {
       const root = document.getElementById("help-root");
-      if (root) root.innerHTML = `<div class="muted">Chargement aide...</div>`;
+      let status = root?.querySelector("[data-help-loading]");
+      if (root && !status) {
+        status = document.createElement("div");
+        status.className = "muted";
+        status.setAttribute("data-help-loading", "");
+        status.setAttribute("role", "status");
+        status.textContent = "Chargement aide...";
+        root.prepend(status);
+      }
       window.tbLoadLegacyDomain("help").then(() => {
         if ((window.activeView || activeView) === "help" && typeof window.renderHelpFaq === "function") window.renderHelpFaq("navigation:lazy");
       }).catch((e) => {
         console.error("[TB] Help lazy load failed", e);
         alert(`Aide indisponible : ${e?.message || e}`);
-      });
+      }).finally(() => status?.remove());
     }
   }
 }

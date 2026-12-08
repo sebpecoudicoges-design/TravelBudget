@@ -35,6 +35,16 @@ describe('Asset view helpers', () => {
     expect(html).toContain('AUD');
   });
 
+  it('adds net investments only to the personal total and does not show a partial result as complete', () => {
+    const summary = { totalOwned: 500, totalCurrent: 1000, totalDepreciation: 50, count: 1, currency: 'EUR' };
+    const money = (value, currency) => `${value} ${currency}`;
+    const html = renderPortfolioSummary({ summary, investments: 350, money });
+    expect(html).toMatch(/Ton patrimoine hors trésorerie<\/small>\s*<strong>850 EUR<\/strong>/);
+    expect(html).toMatch(/Valeur totale des biens<\/small>\s*<strong>1000 EUR<\/strong>/);
+    expect(renderPortfolioSummary({ summary, investments: null, money })).toContain('Non disponible');
+    expect(renderPortfolioSummary({ summary: { ...summary, missingCurrencies: ['AUD'] }, investments: 350, money })).not.toContain('850 EUR');
+  });
+
   it('renders an asset card with budget cost, owners, docs, events and actions', () => {
     const html = renderAssetCard({
       asset: {

@@ -288,13 +288,29 @@ function portfolioSummary(assets, owners){
   };
 }
 
-function portfolioSummaryHtml(assets, owners){
-  const s = portfolioSummary(assets, owners);
-  if (window.UI?.assetView?.renderPortfolioSummary) {
-    return window.UI.assetView.renderPortfolioSummary({ summary: s, money, tr, t: atxt, esc });
-  }
-  return "";
+function ownActiveAssets(data){
+  return data.assets.filter(a => a.status === 'active' && !window.UI?.assetView?.isPersonalAssetExit(
+    a, data.owners, data.events, window.sbUser?.id) && !window.tbPortfolioReclassifies?.(a));
 }
+let summaryScope;
+function updateAssetSummary(){
+  const host = document.querySelector('[data-tb-assets-totals]');
+  const { data, actor, travel } = summaryScope || {};
+  if (!host || !data || !window.UI?.assetView?.renderPortfolioSummary) return;
+  if (actor !== window.sbUser?.id || travel !== activeTravelId()) { host.replaceChildren(); return; }
+  const summary = portfolioSummary(ownActiveAssets(data), data.owners);
+  const values = data.demo ? null : window.tbPortfolioNetValues?.();
+  const missing = new Set(summary.missingCurrencies);
+  let total = Array.isArray(values) ? 0 : null;
+  const rates = window.fxGetEurRates?.();
+  for (const { currency, amount } of values || []) {
+    const converted = currency === summary.currency ? amount : window.fxConvert?.(amount, currency, summary.currency, rates);
+    if (!Number.isFinite(converted)) { missing.add(currency); total = null; }
+    else if (total !== null) total += converted;
+  }
+  host.innerHTML = window.UI.assetView.renderPortfolioSummary({ summary: { ...summary, missingCurrencies: [...missing] }, investments: total, money, tr, t: atxt, esc });
+}
+window.addEventListener('tb:portfolio_totals_changed', updateAssetSummary);
   function card(asset, owners){
     const core = window.TBAssetsCore;
     if(window.UI?.assetView?.renderAssetCard){
@@ -1248,17 +1264,19 @@ async function addDocumentToAsset(assetId){
 @media(max-width:600px){.tb-asset-action-group{align-items:stretch}.tb-asset-action-group>span{flex-basis:100%;min-width:0}.tb-asset-action-group button{min-height:40px}.tb-asset-movement-row{flex-direction:column}.tb-asset-movement-actions{justify-content:flex-start;min-width:0}.tb-asset-doc-row{align-items:stretch;flex-direction:column}.tb-asset-doc-row>div:last-child{justify-content:flex-start}}
   `; document.head.appendChild(st); }
 
-  async function renderAssets(reason){ styles(); bindOnce(); const root = document.getElementById('assets-root') || document.getElementById('view-assets'); if(!root) return; if(!root.firstElementChild) root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(tr('common.loading'))}</p></div></div></div>`; const data = await loadAssets(); const exited = a => window.UI?.assetView?.isPersonalAssetExit(a, data.owners, data.events, window.sbUser?.id);
+  async function renderAssets(reason){ styles(); bindOnce(); const root = document.getElementById('assets-root') || document.getElementById('view-assets'); if(!root) return; if(!root.firstElementChild) root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(tr('common.loading'))}</p></div></div></div>`; const actor = window.sbUser?.id, travel = activeTravelId(); const data = await loadAssets();
+if (actor !== window.sbUser?.id || travel !== activeTravelId()) return;
+const exited = a => window.UI?.assetView?.isPersonalAssetExit(a, data.owners, data.events, window.sbUser?.id);
 const active = data.assets.filter(a=>a.status === 'active' && !exited(a));
 const linked = active.filter(a=>window.tbPortfolioReclassifies?.(a));
-const linkedIds = new Set(linked.map(a=>a.id));
-const current = active.filter(a=>!linkedIds.has(a.id));
+const current = ownActiveAssets(data);
 const sold = data.assets.filter(a=>a.status === 'sold' || a.status === 'active' && exited(a));
-const summary = current.length ? `<p class="tb-assets-summary-scope">${esc(atxt('Totaux des biens et immobilisations, hors placements financiers','Property and fixed asset totals, excluding financial investments'))}</p>${portfolioSummaryHtml(current, data.owners)}` : '';
+summaryScope = { data, actor, travel };
 const portfolio = document.getElementById('tb-financial-portfolio');
 for (const el of root.querySelectorAll('.tb-asset-chart[id^="asset-chart-"]')) disposeValueChart(el);
-const content = `${summary}<div class="tb-assets-grid" data-tb-unified-assets>${current.map(a=>card(a,data.owners)).join('')}</div>${current.length ? '' : emptyState()}${linked.length ? `<details data-tb-reclassified-assets><summary>${esc(atxt('Anciennes fiches reclassées','Previous reclassified records'))} (${linked.length})</summary><div class="tb-assets-grid">${linked.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}${sold.length ? `<details data-tb-asset-sales><summary>${esc(atxt('Historique des ventes','Sale history'))} (${sold.length})</summary><div class="tb-assets-grid">${sold.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}`; const buildLabel = window.TB_BUILD_LABEL || 'V9'; root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(atxt('Suis tes biens, immobilisations et placements financiers hors trésorerie.','Track property, fixed assets and non-cash investments.'))} ${data.demo ? esc(tr('assets.demo_hint')) : ''}</p></div><div class="tb-assets-actions"><button class="tb-asset-add-btn" type="button" data-tb-asset-open>${esc(atxt('+ Ajouter un bien','+ Add property'))}</button><button class="tb-asset-add-btn" type="button" data-portfolio-open="new" disabled>${esc(atxt('+ Ajouter un placement','+ Add investment'))}</button><div class="tb-assets-badge">${esc(buildLabel)} · Assets</div></div></div>${content}</div>`;
+const content = `<div data-tb-assets-totals></div><div class="tb-assets-grid" data-tb-unified-assets>${current.map(a=>card(a,data.owners)).join('')}</div>${current.length ? '' : emptyState()}${linked.length ? `<details data-tb-reclassified-assets><summary>${esc(atxt('Anciennes fiches reclassées','Previous reclassified records'))} (${linked.length})</summary><div class="tb-assets-grid">${linked.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}${sold.length ? `<details data-tb-asset-sales><summary>${esc(atxt('Historique des ventes','Sale history'))} (${sold.length})</summary><div class="tb-assets-grid">${sold.map(a=>card(a,data.owners)).join('')}</div></details>` : ''}`; const buildLabel = window.TB_BUILD_LABEL || 'V9'; root.innerHTML = `<div class="tb-assets-shell"><div class="tb-assets-head"><div><h3>${esc(atxt('Patrimoine','Assets'))}</h3><p>${esc(atxt('Suis tes biens, immobilisations et placements financiers hors trésorerie.','Track property, fixed assets and non-cash investments.'))} ${data.demo ? esc(tr('assets.demo_hint')) : ''}</p></div><div class="tb-assets-actions"><button class="tb-asset-add-btn" type="button" data-tb-asset-open>${esc(atxt('+ Ajouter un bien','+ Add property'))}</button><button class="tb-asset-add-btn" type="button" data-portfolio-open="new" disabled>${esc(atxt('+ Ajouter un placement','+ Add investment'))}</button><div class="tb-assets-badge">${esc(buildLabel)} · Assets</div></div></div>${content}</div>`;
 if (portfolio) root.querySelector('[data-tb-unified-assets]')?.append(portfolio);
+updateAssetSummary();
 window.dispatchEvent(new Event('tb:assets_grid_ready'));
 if(!data.empty) setTimeout(()=>renderCharts(current),0); }
   window.renderAssets = renderAssets;

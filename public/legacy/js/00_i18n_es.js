@@ -1124,6 +1124,11 @@
     return window.tbT("wallet.error." + key);
   }});
   const assetCopy = Object.freeze({
+    "Your assets excluding cash": "Tu patrimonio sin efectivo",
+    "Your share of budget property": "Tu parte de los bienes del presupuesto",
+    "Investments (net when configured)": "Inversiones (netas si se configuró la retención)",
+    "Total property value": "Valor total de los bienes",
+    "The consolidated total cannot be calculated.": "No se puede calcular el total consolidado.",
     "Financial investment": "Inversión financiera",
     "Estimated net withdrawal": "Importe neto estimado al retirar",
     "Current gross balance": "Saldo bruto actual",

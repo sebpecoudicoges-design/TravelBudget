@@ -12,6 +12,7 @@ function defaultEsc(value) {
 
 export function renderPortfolioSummary({
   summary = {},
+  investments,
   money,
   tr,
   t,
@@ -22,13 +23,22 @@ export function renderPortfolioSummary({
   const lang = typeof t === 'function' ? t : (fr) => fr;
   const currency = summary.currency || 'EUR';
   const missing = Array.isArray(summary.missingCurrencies) ? summary.missingCurrencies : [];
+  const consolidated = investments !== undefined;
+  const unavailable = lang('Non disponible', 'Unavailable');
+  const combined = Number.isFinite(investments) && Number.isFinite(summary.totalOwned) && !missing.length
+    ? fmt(summary.totalOwned + investments, currency) : unavailable;
   return `<div class="tb-assets-summary">
     <div class="tb-assets-summary-card primary">
-      <small>${esc(translate('assets.summary.your_total'))}</small>
-      <strong>${esc(fmt(summary.totalOwned, currency))}</strong>
+      <small>${esc(consolidated ? lang('Ton patrimoine hors trésorerie', 'Your assets excluding cash') : translate('assets.summary.your_total'))}</small>
+      <strong>${esc(consolidated ? combined : fmt(summary.totalOwned, currency))}</strong>
     </div>
+    ${consolidated ? `<div class="tb-assets-summary-card">
+      <small>${esc(lang('Ta part des biens du budget', 'Your share of budget property'))}</small><strong>${esc(fmt(summary.totalOwned, currency))}</strong>
+    </div><div class="tb-assets-summary-card">
+      <small>${esc(lang('Placements financiers (nets si renseignés)', 'Investments (net when configured)'))}</small><strong>${esc(Number.isFinite(investments) ? fmt(investments, currency) : unavailable)}</strong>
+    </div>` : ''}
     <div class="tb-assets-summary-card">
-      <small>${esc(translate('assets.summary.total_assets'))}</small>
+      <small>${esc(consolidated ? lang('Valeur totale des biens', 'Total property value') : translate('assets.summary.total_assets'))}</small>
       <strong>${esc(fmt(summary.totalCurrent, currency))}</strong>
     </div>
     <div class="tb-assets-summary-card">
@@ -39,7 +49,7 @@ export function renderPortfolioSummary({
       <small>${esc(translate('assets.summary.active_assets'))}</small>
       <strong>${esc(summary.count || 0)}</strong>
     </div>
-    ${missing.length ? `<div class="tb-assets-summary-note">${esc(lang('Conversion manquante pour : ', 'Missing conversion for: '))}${esc(missing.join(', '))}. ${esc(lang('Ces assets ne sont pas inclus dans les totaux.', 'These assets are not included in totals.'))}</div>` : ''}
+    ${missing.length ? `<div class="tb-assets-summary-note">${esc(lang('Conversion manquante pour : ', 'Missing conversion for: '))}${esc(missing.join(', '))}. ${esc(lang('Le total consolidé ne peut pas être calculé.', 'The consolidated total cannot be calculated.'))}</div>` : ''}
   </div>`;
 }
 

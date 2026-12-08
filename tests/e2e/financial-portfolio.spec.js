@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test.use({ serviceWorkers:'block' });
 test('Patrimoine reconciles a fictional retirement portfolio without writing to Wallet or Budget', async ({ page }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route(url => url.pathname === '/rest/v1/assets' && url.hostname.endsWith('.supabase.co'), route => route.fulfill({json:[]}));
   await page.goto('/?freeze=1');
   await page.waitForFunction(() => window.__tbBootReady && window.__TB_BOOT_COMPLETED__);
   await page.evaluate(() => {
@@ -40,6 +41,8 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
     document.body.classList.remove('tb-auth-visible');
   });
   const panel = page.locator('#tb-financial-portfolio');
+  const combined = page.locator('[data-tb-assets-totals] .tb-assets-summary-card.primary');
+  await expect(combined).toContainText('Ton patrimoine hors trésorerie');
   await expect(page.locator('#tb-patrimoine #tb-financial-portfolio')).toHaveCount(1);
   await expect(page.locator('#tb-patrimoine #assets-root')).toHaveCount(1);
   await page.getByRole('button',{name:'Ajouter un placement'}).click();
@@ -52,6 +55,7 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   await creation.getByRole('button',{name:'Créer le placement'}).click();
   const card = panel.locator('article');
   await expect(card).toContainText('Rest Super fictif');
+  await expect(combined).toContainText(/2[\s,\u202f]?000(?:[.,]00)?\s*AUD/);
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('#assets-root [data-tb-unified-assets] .tb-financial-asset-card')).toContainText('Rest Super fictif');
   await expect(card.locator('form,details')).toHaveCount(0);
@@ -101,6 +105,7 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   await expect(dialog).not.toBeVisible();
   await expect(card.getByRole('button',{name:'Retrait et fiscalité'})).toBeFocused();
   await expect(card).toContainText('857,50');
+  await expect(combined).toContainText(/857[.,]50\s*AUD/);
   await expect(card.locator('.tb-asset-primary')).toContainText('Net estimé au retrait');
   await expect(card.locator('.tb-asset-primary')).toContainText('857,50');
   await expect(card.locator('.tb-asset-metrics').getByText('Solde brut actuel')).toBeVisible();
@@ -126,6 +131,19 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   if (widths.grid >= 700) expect(widths.card).toBeLessThan(widths.grid * 0.61);
   if (widths.screen <= 600) expect(widths.card).toBeGreaterThan(widths.grid - 3);
   expect(await page.evaluate(() => [...new Set(window.portfolioWrites)])).toEqual(['financial_portfolios']);
+  await page.evaluate(() => {
+    window.state.user.baseCurrency = 'EUR';
+    window.fxConvert = (amount, from, to) => from === 'AUD' && to === 'EUR' ? amount * 0.5 : null;
+    window.applyTheme('dark');
+    window.dispatchEvent(new Event('tb:portfolio_totals_changed'));
+  });
+  await expect(page.locator('body')).toHaveClass(/theme-dark/);
+  await expect(combined).toContainText(/428[.,]75\s*EUR/);
+  await page.evaluate(() => {
+    window.fxConvert = () => null;
+    window.dispatchEvent(new Event('tb:portfolio_totals_changed'));
+  });
+  await expect(combined).toContainText('Non disponible');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => { window.sbUser={id:'different-user'}; window.dispatchEvent(new Event('tb:auth_scope_changed')); });
   await expect(card).toHaveCount(0);
