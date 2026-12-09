@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 describe('transactions view extraction contract', () => {
   const main = fs.readFileSync('src/main.js', 'utf8');
@@ -39,6 +40,29 @@ describe('transactions view extraction contract', () => {
     expect(index).toContain('body.tb-capacitor-app[data-tb-view="transactions"] .tx-filters-card');
     expect(theme).toContain('body:not(.theme-dark) .tx-workspace-card');
     expect(theme).toContain('backdrop-filter: blur(14px)');
+  });
+
+  it('adds an exact original-currency amount without replacing advanced filters', () => {
+    for (const id of ['from','to','wallet','category','subcategory','type','pay','out','night','recurring','q','amount']) {
+      expect(index).toContain(`id="f-${id}"`);
+    }
+    expect(legacy).toContain('id="f-invoice"');
+    expect(legacy).toContain('Math.abs(Number(tx.amount)) !== amount');
+    expect(legacy).toContain("./transactions-ledger.css");
+    expect(fs.readFileSync('public/transactions-ledger.css', 'utf8')).toContain('#view-transactions');
+    const { parseTransactionAmountFilter, formatTransactionLedgerAmount } = vm.runInNewContext(
+      legacy + '\n({ parseTransactionAmountFilter, formatTransactionLedgerAmount })',
+      { window: {} },
+    );
+    expect(parseTransactionAmountFilter('12,50')).toBe(12.5);
+    expect(parseTransactionAmountFilter('12.50')).toBe(12.5);
+    expect(parseTransactionAmountFilter('−1 234,50')).toBe(1234.5);
+    expect(parseTransactionAmountFilter('0')).toBe(0);
+    expect(parseTransactionAmountFilter('')).toBeNull();
+    for (const raw of ['12abc','2,5.3','1e2','1 2','Infinity']) expect(parseTransactionAmountFilter(raw)).toBeNaN();
+    expect(formatTransactionLedgerAmount(12.5,'EUR','fr')).toBe('12,50 EUR');
+    expect(formatTransactionLedgerAmount(12.5,'AUD','en')).toBe('12.50 AUD');
+    expect(formatTransactionLedgerAmount(0.125,'EUR','fr')).toBe('0,125 EUR');
   });
 
   it('keeps bulk selection able to link or unlink a subscription atomically', () => {

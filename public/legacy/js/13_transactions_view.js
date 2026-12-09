@@ -401,6 +401,36 @@ try {
 
 function _txEl(id){ return document.getElementById(id); }
 
+// Exact match in the transaction's original currency, independently of its direction.
+function parseTransactionAmountFilter(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return null;
+  const normalized = value.replace(/^−/, '-');
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d+)?$/.test(normalized)) return NaN;
+  const number = Number(normalized.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'));
+  return Number.isFinite(number) ? Math.abs(number) : NaN;
+}
+
+function formatTransactionLedgerAmount(amount, currency, language = 'fr') {
+  const num = Math.abs(Number(amount));
+  if (!Number.isFinite(num)) return String(amount ?? '');
+  const code = String(currency ?? '').toUpperCase();
+  const locale = ['fr', 'en', 'es'].includes(language) ? language : 'fr';
+  const display = new Intl.NumberFormat(locale, { minimumFractionDigits: ['XPF', 'JPY', 'KRW'].includes(code) ? 0 : 2, maximumFractionDigits: 16 }).format(num);
+  return [display, code].filter(Boolean).join(' ');
+}
+
+function _txEnsureLedgerStyles() {
+  const root = _txEl('view-transactions');
+  if (!root || root.classList.contains('hidden') || _txEl('tb-transaction-ledger-css')) return;
+  const link = document.createElement('link');
+  link.id = 'tb-transaction-ledger-css';
+  link.rel = 'stylesheet';
+  link.href = './transactions-ledger.css';
+  document.head.appendChild(link);
+}
+
+
 function _txGetFilters() {
   return {
     from: _txEl("f-from")?.value || "",
@@ -415,6 +445,7 @@ function _txGetFilters() {
     recurring: _txEl("f-recurring")?.value || "all",
     invoice: _txEl("f-invoice")?.value || "all",
     q: _txEl("f-q")?.value || "",
+    amount: _txEl("f-amount")?.value || "",
   };
 }
 
@@ -432,6 +463,7 @@ function _txSetFilters(f) {
   if (_txEl("f-recurring")) _txEl("f-recurring").value = f.recurring || "all";
   if (_txEl("f-invoice")) _txEl("f-invoice").value = f.invoice || "all";
   if (_txEl("f-q")) _txEl("f-q").value = f.q || "";
+  if (_txEl("f-amount")) _txEl("f-amount").value = f.amount || "";
 }
 
 function _txLoadStoredFilters() {
@@ -547,7 +579,7 @@ function _txEnsureInvoiceFilterUI() {
   field.setAttribute("data-tx-invoice-filter", "1");
   field.style.minWidth = "150px";
   field.innerHTML = `
-    <label>${_txT("transactions.filters.invoice")}</label>
+    <label for="f-invoice">${_txT("transactions.filters.invoice")}</label>
     <select id="f-invoice">
       <option value="all">${_txT("transactions.invoice_filter.all")}</option>
       <option value="with">${_txT("transactions.invoice_filter.with")}</option>
@@ -576,12 +608,19 @@ function _txEnsureHelpUI() {
   wrap.className = 'hint tb-tx-help';
   wrap.innerHTML = window.TBTransactionView?.renderTransactionsHelpPanel?.({ t: _txT }) || '';
   const firstField = anchor.closest('.row') || anchor.closest('.field') || anchor;
-  if (firstField && firstField.parentElement) firstField.parentElement.insertBefore(wrap, firstField);
-  else host.insertBefore(wrap, host.firstChild);
+  const help = document.createElement('details');
+  help.className = 'tb-tx-help-fold';
+  const summary = document.createElement('summary');
+  summary.textContent = _txT('transactions.help.title');
+  help.append(summary, wrap);
+  const advanced = _txEl('tb-tx-advanced');
+  if (advanced) advanced.insertAdjacentElement('afterend', help);
+  else if (firstField && firstField.parentElement) firstField.parentElement.insertBefore(help, firstField);
+  else host.insertBefore(help, host.firstChild);
   const openHelp = wrap.querySelector('[data-tx-action="open-help"]');
   if (openHelp) openHelp.onclick = () => { if (typeof showView === 'function') showView('help'); };
   const close = wrap.querySelector('[data-tx-help-close]');
-  if (close) close.onclick = () => { try { if (window.tbUxDismiss) window.tbUxDismiss('transactions_overview'); } catch(_) {} wrap.remove(); };
+  if (close) close.onclick = () => { try { if (window.tbUxDismiss) window.tbUxDismiss('transactions_overview'); } catch(_) {} help.remove(); };
 }
 
 function _txInitFiltersOnce() {
@@ -595,6 +634,9 @@ function _txInitFiltersOnce() {
   // Restore filters after selects exist
   const stored = _txLoadStoredFilters();
   if (stored) _txSetFilters(stored);
+  const advanced = _txEl("tb-tx-advanced");
+  if (advanced && window.matchMedia?.("(max-width: 700px)").matches &&
+      !["cat","subcategory","pay","out","night","recurring","invoice"].some(key => stored?.[key] && stored[key] !== "all")) advanced.open = false;
 
   _txEnsureShortcutsUI();
   _txEnsureHelpUI();
@@ -1208,6 +1250,7 @@ function renderTransactions() {
   const list = document.getElementById("tx-list");
   if (!list) return;
 
+  _txEnsureLedgerStyles();
   fillFilterSelects();
   _txInitFiltersOnce();
 
@@ -1231,6 +1274,18 @@ function renderTransactions() {
   const recurring = document.getElementById("f-recurring")?.value || "all";
   const invoice = document.getElementById("f-invoice")?.value || "all";
   const q = (document.getElementById("f-q").value || "").toLowerCase().trim();
+
+  const amount = parseTransactionAmountFilter(_txEl("f-amount")?.value);
+  const amountInvalid = Number.isNaN(amount);
+  const amountError = _txEl("tb-tx-amount-error");
+  if (amountError) amountError.hidden = !amountInvalid;
+  _txEl("f-amount")?.setAttribute("aria-invalid", String(amountInvalid));
+  const advancedCount = _txEl("tb-tx-advanced-count");
+  if (advancedCount) {
+    const count = [cat, subcategory, pay, out, night, recurring, invoice].filter(v => v !== "all").length;
+    advancedCount.hidden = count === 0;
+    advancedCount.textContent = String(count);
+  }
 
   // Persist filters (UX)
   _txSaveStoredFilters();
@@ -1260,6 +1315,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
 
     
 
+    if (amountInvalid || (amount !== null && (tx.amount == null || Math.abs(Number(tx.amount)) !== amount))) return false;
     const d = parseISODateOrNull(tx.dateStart);
     if (fromD && d && d < fromD) return false;
     if (toD && d && d > toD) return false;
@@ -1304,6 +1360,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
     });
   }
 
+  if (_txEl("tb-tx-result-count")) _txEl("tb-tx-result-count").textContent = String(txs.length);
   _txBulkPruneSelection(txs);
 
   const bulkCount = _txBulkVisibleSelectionCount();
@@ -1315,6 +1372,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
   const bulkSubcategoryOptions = _txBulkSubcategoryOptionsHtml(bulkCommonCategory, '');
   const bulkSubscriptionOptions = _txBulkSubscriptionOptionsHtml();
 
+  const bulkToolsOpen = bulkCount > 0 || !!list.querySelector(".tb-tx-bulk-tools[open]");
   const bulkToolbarHtml = `
     <div class="card tx-bulk-toolbar">
       <div class="tx-bulk-head">
@@ -1326,6 +1384,8 @@ if (isBudgetOnlyInternalTransferFee) return false;
         <span class="muted">${_txT("transactions.bulk.common_category")} : <strong id="tx-bulk-common-category">${escapeHTML(bulkCommonCategory || _txT("transactions.bulk.mixed"))}</strong></span>
       </div>
       <div id="tx-selection-amounts" aria-live="polite">${window.TBTransactionView.renderSelectionAmounts({ rows: _txBulkSelectedRows(), t: _txT, format: _fmtMoney })}</div>
+      <details class="tb-tx-bulk-tools" ${bulkToolsOpen ? "open" : ""}>
+      <summary>${escapeHTML(_txT("transactions.layout.bulk_tools"))}</summary>
       <div class="tx-bulk-controls">
         <div class="field">
           <label>${_txT("transactions.bulk.new_category")}</label>
@@ -1354,6 +1414,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
         ${_txT("transactions.bulk.hint")}
       </div>
       <div id="tx-bulk-message" role="status" style="display:none;border:1px solid rgba(245,158,11,.38);background:rgba(245,158,11,.12);border-radius:8px;padding:8px 10px;font-size:13px;font-weight:700;"></div>
+      </details>
     </div>`;
 
   if (!txs.length) {
@@ -1394,7 +1455,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
     ].filter(Boolean);
 
     const div = document.createElement("div");
-    div.className = "tx";
+    div.className = "tx tb-tx-entry";
     div.setAttribute("data-tx-id", String(tx.id || ""));
     const txChecked = TB_TX_BULK.selectedIds.has(String(tx.id));
     const linkedExpenseId = String(tx.tripExpenseId || tx.trip_expense_id || "");
@@ -1429,19 +1490,16 @@ if (isBudgetOnlyInternalTransferFee) return false;
     const txKindLabel = tx.type === "expense" ? _txT("transactions.type.expense") : _txT("transactions.type.income");
     div.innerHTML = `
       <div class="tx-main" style="display:flex;align-items:flex-start;gap:10px;">
-        <input class="tx-select" type="checkbox" style="margin-top:4px;" ${txChecked ? 'checked' : ''} onchange="_txBulkToggleOne('${escapeHTML(String(tx.id))}', this.checked)" />
+        <input class="tx-select" type="checkbox" aria-label="${escapeHTML(_txT("transactions.bulk.selection") + " : " + (tx.label || txKindLabel))}" style="margin-top:4px;" ${txChecked ? 'checked' : ''} onchange="_txBulkToggleOne('${escapeHTML(String(tx.id))}', this.checked)" />
         <div class="tx-body" style="flex:1;">
         <div class="tx-title-row">
-          <div class="tx-kind"><strong>${txKindLabel}</strong></div>
-          <div class="tx-amount ${txAmountClass}">${txAmountPrefix}${tx.amount} ${tx.currency}</div>
+          <div class="tx-kind"><strong>${escapeHTML(tx.label || txKindLabel)}</strong><small class="tb-tx-kind">${escapeHTML(txKindLabel)}</small></div>
+          <div class="tx-amount ${txAmountClass}">${txAmountPrefix}${escapeHTML(formatTransactionLedgerAmount(tx.amount, tx.currency, window.tbGetLang?.()))}</div>
         </div>
         <div class="meta tx-meta">
           ${tx.dateStart}${tx.dateEnd && tx.dateEnd !== tx.dateStart ? " -> " + tx.dateEnd : ""}
-          - ${w ? w.name : "Wallet"} - ${_txCatBadge(tx.category)} ${
-  isInternalTransfer
-    ? ` - ${escapeHTML(tx.label || _txT("transactions.action.internal_transfer"))}`
-    : (tx.label ? " - " + escapeHTML(tx.label) : "")
-}
+          · ${escapeHTML(w ? w.name : "Wallet")} · ${_txCatBadge(tx.category)}
+          ${tx.subcategory ? ` · ${escapeHTML(tx.subcategory)}` : ""}
 
         </div>
         <div class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join("")}</div>
@@ -1497,7 +1555,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
     }
   } catch (_) {}
 
-  const ids = ["f-from", "f-to", "f-wallet", "f-category", "f-subcategory", "f-type", "f-pay", "f-out", "f-night", "f-recurring", "f-invoice", "f-q"];
+  const ids = ["f-from", "f-to", "f-wallet", "f-category", "f-subcategory", "f-type", "f-pay", "f-out", "f-night", "f-recurring", "f-invoice", "f-q", "f-amount"];
   _txBulkSyncControls();
 
   for (const id of ids) {
@@ -1517,6 +1575,7 @@ window.tbTransactionsApplyAssistantFilter = function tbTransactionsApplyAssistan
     const pay = document.getElementById('f-pay');
     const cat = document.getElementById('f-category');
     if (q) q.value = '';
+    if (_txEl('f-amount')) _txEl('f-amount').value = '';
     if (pay) pay.value = 'all';
     if (cat) cat.value = 'all';
     if (k === 'uncategorized') {

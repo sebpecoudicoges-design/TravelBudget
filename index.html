@@ -4147,73 +4147,89 @@
       </div>
 
       <!-- TRANSACTIONS -->
-      <div id="view-transactions" class="hidden">
+      <div id="view-transactions" class="hidden tb-tx-redesign">
         <div class="card toolbar-card tx-filters-card tx-workspace-card">
-          <div class="tx-list-head tb-tx-primary-actions">
-            <h2 data-t="transactions.filters.title">Filtres</h2>
-            <button id="tb-tx-add" class="btn primary" type="button" data-t="transactions.action.add" disabled>Ajouter une transaction</button>
+          <div class="tx-list-head tb-tx-primary-actions tb-tx-intro">
+            <div>
+              <span class="tb-tx-rail" data-t="transactions.layout.journal">Journal</span>
+              <h2 data-t="nav.transactions">Transactions</h2>
+            </div>
+            <div class="tb-tx-head-actions">
+              <button class="btn" type="button" onclick="openInternalTransferModal()" data-t="transactions.action.internal_transfer">Transfert interne</button>
+              <button id="tb-tx-add" class="btn primary" type="button" data-t="transactions.action.add" disabled>Ajouter une transaction</button>
+            </div>
           </div>
-          <div class="row">
-            <div class="field">
-              <label for="f-from" data-t="transactions.filters.from">Du</label>
-              <input id="f-from" class="tx-filter-date" type="date" />
-            </div>
-            <div class="field">
-              <label for="f-to" data-t="transactions.filters.to">Au</label>
-              <input id="f-to" class="tx-filter-date" type="date" />
-            </div>
-            <div class="field">
-              <label data-t="transactions.filters.wallet">Wallet</label>
+          <div class="row tb-tx-filter-grid tb-tx-quick">
+            <div class="field tx-filter-search">
+              <label for="f-q" data-t="transactions.filters.search">Recherche</label>
+              <input id="f-q" type="text" placeholder="Label / catégorie..." data-t-placeholder="transactions.filters.search_placeholder" />
+            </div><div class="field">
+  <label for="f-amount" data-t="transactions.filters.amount_exact">Montant exact</label>
+  <input id="f-amount" type="text" inputmode="decimal" placeholder="12,50" maxlength="24" autocomplete="off" aria-describedby="tb-tx-amount-hint tb-tx-amount-error" />
+  <small id="tb-tx-amount-hint" class="muted" data-t="transactions.filters.amount_hint">Devise d’origine, sans conversion</small>
+  <small id="tb-tx-amount-error" class="tb-tx-filter-error" data-t="transactions.filters.amount_invalid" hidden>Montant invalide. Exemple : 12,50.</small>
+</div><div class="field">
+              <label for="f-wallet" data-t="transactions.filters.wallet">Wallet</label>
               <select id="f-wallet"></select>
             </div>
-            <div class="field">
-            <label data-t="transactions.filters.category">Catégorie</label>
-            <select id="f-category"></select>
-          </div>
-          <div class="field">
-            <label data-t="transactions.filters.subcategory">Sous-catégorie</label>
-            <select id="f-subcategory">
-             <option value="all" data-t="common.all">Toutes</option>
-           </select>
-          </div>
-          <div class="field">
-            <label data-t="transactions.filters.type">Type</label>
+<div class="field">
+            <label for="f-type" data-t="transactions.filters.type">Type</label>
               <select id="f-type">
                 <option value="all" data-t="common.all_m">Tous</option>
                 <option value="expense" data-t="transactions.type.expense_plural">Dépenses</option>
                 <option value="income" data-t="transactions.type.income_plural">Entrées</option>
               </select>
             </div>
-
+          </div>
+          <div class="row tb-tx-filter-grid tb-tx-dates">
             <div class="field">
-              <label data-t="transactions.filters.payment">Paiement</label>
+              <label for="f-from" data-t="transactions.filters.from">Du</label>
+              <input id="f-from" class="tx-filter-date" type="date" />
+            </div>
+<div class="field">
+              <label for="f-to" data-t="transactions.filters.to">Au</label>
+              <input id="f-to" class="tx-filter-date" type="date" />
+            </div>
+          </div>
+          <details id="tb-tx-advanced" class="tb-tx-advanced" open>
+            <summary><span data-t="transactions.layout.more_filters">Filtres détaillés</span><strong id="tb-tx-advanced-count" hidden></strong></summary>
+            <div class="row tb-tx-filter-grid">
+              <div class="field">
+            <label for="f-category" data-t="transactions.filters.category">Catégorie</label>
+            <select id="f-category"></select>
+          </div>
+<div class="field">
+            <label for="f-subcategory" data-t="transactions.filters.subcategory">Sous-catégorie</label>
+            <select id="f-subcategory">
+             <option value="all" data-t="common.all">Toutes</option>
+           </select>
+          </div>
+<div class="field">
+              <label for="f-pay" data-t="transactions.filters.payment">Paiement</label>
               <select id="f-pay">
                 <option value="all" data-t="common.all_m">Tous</option>
                 <option value="paid" data-t="transactions.filters.paid">Payés</option>
                 <option value="unpaid" data-t="transactions.filters.unpaid">À payer</option>
               </select>
             </div>
-
-            <div class="field">
-              <label data-t="transactions.filters.out_budget">Hors budget</label>
+<div class="field">
+              <label for="f-out" data-t="transactions.filters.out_budget">Hors budget</label>
               <select id="f-out">
                 <option value="all" data-t="common.all_m">Tous</option>
                 <option value="yes" data-t="common.yes">Oui</option>
                 <option value="no" data-t="common.no">Non</option>
               </select>
             </div>
-
-            <div class="field">
-              <label data-t="transactions.filters.night">Nuit couverte</label>
+<div class="field">
+              <label for="f-night" data-t="transactions.filters.night">Nuit couverte</label>
               <select id="f-night">
                 <option value="all" data-t="common.all_m">Tous</option>
                 <option value="yes" data-t="common.yes">Oui</option>
                 <option value="no" data-t="common.no">Non</option>
               </select>
             </div>
-
-            <div class="field">
-              <label data-t="transactions.filters.recurring">Récurrence</label>
+<div class="field">
+              <label for="f-recurring" data-t="transactions.filters.recurring">Récurrence</label>
               <select id="f-recurring">
                 <option value="all" data-t="common.all">Toutes</option>
                 <option value="recurring" data-t="transactions.recurring.all">Récurrentes (toutes)</option>
@@ -4222,19 +4238,15 @@
                 <option value="recurring_confirmed" data-t="transactions.recurring.confirmed">Récurrentes confirmées</option>
               </select>
             </div>
-
-            <div class="field tx-filter-search">
-              <label data-t="transactions.filters.search">Recherche</label>
-              <input id="f-q" type="text" placeholder="Label / catégorie..." data-t-placeholder="transactions.filters.search_placeholder" />
             </div>
-          </div>
-          <div class="tx-list-card tx-list-card--embedded">
+          </details>
+        </div>
+        <div class="card tx-list-card tb-tx-results">
           <div class="tx-list-head">
             <h2 data-t="transactions.list.title">Liste</h2>
-            <span class="muted" data-t="transactions.list.filtered">Transactions filtrées</span>
+            <span class="muted"><span data-t="transactions.list.filtered">Transactions filtrées</span> <strong id="tb-tx-result-count" aria-live="polite"></strong></span>
           </div>
           <div id="tx-list"></div>
-        </div>
         </div>
       </div>
 
