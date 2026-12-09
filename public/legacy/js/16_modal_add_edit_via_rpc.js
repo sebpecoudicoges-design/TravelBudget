@@ -12,27 +12,30 @@ function _txModalText(fr, en, es = fr) {
 
 let txModalHandle = null;
 let txPendingDocuments = [];
+let txFirstSteps = null;
 
 function _txSaveButton() {
   return txModalHandle?.root?.querySelector("[data-tx-save]") || null;
 }
 
-function _mountTxModal(title, saveLabel) {
+function _mountTxModal(title, saveLabel, quick = false, protectDraft = false) {
   closeModal();
   const template = document.getElementById("tx-modal-template");
   if (!template) throw new Error("Transaction modal template missing.");
   txModalHandle = window.UI?.createModal?.({
     id: "tb-transaction-modal",
     size: "lg",
-    panelClass: "tb-tx-shared-modal",
+    panelClass: "tb-tx-shared-modal" + (quick ? " tb-tx-quick" : ""),
     title,
-    subtitle: _txModalText("Trésorerie, dates budget et statut de paiement.", "Cash date, budget dates and payment status.", "Fecha de pago, fechas del presupuesto y estado del pago."),
+    subtitle: quick ? "" : _txModalText("Trésorerie, dates budget et statut de paiement.", "Cash date, budget dates and payment status.", "Fecha de pago, fechas del presupuesto y estado del pago."),
     closeLabel: _txModalText("Fermer", "Close", "Cerrar"),
     initialFocus: "#m-amount",
+    closeOnBackdrop: !protectDraft,
     contentHTML: template.innerHTML,
     actionsHTML: `<button class="btn" type="button" data-tx-cancel>${_txModalText("Annuler", "Cancel", "Cancelar")}</button><button id="m-resnap" class="btn" type="button" data-tx-resnap hidden>↻ Re-snapshot</button><button class="btn primary" type="submit" data-tx-save form="tx-modal-form">${escapeHTML(saveLabel || _txModalText("Enregistrer", "Save", "Guardar"))}</button>`,
     onClose: () => {
       txPendingDocuments = [];
+      txFirstSteps = null;
       _setTxModalReadOnly(false);
       _setTxModalLock(false);
       txModalHandle = null;
@@ -44,6 +47,7 @@ function _mountTxModal(title, saveLabel) {
   txModalHandle.root.querySelector("[data-tx-resnap]")?.addEventListener("click", resnapshotModal);
   txModalHandle.root.querySelector("#tx-modal-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (txModalHandle?.root?.querySelector("[data-quick-summary]") && !_txQuickValidate(txModalHandle.root)) return;
     saveModal();
   });
   _wireTxPendingDocuments();
@@ -356,9 +360,163 @@ function wireNightLogic() {
   updateNightVisibility();
 }
 
-function openTxModal(type = "expense", walletId = null) {
+function _txQuickValidate(root) {
+  const field = id => root.querySelector(id);
+  const err = field("[data-quick-error]");
+  const amount = field("#m-amount");
+  const cash = field("#m-cash-date");
+  const start = field("#m-budget-start");
+  const end = field("#m-budget-end");
+  const wallet = field("#m-wallet");
+  const showError = (input, copy) => {
+    err.textContent = _txModalText(...copy);
+    input.closest(".field")?.append(err);
+    input.setAttribute("aria-invalid", "true");
+    const details = input.closest("details");
+    if (details) details.open = true;
+    input.focus();
+    return false;
+  };
+  root.querySelectorAll("[aria-invalid=true]").forEach(el => el.removeAttribute("aria-invalid"));
+  err.textContent = "";
+  root.querySelector("#tx-modal-form").append(err);
+  if (!(_tbParseLocaleAmount(amount.value) > 0) || !Number.isFinite(_tbParseLocaleAmount(amount.value))) return showError(amount,[
+    "Saisis un montant supérieur à 0.", "Enter an amount greater than 0.", "Introduce un importe superior a 0."
+  ]);
+  if (!wallet.value) return showError(wallet,["Choisis un wallet.", "Choose a wallet.", "Elige una cartera."]);
+  if (!cash.value) return showError(cash,["Choisis une date de trésorerie.", "Choose a cash date.", "Elige una fecha de pago."]);
+  if ((end.value || start.value || cash.value) < (start.value || cash.value)) return showError(end,[
+    "La fin du budget doit être le même jour ou après le début.", "The budget end must be on or after the start date.", "El fin del presupuesto debe ser igual o posterior al inicio."
+  ]);
+  return true;
+}
+
+function _txArrangeQuick(handle) {
+  const root = handle.root;
+  const form = root.querySelector("#tx-modal-form");
+  const byId = id => root.querySelector("#" + id);
+  const field = id => byId(id)?.closest(".field");
+  const copy = (...variants) => _txModalText(...variants);
+  const original = form.querySelector(".modal-grid");
+  const main = document.createElement("div");
+  main.className = "tb-tx-quick-grid";
+  const details = document.createElement("details");
+  details.className = "tb-tx-advanced";
+  const summary = document.createElement("summary");
+  const changes = document.createElement("span");
+  changes.dataset.quickSummary = "";
+  const disclosureLabel = document.createElement("strong");
+  disclosureLabel.textContent = copy("Options avancées", "Advanced options", "Opciones avanzadas");
+  summary.append(disclosureLabel, changes);
+  const advanced = document.createElement("div");
+  advanced.className = "tb-tx-advanced-grid";
+  const type = byId("m-type");
+  const typeField = field("m-type");
+  typeField.hidden = true;
+  const typeChoice = document.createElement("fieldset");
+  typeChoice.className = "tb-tx-type-choice";
+  const legend = document.createElement("legend");
+  legend.className = "tb-tx-sr";
+  legend.textContent = _txModalT("transactions.form.type");
+  typeChoice.append(legend);
+  for (const option of type.options) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "quick-tx-type"; radio.value = option.value;
+    const name = document.createElement("span");
+    name.textContent = option.value === "income" ? copy("Revenu", "Income", "Ingreso") : option.textContent;
+    radio.onchange = () => {
+      if (!radio.checked) return;
+      type.value = radio.value;
+      type.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    label.append(radio, name);
+    typeChoice.append(label);
+  }
+  const mainIds = ["m-amount","m-wallet","m-category","m-subcategory","m-label"];
+  form.append(main);
+  for (const id of mainIds) main.append(field(id));
+  field("m-label").style.gridColumn = "";
+  field("m-label").classList.add("tb-tx-quick-label");
+  const amount = byId("m-amount");
+  amount.inputMode = "decimal";
+  const currency = document.createElement("span");
+  currency.id = "tb-tx-quick-currency";
+  currency.className = "tb-tx-quick-currency";
+  const wrap = document.createElement("div");
+  wrap.className = "tb-tx-amount-wrap";
+  amount.before(wrap);
+  wrap.append(amount,currency);
+  const err = document.createElement("p");
+  err.id = "tb-tx-quick-error";
+  err.className = "tb-tx-quick-error";
+  err.dataset.quickError = "";
+  err.setAttribute("role","alert");
+  for (const id of ["m-amount","m-wallet","m-cash-date","m-budget-end"]) {
+    byId(id).setAttribute("aria-describedby", id==="m-amount" ? currency.id + " " + err.id : err.id);
+  }
+  for (const id of ["m-cash-date","m-budget-start","m-budget-end","m-paynow","m-out","m-night","m-recurring-rule","m-documents"]) {
+    const item = field(id);
+    if (id==="m-paynow" || id==="m-out" || id==="m-night") item.classList.add("tb-tx-quick-check");
+    advanced.append(item);
+  }
+  advanced.append(...original.children);
+  details.append(summary,advanced);
+  form.append(typeField,typeChoice,main,details,err);
+  original.remove();
+  form.noValidate = true;
+  const sync = () => {
+    for (const radio of typeChoice.querySelectorAll("input")) radio.checked = radio.value === type.value;
+    currency.textContent = findWallet(byId("m-wallet").value)?.currency || "";
+    const cash = byId("m-cash-date").value;
+    const today = toLocalISODate(new Date());
+    const date = cash === today ? copy("Aujourd’hui","Today","Hoy") : cash
+      ? new Intl.DateTimeFormat(window.tbGetLang?.() || "fr",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(cash+"T12:00:00Z"))
+      : copy("Date à renseigner","Date needed","Indica la fecha");
+    const paid = byId("m-paynow").checked;
+    const status = paid ? (type.value==="income"?copy("Encaissé maintenant","Received now","Cobrado ahora"):copy("Payé maintenant","Paid now","Pagado ahora"))
+      : (type.value==="income"?copy("À encaisser","Awaiting receipt","Pendiente de cobro"):copy("À payer","Unpaid","Pendiente de pago"));
+    const parts = [date,status];
+    if (byId("m-out").checked) parts.push(copy("Hors budget","Outside budget","Fuera de presupuesto"));
+    changes.textContent = parts.join(" · ");
+    _txSaveButton().textContent = type.value === "income"
+      ? copy("Enregistrer le revenu","Save income","Guardar el ingreso")
+      : copy("Enregistrer la dépense","Save expense","Guardar el gasto");
+  };
+  form.addEventListener("change",sync);
+  form.addEventListener("input", e => {
+    e.target.removeAttribute?.("aria-invalid");
+    if (e.target.matches("input:not([type=file]),select") && err.textContent) err.textContent = "";
+  });
+  sync();
+  amount.focus({preventScroll:true});
+}
+
+function _txQuickLoadCategories(handle) {
+  const travelId = state?.activeTravelId;
+  const userId = window.sbUser?.id;
+  if (!travelId || !userId || String(window.__tbDeferredDataLoadedForTravel || "") === String(travelId)) return;
+  Promise.resolve(window.tbEnsureDeferredData?.("transactions")).then(() => {
+    if (txModalHandle !== handle || window.sbUser?.id !== userId || state?.activeTravelId !== travelId) return;
+    const root = handle.root;
+    const category = root.querySelector("#m-category");
+    const subcategory = root.querySelector("#m-subcategory");
+    const selected = category.value;
+    const selectedSub = subcategory.value;
+    const names = getCategories();
+    if (!names.length) return;
+    category.replaceChildren(...names.map(name => new Option(name,name)));
+    category.value = names.includes(selected) ? selected : names.includes("Autre") ? "Autre" : names[0];
+    fillModalSubcategorySelect(category.value, category.value === selected ? selectedSub : "");
+    category._tbNightVisibility?.();
+    fillModalRecurringSelect(root.querySelector("#m-recurring-rule").value,null);
+  }).catch(() => {});
+}
+
+function openTxModal(type = "expense", walletId = null, firstSteps = null) {
   editingTxId = null;
-  _mountTxModal(_txModalT("transactions.modal.new"), _txModalText("Sauvegarder", "Save", "Guardar"));
+  _mountTxModal(_txModalT("transactions.modal.new"), _txModalText("Sauvegarder", "Save", "Guardar"), true, Boolean(firstSteps));
+  txFirstSteps = firstSteps;
   fillModalSelects();
   _setTxModalReadOnly(false);
   _setTxModalLock(false);
@@ -384,6 +542,8 @@ function openTxModal(type = "expense", walletId = null) {
   wireSubcategoryLogic("");
   wireNightLogic();
   wireRecurringRuleLogic(null);
+  _txArrangeQuick(txModalHandle);
+  _txQuickLoadCategories(txModalHandle);
 
 }
 
@@ -1151,11 +1311,25 @@ async function saveModal() {
   const networkWarning = document.getElementById("m-save-network-warning");
   if (networkWarning) networkWarning.hidden = true;
   const wasEditing = !!editingTxId;
+  const firstSteps = wasEditing ? null : txFirstSteps;
   let documentWarning = "";
   try {
     await window.tbWithBusy(async () => {
-      await safeCall("Sauvegarde", async () => {
+      const inlineError = txModalHandle?.root?.querySelector("[data-quick-error]");
+      const runSave = inlineError ? async (label, action) => {
+        try { await action(); } catch (error) {
+          const reason = normalizeSbError(error);
+          if (inlineError.isConnected) {
+            inlineError.textContent = _txModalText("Impossible d’enregistrer : ", "Could not save: ", "No se pudo guardar: ") + reason;
+            inlineError.scrollIntoView({block:"nearest"});
+          } else {
+            try { toastWarn(reason); } catch (_) {}
+          }
+        }
+      } : safeCall;
+      await runSave("Sauvegarde", async () => {
       const type = document.getElementById("m-type").value;
+      let confirmedAddition = null;
       const walletId = document.getElementById("m-wallet").value;
       const amount = _tbParseLocaleAmount(document.getElementById("m-amount").value);
       const category = document.getElementById("m-category").value || "Autre";
@@ -1399,6 +1573,10 @@ async function saveModal() {
             return;
           }
           const createdId = _txCreatedId(data);
+          if (createdId && rpcArgs.p_user_id && ["expense", "income"].includes(type)) {
+            confirmedAddition = { accountId: rpcArgs.p_user_id, transactionId: createdId };
+            try { firstSteps?.confirmed?.(); } catch (_) {}
+          }
           if (recurringRuleId) await _txLinkToRecurringRule(createdId || data, recurringRuleId);
           if (txPendingDocuments.length) {
             try {
@@ -1424,6 +1602,7 @@ async function saveModal() {
         try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
       } else if (typeof window.tbAfterMutationRefresh === "function") await window.tbAfterMutationRefresh("tx:save");
       else await refreshFromServer();
+      if (confirmedAddition) { try { firstSteps?.afterRefresh?.(confirmedAddition.transactionId); } catch (_) {} }
       try { if (typeof toastOk === "function") toastOk(wasEditing ? "Transaction modifiée." : "Transaction enregistrée."); } catch (_) {}
       if (documentWarning) {
         const message = _txModalText(

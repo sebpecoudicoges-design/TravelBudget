@@ -231,6 +231,7 @@ window.onload = async function () {
     // Supabase auth callbacks must return before starting more Supabase work.
     // Defer the transition so bootstrap/refresh cannot deadlock the auth event itself.
     setTimeout(async () => {
+      if (window.sbUser?.id !== nextUid) return;
       window.__TB_AUTH_TRANSITION_ACTIVE__ = true;
       try {
         tbShowBootOverlay("Changement de compte… synchronisation", 38, "sync");
@@ -249,6 +250,7 @@ window.onload = async function () {
         await refreshFromServer({ force: false });
         try { if (window.tbRefreshTripInviteNotifications) void window.tbRefreshTripInviteNotifications(); else void window.tbRefreshTripPilotNotices(); } catch (_) {}
         safeShowAuth(false);
+        void window.tbMaybeOpenFirstSteps?.(nextUid);
       } catch (e) {
         console.warn('[Boot] auth change refresh failed:', e?.message || e);
       } finally {
@@ -407,6 +409,8 @@ window.onload = async function () {
         history.replaceState(history.state, "", url);
         window.showView?.("settings");
         if (next === "configuration") void window.tbOpenGuidedAccountSetup?.();
+      } else if (document.getElementById("view-dashboard") && window.activeView === "dashboard") {
+        void window.tbMaybeOpenFirstSteps?.(window.sbUser?.id);
       }
     } catch (_) {}
   }

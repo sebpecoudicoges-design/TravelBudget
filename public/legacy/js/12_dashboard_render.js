@@ -287,17 +287,7 @@ if (!allWallets.length) {
   empty.innerHTML = window.TBDashboardView?.renderWalletEmptyState?.({ t: T }) || "";
   container.appendChild(empty);
 
-  // Quick onboarding block
-  const ob = document.createElement("div");
-  ob.className = "hint";
-  ob.style.padding = "10px";
-  ob.style.border = "1px solid rgba(0,0,0,.08)";
-  ob.style.borderRadius = "12px";
-  ob.style.background = "rgba(0,0,0,.02)";
-  ob.style.marginTop = "10px";
-  ob.innerHTML = window.TBDashboardView?.renderWalletQuickOnboarding?.({ t: T }) || "";
-  container.appendChild(ob);
-  _bindDashboardActions(ob);
+
 }
 
   // Wallet cards follow the local order, optionally filtered by type.
@@ -408,7 +398,13 @@ let tbDailyBudgetRolloverTimer;
 function refreshDailyBudgetForLocalDay() {
   const isDashboard = (typeof activeView === 'string' ? activeView : window.activeView || 'dashboard') === 'dashboard';
   if (!document.hidden && isDashboard && tbDailyBudgetLastDay
-      && tbDailyBudgetLastDay !== toLocalISODate(new Date())) renderDailyBudget();
+      && tbDailyBudgetLastDay !== toLocalISODate(new Date())) {
+    renderDailyBudget();
+    const p = state?.period;
+    if (p?.renewalDays===30 && p.end && toLocalISODate(new Date())>p.end && navigator.onLine) {
+      void refreshFromServer().catch(()=>{});
+    }
+  }
 }
 
 window.addEventListener('focus', refreshDailyBudgetForLocalDay);
@@ -459,6 +455,20 @@ function renderDailyBudget() {
   const localDayDelay = dailyState.millisecondsToNextDashboardDay?.(new Date());
   if (Number.isFinite(localDayDelay)) {
     tbDailyBudgetRolloverTimer = setTimeout(refreshDailyBudgetForLocalDay, localDayDelay + 30);
+  }
+  if (todayISO<periodStartISO || todayISO>periodEndISO) {
+    const language=window.tbGetLang?.() || "fr";
+    const text=(fr,en,es)=>language==="en"?en:language==="es"?es:fr;
+    const hint=document.createElement("p");
+    hint.className="muted";
+    hint.textContent=todayISO>periodEndISO ? text("La période est terminée. Aucun budget n’est défini pour aujourd’hui.","This period has ended. There is no budget for today.","El periodo ha terminado. No hay presupuesto para hoy.") :
+      text("La période n’a pas encore commencé.","This period has not started yet.","El periodo aún no ha comenzado.");
+    const link=document.createElement("button");
+    link.type="button";link.className="btn";
+    link.textContent=text("Ouvrir Budget","Open Budget","Abrir Presupuesto");
+    link.onclick=()=>window.showView?.("budget");
+    container.append(hint,link);
+    return;
   }
   const dailyBudgetWindowDays = dailyState?.DAILY_BUDGET_WINDOW_DAYS || 7;
   const addDays = (dateISO, delta) => dailyState?.addDashboardDays?.(dateISO, delta) || dateISO;
@@ -620,11 +630,12 @@ function _bindWalletCardNetwork(parent, typeSelect, original) {
   };
 }
 
-function tbOpenWalletDialog() {
-  return new Promise(async (resolve) => {
-    // inject styles once
-    tbEnsureWalletDlgStyles();
-    await _loadDashboardWalletRules();
+async function tbOpenWalletDialog(defaultType, guided, submitWallet) {
+  const questions = guided ? await import(new URL("guided-setup/wallet-questions.js",document.baseURI).href) : null;
+  const standard = guided ? null : await import(new URL("guided-setup/wallet-create.js",document.baseURI).href);
+  tbEnsureWalletDlgStyles();
+  await _loadDashboardWalletRules();
+  return new Promise(resolve => {
 
     const backdrop = document.createElement("div");
     backdrop.className = "tb-dlg-backdrop";
@@ -646,21 +657,44 @@ function tbOpenWalletDialog() {
     const curEl = $("#tbWCur");
     const typeEl = $("#tbWType");
     const balEl = $("#tbWBal");
+    if (["bank", "card", "cash"].includes(defaultType)) typeEl.value = defaultType;
     const locked = _bindWalletLockedField(backdrop,typeEl);
     const network = _bindWalletCardNetwork(backdrop,typeEl);
     const errEl = $("#tbWErr");
 
+    const language = window.tbGetLang?.() || "fr";
+    const ui = standard?.mountStandardWallet(backdrop,language,defaultType,network,locked);
+    const words = standard?.walletCreateText(language);
+    const cancel = $("#tbWCancel"), submit = $("#tbWCreate");
+    const previous = document.activeElement;
+    let saving = false;
+    function requestClose() {
+      if (saving || (ui?.dirty() && !confirm(words.discard))) return;
+      close(null);
+    }
     function close(val) {
       try { backdrop.remove(); } catch (_) {}
       resolve(val);
+      previous?.focus?.({preventScroll:true});
     }
 
-    function showErr(msg) {
+    if (ui) {
+      const closeButton = document.createElement("button");
+      closeButton.type = "button";
+      closeButton.className = "tb-dlg-btn tb-wallet-close";
+      closeButton.textContent = "×";
+      closeButton.setAttribute("aria-label", language === "en" ? "Close" : language === "es" ? "Cerrar" : "Fermer");
+      closeButton.addEventListener("click",requestClose);
+      backdrop.querySelector(".tb-dlg-h")?.append(closeButton);
+    }
+    function showErr(msg, field) {
+      if (ui) (field?.closest(".tb-dlg-row") || backdrop.querySelector(".tb-dlg-b"))?.append(errEl);
       errEl.textContent = msg;
       errEl.style.display = msg ? "block" : "none";
     }
 
-    function validateAndReturn() {
+    async function validateAndReturn() {
+      if (saving || (ui && !ui.check(showErr))) return;
       const result = window.TBDashboardWalletRules?.validateWalletCreateInput?.({
         name: nameEl.value,
         currency: curEl.value,
@@ -672,19 +706,38 @@ function tbOpenWalletDialog() {
       if (!result?.ok) return showErr(_walletDialogError(result?.error));
 
       showErr("");
-      close(result.value);
+      if (!ui) return close(result.value);
+      saving = submit.disabled = cancel.disabled = true;
+      const previousLabel = submit.textContent;
+      submit.textContent = words.saving;
+      try { close(await submitWallet(result.value)); }
+      catch (error) {
+        showErr(error?.message || _walletDialogError());
+        errEl.scrollIntoView({block:"nearest"});
+      } finally {
+        saving = submit.disabled = cancel.disabled = false;
+        submit.textContent = previousLabel;
+      }
     }
 
     // close on backdrop click (outside)
     backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) close(null);
+      if (e.target === backdrop && !guided && !ui) requestClose();
     });
-    $("#tbWCancel").addEventListener("click", () => close(null));
+    cancel.addEventListener("click", requestClose);
     $("#tbWCreate").addEventListener("click", validateAndReturn);
 
     // Enter key
     backdrop.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") return close(null);
+      if (e.key === "Escape") return requestClose();
+      if (e.key === "Tab" && ui) {
+        const controls = [...backdrop.querySelectorAll("input,select,button,summary")].filter(el=>!el.disabled&&el.getClientRects().length>0);
+        const first=controls[0], last=controls.at(-1);
+        if ((e.shiftKey && document.activeElement===first)||(!e.shiftKey && document.activeElement===last)) {
+          e.preventDefault();
+          (e.shiftKey?last:first)?.focus();
+        }
+      }
       if (e.key === "Enter" && (e.target === nameEl || e.target === balEl)) {
         e.preventDefault();
         validateAndReturn();
@@ -692,7 +745,7 @@ function tbOpenWalletDialog() {
     });
 
     // focus first input
-    setTimeout(() => { try { nameEl.focus(); } catch (_) {} }, 0);
+    if (!questions?.attachWalletQuestions(backdrop,window.tbGetLang?.() || "fr",defaultType)) setTimeout(() => { try { (ui ? typeEl : nameEl).focus(); } catch (_) {} }, 0);
   });
 }
 
@@ -889,22 +942,26 @@ async function unarchiveWallet(walletId) {
 /* =========================
    Wallet CRUD
    ========================= */
-async function createWallet() {
+async function createWallet(defaultType, guided = false) {
+  const userId = sbUser?.id;
+  const travelId = state?.activeTravelId || null;
+  const periodId = state?.period?.id || null;
+  const save = async data => {
+    if (sbUser?.id !== userId || state?.activeTravelId !== travelId) throw Error("Le budget actif a changé. Rouvre le formulaire.");
+    const row = window.TBDashboardWalletRules?.buildWalletCreateRow?.(data, {userId, travelId, periodId});
+    if (!row?.ok) throw Error(row?.error || "Wallet invalide.");
+    if (!(await _dashboardRequireOnline("wallet-create"))) throw Error("Connexion nécessaire pour créer le wallet.");
+    const {data:created,error} = await sb.from(TB_CONST.TABLES.wallets).insert([row.value]).select("id").single();
+    if(error) throw error;
+    try { await refreshFromServer(); } catch (_) {
+      try { toastWarn("Wallet enregistré. Actualise la liste si nécessaire."); } catch (_) {}
+    }
+    return state.wallets.find(wallet=>wallet.id===created?.id && !wallet.archived) || (created?.id ? {id:created.id} : null);
+  };
   try {
-    const data = await tbOpenWalletDialog();
-    if (!data) return;
-    const row = window.TBDashboardWalletRules?.buildWalletCreateRow?.(data, {
-      userId: sbUser?.id,
-      travelId: state?.activeTravelId || null,
-      periodId: state?.period?.id || null,
-    });
-    if (!row?.ok) return alert(row?.error || "Wallet invalide.");
-    if (!(await _dashboardRequireOnline("wallet-create"))) return;
-
-    const { error } = await sb.from(TB_CONST.TABLES.wallets).insert([row.value]);
-    if (error) throw error;
-
-    await refreshFromServer();
+    const value = await tbOpenWalletDialog(defaultType,guided,save);
+    if (!value) return;
+    return guided ? await save(value) : value;
   } catch (e) {
     console.error(e);
     alert("Erreur création wallet : " + (e?.message || e));

@@ -1,4 +1,6 @@
-import { addCurrencySearch } from './currency-picker.js';
+import { mountCurrencyCombobox } from './currency-combobox.js';
+import { accountQuestions, normalizePhone, validBirthDate } from './account-questions.js';
+import { loadRealStartStyles } from './real-start.js';
 
 const errors = {
   threshold: ["Saisis un seuil positif dans la devise affichée.", "Enter a positive threshold in the currency shown."],
@@ -34,12 +36,8 @@ async function readGuidedAccount(sb, tables, accountId) {
 async function saveGuidedAccount(sb, tables, accountId, initial, draft) {
   const baseCurrency = String(draft.baseCurrency || '').toUpperCase();
   const birthDate = draft.birthDate || '';
-  const phone = String(draft.phone || '').trim().replace(/[\s().-]/g, '');
-  const today = new Date();
-  const cutoff = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  const iso = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(birthDate + 'T00:00:00Z') : null;
-  if (!/^[A-Z]{3}$/.test(baseCurrency) || (phone && !/^\+[1-9]\d{6,14}$/.test(phone))
-    || (birthDate && (!iso || !Number.isFinite(+iso) || iso.toISOString().slice(0, 10) !== birthDate || birthDate > cutoff))) {
+  const phone = normalizePhone(draft.phone);
+  if (!/^[A-Z]{3}$/.test(baseCurrency) || (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) || !validBirthDate(birthDate)) {
     throw new Error('invalid');
   }
   const current = await readGuidedAccount(sb, tables, accountId);
@@ -65,32 +63,56 @@ async function saveGuidedAccount(sb, tables, accountId, initial, draft) {
   return verified;
 }
 
-export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, onSave, canOpenTravels, openTravels, language, thresholdKey = "travelbudget_cashflow_threshold_eur_v1", fx }) {
+export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, onSave, nextStep, onReady, language, thresholdKey = "travelbudget_cashflow_threshold_eur_v1", fx }) {
   if (!uid || getUid() !== uid || document.querySelector('.tb-guided-account')) return;
   const english = language === 'en';
   const es = language === "es" ? (await import("./account.es.js")).default : null;
+  if (getUid() !== uid || document.querySelector(".tb-guided-account")) return;
   const t = (fr, en) => es?.[en] ?? (english ? en : fr);
   const message = error => t(...(Object.hasOwn(errors, error?.message) ? errors[error.message] : errors.unknown));
+  loadRealStartStyles();
   const dialog = document.createElement('dialog');
+  dialog.setAttribute('closedby', 'closerequest');
   dialog.className = 'card tb-guided-account';
+  dialog.id = 'tb-guided-account-quiz';
   dialog.setAttribute('aria-labelledby', 'tb-guided-account-title');
+  const q = accountQuestions(language);
   dialog.innerHTML = `
-    <h2 id="tb-guided-account-title">${canOpenTravels() ? t("1 sur 2 · Ton compte", "1 of 2 · Your account") : t("Ton compte", "Your account")}</h2>
-    <p>${t("Ces réglages s’appliquent à ton vrai compte. Tes voyages, wallets et transactions restent intacts.", "These settings apply to your real account. Your trips, wallets and transactions stay intact.")}</p>
-    <form hidden>
-      <label class="field">${t("E-mail de connexion", "Sign-in email")}<input name="email" type="email" readonly></label>
-      <label class="field">${t("Devise de base du compte", "Account base currency")}<select name="currency" required></select></label>
-      <p class="muted">${t("Cette devise sert à lire le compte, indépendamment des devises de tes voyages.", "This is the display currency for your account, independent of your trip currencies.")}</p>
-      <label class="field">${t("WhatsApp (facultatif)", "WhatsApp (optional)")}<input name="phone" type="tel" placeholder="${t("+ suivi de l’indicatif", "+ followed by the country code")}"></label>
-      <label class="field">${t("Date de naissance (facultatif)", "Date of birth (optional)")}<input name="birth" type="date"></label>
-      <label class="field">${t("Seuil courbe trésorerie", "Cash flow threshold")}
-        <span class="tb-settings-threshold-input"><input name="threshold" type="number" min="1" step="1" aria-describedby="tb-guided-threshold-unit tb-guided-threshold-hint"><span class="muted" id="tb-guided-threshold-unit"></span></span>
-        <small class="muted" id="tb-guided-threshold-hint">${t("Seuil d’alerte du solde projeté, enregistré sur cet appareil.", "Alert level for your projected balance, saved on this device.")}</small>
-      </label>
-      <button class="btn primary" type="submit">${t("Enregistrer sur mon compte", "Save to my account")}</button>
+    <div class="tb-start-brand"><img src="${new URL('../pwa-icon-192.png',import.meta.url).href}" width="34" height="34" alt=""><span>What’s Left</span></div>
+    <div class="tb-account-quiz-meta"><span class="tb-start-kicker">${t("Premiers pas · 1/4", "First steps · 1/4")}</span></div>
+
+    <h2 id="tb-guided-account-title" tabindex="-1">${q.group}</h2>
+    <p class="muted" id="tb-quiz-hint"></p>
+    <form hidden novalidate>
+      <p class="muted"><span>${q.fields[0]} :</span> <strong data-account-email></strong></p>
+      <div class="tb-quiz-field" >
+        <label class="field" for="tb-quiz-currency">${q.fields[1]}</label>
+        <div class="tb-currency-combobox">
+          <div class="tb-currency-query">
+            <input id="tb-quiz-currency" type="text" role="combobox" aria-controls="tb-quiz-currency-options" aria-expanded="false" aria-autocomplete="list" aria-describedby="tb-quiz-hint" autocomplete="off" spellcheck="false" placeholder="${q.currencyPlaceholder}">
+            <span aria-hidden="true">⌄</span>
+          </div>
+          <ul id="tb-quiz-currency-options" role="listbox" aria-label="${q.fields[1]}" hidden></ul>
+          <p data-quiz-currency-status role="status"></p>
+        </div>
+      </div>
+      <details class="tb-setup-disclosure" data-account-options>
+        <summary>${t("Réglages facultatifs", "Optional settings")}</summary>
+      <div class="tb-quiz-field"><label class="field">${q.fields[2]}<input name="phone" type="tel" autocomplete="tel" placeholder="${q.phonePlaceholder}" aria-describedby="tb-optional-phone"></label><p class="muted tb-optional-help" id="tb-optional-phone">${q.hints[2]}</p></div>
+      <div class="tb-quiz-field" ><label class="field">${q.fields[3]}<input name="birth" type="date" autocomplete="bday" aria-describedby="tb-optional-birth"></label><p class="muted tb-optional-help" id="tb-optional-birth">${q.hints[3]}</p></div>
+      <div class="tb-quiz-field" >
+        <label class="field">${q.fields[4]}
+          <span class="tb-settings-threshold-input"><input name="threshold" type="number" min="1" step="1" aria-describedby="tb-optional-threshold tb-guided-threshold-unit"><span id="tb-guided-threshold-unit"></span></span>
+        </label><p class="muted tb-optional-help" id="tb-optional-threshold">${q.hints[4]}</p>
+        <p class="muted" data-threshold-fx hidden>${q.fxNote}</p>
+      </div>
+      </details>
+      <div class="tb-quiz-actions">
+        <button class="btn primary" type="submit">${q.save}</button>
+      </div>
     </form>
     <p data-setup-status role="status">${t("Chargement de tes réglages…", "Loading your settings…")}</p>
-    <button class="btn" type="button" data-setup-close>${t("Fermer", "Close")}</button>`;
+    <button class="btn tb-quiz-close" type="button" data-setup-close>${t("Fermer", "Close")}</button>`;
   document.body.append(dialog);
   const status = dialog.querySelector('[data-setup-status]');
   const form = dialog.querySelector('form');
@@ -101,49 +123,68 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
   try {
     const initial = await readGuidedAccount(sb, tables, uid);
     if (!dialog.isConnected || getUid() !== uid) return;
-    form.elements.email.value = initial.email;
+    dialog.querySelector('[data-account-email]').textContent = initial.email || '—';
     form.elements.phone.value = initial.phone;
     form.elements.birth.value = initial.birthDate;
-    const currency = form.elements.currency;
-    for (const code of new Set([initial.baseCurrency, ...(currencies || ['EUR', 'AUD', 'NZD', 'USD'])])) {
-      const option = document.createElement('option');
-      option.value = code;
-      option.textContent = code;
-      currency.append(option);
-    }
-    currency.value = initial.baseCurrency;
-    addCurrencySearch(currency, language);
     const field = form.elements.threshold;
     const unit = form.querySelector('#tb-guided-threshold-unit');
+    const fxNote = form.querySelector('[data-threshold-fx]');
     const readThreshold = () => { try { return localStorage.getItem(thresholdKey); } catch { return null; } };
     const original = readThreshold();
     const reference = Number(original) > 0 ? Number(original) : 500;
     const format = value => Number.isFinite(value) && value > 0 ? String(Math.max(1, Math.round(value))) : '';
     let shown = '';
-    const updateThreshold = () => {
-      const nextCurrency = currency.value;
+    function updateThreshold(nextCurrency) {
       const changed = field.value !== shown;
       const next = changed ? format(fx?.(Number(field.value), unit.textContent, nextCurrency)) : '';
-      if (changed && !next) return; // No FX: retain the input and the currency it actually represents.
+      if (changed && !next) {
+        fxNote.hidden = unit.textContent === nextCurrency;
+        return; // No FX: do not relabel an unconverted amount.
+      }
       unit.textContent = nextCurrency;
       shown = format(fx?.(reference, 'EUR', nextCurrency));
       field.value = changed ? next : shown;
-    };
-    updateThreshold();
-    currency.addEventListener('change', updateThreshold);
-    form.hidden = false;
-    status.textContent = '';
+      fxNote.hidden = !!field.value;
+    }
+    const picker = mountCurrencyCombobox({
+      input:form.querySelector('#tb-quiz-currency'),
+      list:form.querySelector('#tb-quiz-currency-options'),
+      status:form.querySelector('[data-quiz-currency-status]'),
+      codes:[initial.baseCurrency,...(currencies || ['EUR','AUD','NZD','USD']), 'XPF'],
+      initial:initial.baseCurrency, language, noResults:q.empty, chooseResult:q.select, onChange:updateThreshold
+    });
+    updateThreshold(picker.currency());
+    const submit = form.querySelector('button[type="submit"]');
+    const options = form.querySelector('[data-account-options]');
+    const heading = dialog.querySelector('h2');
     let saving = false;
+    form.hidden = false;
+    heading.textContent = q.titles[1];
+    dialog.querySelector('#tb-quiz-hint').textContent = q.hints[1];
+    heading.focus({preventScroll:true});
+    onReady?.();
     dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (saving || getUid() !== uid) return;
-      const submit = form.querySelector('button[type="submit"]');
+      if (!picker.confirm()) return;
+      if (form.elements.phone.value.trim() && !/^\+[1-9]\d{6,14}$/.test(normalizePhone(form.elements.phone.value))) {
+        status.textContent = q.invalidPhone;
+        options.open = true;
+        form.elements.phone.focus();
+        return;
+      }
+      if (form.elements.birth.validity.badInput || !validBirthDate(form.elements.birth.value)) {
+        status.textContent = q.invalidDate;
+        options.open = true;
+        form.elements.birth.focus();
+        return;
+      }
       saving = close.disabled = submit.disabled = true;
       status.textContent = t("Enregistrement…", "Saving…");
       try {
         let nextThreshold = null;
-        if (field.value !== shown) {
+        if (field.validity.badInput || (field.value.trim() && field.value !== shown)) {
           if (readThreshold() !== original) throw new Error('stale');
           const amount = Number(field.value);
           if (!Number.isFinite(amount) || amount <= 0) throw new Error('threshold');
@@ -152,7 +193,7 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
           nextThreshold = String(Math.max(1, Math.round(eur)));
         }
         const saved = await saveGuidedAccount(sb, tables, uid, initial, {
-          baseCurrency: currency.value, birthDate: form.elements.birth.value, phone: form.elements.phone.value,
+          baseCurrency: picker.currency(), birthDate: form.elements.birth.value, phone: form.elements.phone.value,
         });
         if (!dialog.isConnected || getUid() !== uid) return;
         if (nextThreshold !== null) {
@@ -160,27 +201,8 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
           try { localStorage.setItem(thresholdKey, nextThreshold); } catch { throw new Error('storage'); }
         }
         onSave(saved);
-        status.remove();
-        form.remove();
-        close.textContent = t("Terminer", "Done");
-        if (!canOpenTravels()) {
-          dialog.querySelector('h2').textContent = t("Ton compte est configuré", "Your account is set up");
-          dialog.querySelector('p').textContent = t("Tes réglages ont été confirmés. Les exemples du tuto ne sont pas copiés.", "Your settings are confirmed. Tutorial examples were not copied.");
-          close.focus();
-          return;
-        }
-        dialog.querySelector('h2').textContent = t("2 sur 2 · Tes voyages", "2 of 2 · Your trips");
-        dialog.querySelector('p').textContent = t("Tes réglages ont été confirmés. Tu peux ouvrir tes voyages et périodes, ou créer volontairement un nouveau voyage. Les exemples du tuto ne sont pas copiés.", "Your settings are confirmed. You can view your trips and periods or choose to create a new trip. Tutorial examples were not copied.");
-        const travel = document.createElement('button');
-        travel.className = 'btn primary';
-        travel.type = 'button';
-        travel.textContent = t("Voir voyages et périodes", "View trips and periods");
-        travel.onclick = () => {
-          dialog.close();
-          openTravels();
-        };
-        close.before(travel);
-        travel.focus();
+        dialog.close();
+        nextStep?.();
       } catch (error) {
         status.textContent = message(error);
       } finally {

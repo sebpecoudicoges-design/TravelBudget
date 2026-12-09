@@ -8,7 +8,10 @@ it('keeps a single public first-setup implementation without an overwritten fall
   expect(bootstrap.match(/function showFirstTimeWizardModal\(/g)).toHaveLength(1);
   expect(bootstrap).not.toMatch(/showFirstTimeWizardModal\s*=\s*function/);
   expect(bootstrap).not.toContain('function upperCurrencyInput(');
-  expect(bootstrap).toContain('return await showFirstTimeWizardModal(defaults)');
+  expect(bootstrap).toContain('tbQueueFirstSteps(uid);');
+  expect(bootstrap).toContain('window.tbOpenGuidedAccountSetup({ resume: pending })');
+  expect(settings).toContain('remember("transaction", walletId)');
+  expect(settings).toContain('resume.stage !== "account"');
 });
 it.each([['fr','Activités'],['en','Activities']])('translates the accented activity category in %s', (lang,expected)=>{
   const expression=settings.match(/const postLabel = ([\s\S]*?);/)[1];

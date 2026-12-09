@@ -120,7 +120,8 @@ describe('dashboard view extraction contract', () => {
     expect(legacy).not.toContain('window.TBDashboardView?.renderDashboardContextHelp');
     expect(main).not.toContain('renderDashboardContextHelp');
     expect(legacy).toContain('window.TBDashboardView?.renderWalletEmptyState');
-    expect(legacy).toContain('window.TBDashboardView?.renderWalletQuickOnboarding');
+    expect(legacy).not.toContain('window.TBDashboardView?.renderWalletQuickOnboarding');
+    expect(legacy).toContain('attachWalletQuestions');
     expect(legacy).toContain('window.tbUxDismiss = window.tbUxDismiss || _tbUxDismiss');
     expect(legacy).not.toContain('data-tb-help-close="dashboard_overview">${T("common.hide")}');
     expect(legacy).not.toContain('T("onboarding.step.wallet")}</div>');

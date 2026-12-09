@@ -507,24 +507,46 @@ function showFirstTimeWizardModal(defaults) {
   });
 }
 
-async function runFirstTimeWizard() {
-  const today = toLocalISODate(new Date());
-  const defaults = {
-    start: today,
-    end: toLocalISODate(addDays(new Date(), 20)),
-    baseCurrency: "EUR",
-    dailyBudgetBase: 50,
-    eurBaseRate: "1",
-    hasCash: true,
-    cashAmount: 0,
-    cashCurrency: "EUR",
-    hasBank: true,
-    bankAmount: 0,
-    bankCurrency: "EUR"
-  };
-  return await showFirstTimeWizardModal(defaults);
+// Only confirmed milestones are persisted; opening a modal never consumes a step.
+const tbPendingFirstSteps = new Map();
+function tbFirstStepsKey(uid) { return "tb-first-steps-pending-v1:" + uid; }
+function tbGetFirstSteps(uid) {
+  const saved = tbPendingFirstSteps.get(uid);
+  if (saved !== undefined) return saved;
+  try {
+    const raw = localStorage.getItem(tbFirstStepsKey(uid));
+    return raw === "1" ? { stage: "account" } : JSON.parse(raw || "null");
+  } catch (_) { return null; }
 }
-// --- end onboarding wizard ---
+function tbSetFirstSteps(uid, value) {
+  tbPendingFirstSteps.set(uid, value);
+  try {
+    if (value) localStorage.setItem(tbFirstStepsKey(uid), JSON.stringify(value));
+    else localStorage.removeItem(tbFirstStepsKey(uid));
+  } catch (_) {}
+}
+const tbFirstBudgetDrafts = new Map();
+function tbFirstBudgetDraft(uid) {
+  try {
+    return tbFirstBudgetDrafts.get(uid) || JSON.parse(localStorage.getItem("tb-first-budget-draft-v1:" + uid) || "null");
+  } catch (_) { return tbFirstBudgetDrafts.get(uid) || null; }
+}
+function tbSetFirstBudgetDraft(uid, value) {
+  if (value) tbFirstBudgetDrafts.set(uid,value); else tbFirstBudgetDrafts.delete(uid);
+  try {
+    const key = "tb-first-budget-draft-v1:" + uid;
+    if (value) localStorage.setItem(key,JSON.stringify(value)); else localStorage.removeItem(key);
+  } catch (_) {}
+}
+function tbQueueFirstSteps(uid) {
+  if (!tbGetFirstSteps(uid)) tbSetFirstSteps(uid, { stage: "account" });
+}
+window.tbMaybeOpenFirstSteps = async function (uid) {
+  if (!uid || window.sbUser?.id !== uid || !window.state?.period?.id || !window.tbOpenGuidedAccountSetup) return;
+  const pending = tbGetFirstSteps(uid);
+  if (!pending || (pending.travelId && pending.travelId !== state.activeTravelId)) return;
+  await window.tbOpenGuidedAccountSetup({ resume: pending });
+};
 
 async function ensureBootstrap(opts = {}) {
   if (!sbUser) return;
@@ -555,7 +577,8 @@ async function ensureBootstrap(opts = {}) {
 }
 
 async function _tbEnsureBootstrapImpl(opts = {}) {
-  if (!sbUser) return;
+  const bootstrapUid = String(sbUser?.id || "");
+  if (!bootstrapUid) return;
   const refreshToken = Number(opts?.refreshToken || window.__TB_REFRESH_TOKEN__ || 0);
   const today = toLocalISODate(new Date());
 
@@ -600,11 +623,12 @@ async function _tbEnsureBootstrapImpl(opts = {}) {
   const periodsP = sb
     .from(TB_CONST.TABLES.periods)
     .select("id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at")
-    .eq("user_id", sbUser.id)
+    .eq("user_id", bootstrapUid)
     .order("start_date", { ascending: false })
     .limit(1);
 
   const [schemaRes, profRes, settingsRes, periodsRes] = await Promise.all([schemaP, profP, settingsP, periodsP]);
+  if (sbUser?.id !== bootstrapUid) return;
 
   if (schemaRes?.error) {
     console.warn('[schema_version] read failed (soft mode)', schemaRes.error?.message || schemaRes.error);
@@ -652,6 +676,7 @@ async function _tbEnsureBootstrapImpl(opts = {}) {
   }
 
   // 2) Ensure settings row exists (palette persisted server side)
+  if (sbUser?.id !== bootstrapUid) return;
   if (!s) {
     const p = getStoredPalette() || PALETTES["Ocean"];
     const preset = getStoredPreset() || findPresetNameForPalette(p);
@@ -679,111 +704,44 @@ async function _tbEnsureBootstrapImpl(opts = {}) {
     }
   }
 
-  // 3) Ensure at least one period exists
-  {
-    if (!periods || periods.length === 0) {
-  // First-time onboarding wizard
-  let cfg = null;
-  try { cfg = await runFirstTimeWizard(); } catch (e) { console.warn(e); }
+  // 3) An account without a budget needs an empty starting period for the
+  // dashboard. The user chooses their own goal and creates their own wallets.
+  if (!periods?.length) {
+    const uid = String(sbUser?.id || "");
+    if (!uid || uid !== bootstrapUid) return;
+    tbQueueFirstSteps(uid);
+    const start = today;
+    const end = toLocalISODate(addDays(new Date(), 29));
+    const lang = String(window.tbGetLang?.() || "fr");
+    const name = lang === "en" ? "My budget" : lang === "es" ? "Mi presupuesto" : "Mon budget";
+    const existing = await sb.from(TB_CONST.TABLES.travels).select("id,start_date,end_date,base_currency")
+      .eq("user_id", uid).order("start_date", { ascending: false }).limit(1);
+    if (existing.error) throw existing.error;
+    if (sbUser?.id !== uid) return;
+    let travel = existing.data?.[0];
+    const isNewTravel = !travel;
+    if (!travel) {
+      const result = await sb.from(TB_CONST.TABLES.travels).insert([{
+        user_id: uid, name, start_date: start, end_date: end, base_currency: "EUR"
+      }]).select("id,start_date,end_date,base_currency").single();
+      if (result.error) throw result.error;
+      travel = result.data;
+    }
+    if (!travel?.id || sbUser?.id !== uid) return;
 
-  // If user cancels: keep minimal defaults
-  const start = (cfg && cfg.start) ? cfg.start : today;
-  const end = (cfg && cfg.end) ? cfg.end : toLocalISODate(addDays(new Date(), 20));
-  const baseCur = String((cfg && cfg.baseCurrency) ? cfg.baseCurrency : "EUR").toUpperCase();
-  const eurBaseRate = (cfg && Number.isFinite(cfg.eurBaseRate)) ? cfg.eurBaseRate : 1;
-  const daily = (cfg && Number.isFinite(cfg.dailyBudgetBase)) ? cfg.dailyBudgetBase : 50;
-
-// Create travel first
-const { data: travelRow, error: travelErr } = await sb
-  .from(TB_CONST.TABLES.travels)
-  .insert([{
-    user_id: sbUser.id,
-    name: "Mon voyage",
-    start_date: start,
-    end_date: end,
-    base_currency: baseCur
-  }])
-  .select("*")
-  .single();
-
-if (travelErr) throw travelErr;
-
-// Create first period linked to travel
-const { data: p1, error: insErr } = await sb
-  .from(TB_CONST.TABLES.periods)
-  .insert([{
-    user_id: sbUser.id,
-    travel_id: travelRow.id,
-    start_date: start,
-    end_date: end,
-    base_currency: baseCur,
-    eur_base_rate: eurBaseRate,
-    daily_budget_base: daily
-  }])
-  .select("*")
-  .single();
-
-if (insErr) throw insErr;
-
-  // Create first segment aligned with the period (if table exists)
-  try {
-    const segPayload = {
-      user_id: sbUser.id,
-      period_id: p1.id,
-      start_date: start,
-      end_date: end,
-      base_currency: baseCur,
-      daily_budget_base: daily,
-      // Single FX source: auto when possible, with eur_base_rate_fixed kept as fallback
-      fx_mode: (baseCur === "EUR") ? "fixed" : "live_ecb",
-      eur_base_rate_fixed: eurBaseRate,
-      sort_order: 0
-    };
-    const { error: segErr } = await sb.from(TB_CONST.TABLES.budget_segments).insert([segPayload]);
-    if (segErr) throw segErr;
-  } catch (e) {
-    console.warn("[budget_segments] bootstrap failed (ignored)", e && e.message ? e.message : e);
-  }
-
-  // Create wallets from wizard choices
-if (cfg && cfg.wallets) {
-  const initial = [];
-
-  if (cfg.wallets.cash) {
-    initial.push(
-      Object.assign(
-        {
-          user_id: sbUser.id,
-          travel_id: travelRow.id,
-          period_id: p1.id,
-        },
-        cfg.wallets.cash
-      )
-    );
-  }
-
-  if (cfg.wallets.bank) {
-    initial.push(
-      Object.assign(
-        {
-          user_id: sbUser.id,
-          travel_id: travelRow.id,
-          period_id: p1.id,
-        },
-        cfg.wallets.bank
-      )
-    );
-  }
-
-  if (initial.length > 0) {
-    const { error: wErr2 } = await sb
-      .from(TB_CONST.TABLES.wallets)
-      .insert(initial);
-
-    if (wErr2) throw wErr2;
-  }
-}
-}
+    const currency = String(travel.base_currency || "EUR").toUpperCase();
+    const rate = currency === "EUR" ? 1 : await getAutoFxEurTo(currency);
+    if (!rate) throw new Error("Initial exchange rate unavailable.");
+    if (sbUser?.id !== uid) return;
+    const { data: period, error } = await sb.from(TB_CONST.TABLES.periods).insert([{
+      user_id: uid, travel_id: travel.id, start_date: travel.start_date || start,
+      end_date: travel.end_date || end, base_currency: currency, eur_base_rate: rate,
+      daily_budget_base: 0
+    }]).select("*").single();
+    if (error) throw error;
+    if (!period?.id || sbUser?.id !== uid) return;
+    if (isNewTravel) tbSetFirstBudgetDraft(uid,{travelId:travel.id,periodId:period.id});
+    // LoadFromSupabase already retries creation of a missing segment on read.
   }
 }
 
@@ -1035,11 +993,13 @@ const travelsPromise = perfPromise("supabase:q:travels", () => sb
   .eq("user_id", sbUser.id)
   .order("start_date", { ascending: false }));
 
-const periodsPromise = perfPromise("supabase:q:periods", () => sb
-  .from(TB_CONST.TABLES.periods)
-  .select("id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at")
-  .eq("user_id", sbUser.id)
-  .order("start_date", { ascending: false }));
+const periodsPromise = perfPromise("supabase:q:periods", async () => {
+  const columns="id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at";
+  const request = select => sb.from(TB_CONST.TABLES.periods).select(select)
+    .eq("user_id", sbUser.id).order("start_date", { ascending: false });
+  const result = await request(columns+",renewal_days");
+  return result.error && /renewal_days/i.test(String(result.error.message || "")) ? request(columns) : result;
+});
 
 const [
   { data: s, error: sErr },
@@ -1121,6 +1081,24 @@ if (s) {
   } catch (_) {}
 }
 
+// Opening an expired, opted-in budget creates its next segments before rendering the day.
+const renewalTravelId = pickActiveTravel(travels);
+const renewalPeriodId = pickActivePeriod((periods||[]).filter(row=>row.travel_id===renewalTravelId));
+const renewalPeriod = (periods||[]).find(row=>row.id===renewalPeriodId);
+const renewalToday = toLocalISODate(new Date());
+let renewedPeriod = false;
+if (Number(renewalPeriod?.renewal_days)===30 && renewalPeriod.end_date && renewalToday>renewalPeriod.end_date) {
+  try {
+    const {data,error} = await sb.rpc("renew_budget_period_v1",{p_period_id:renewalPeriod.id,p_today:renewalToday});
+    if (error) console.warn("[Budget] renewal not completed",error.code || "unknown");
+    else if (typeof data?.end_date==="string" && data.end_date>=renewalToday) {
+      renewedPeriod=true;
+      renewalPeriod.end_date=data.end_date;
+      const travel=(travels||[]).find(row=>row.id===renewalTravelId);
+      if (travel) travel.end_date=data.end_date;
+    }
+  } catch (_) { console.warn("[Budget] renewal unavailable"); }
+}
 const activeTravelId = pickActiveTravel(travels);
 if (!activeTravelId) throw new Error("Aucun voyage trouvé.");
 try {
@@ -1171,7 +1149,7 @@ const p = periodsForTravel.find((x) => x.id === activePeriodId);
 if (!p) throw new Error("Période active introuvable.");
 
   // Perf (A3): fetch independent tables in parallel.
-  // - wallets may auto-bootstrap (insert) if missing.
+  // - an empty wallet list is valid.
   // - transactions / segments / categories do not depend on wallets.
   const walletsPromise = perfPromise("supabase:q:wallets", async () => {
   let w0 = null;
@@ -1188,22 +1166,8 @@ if (!p) throw new Error("Période active introuvable.");
   }
   if (wErr) throw wErr;
 
-  let w = w0;
-
-  // Auto-bootstrap wallets for this travel if missing
-  if (!w || w.length === 0) {
-    const initial = [
-      { user_id: sbUser.id, travel_id: activeTravelId, period_id: activePeriodId, name: "Cash", currency: p.base_currency || "THB", balance: 0, type: "cash" },
-      { user_id: sbUser.id, travel_id: activeTravelId, period_id: activePeriodId, name: "Compte bancaire", currency: "EUR", balance: 0, type: "bank" },
-    ];
-    const { error: insWErr } = await sb.from(TB_CONST.TABLES.wallets).insert(initial);
-    if (insWErr) throw insWErr;
-
-    const { data: w2, error: w2Err } = await fetchWalletsForTravel(activeTravelId);
-    if (w2Err) throw w2Err;
-    w = w2 || [];
-  }
-  return w || [];
+  // Empty wallets are a valid initial state. Only the user creates one.
+  return w0 || [];
 });
 
   const walletBalancesPromise = perfPromise("walletBalances:js", async () => []);
@@ -1278,7 +1242,7 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
       let segs = null;
       let segErr = null;
       if (
-        earlySegmentsPromise
+        !renewedPeriod && earlySegmentsPromise
         && String(storedActivePeriodId || "") === String(activePeriodId || "")
         && segmentPeriodIds.length === 1
       ) {
@@ -1489,6 +1453,8 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
   state.period.baseCurrency = p.base_currency;
   state.period.eurBaseRate = Number(p.eur_base_rate);
   state.period.dailyBudgetBase = Number(p.daily_budget_base);
+  state.period.renewalDays = Number(p.renewal_days)||0;
+  state.period.renewalAvailable = Object.hasOwn(p,"renewal_days");
 
   state.exchangeRates["EUR-BASE"] = Number(p.eur_base_rate);
   state.exchangeRates["BASE-EUR"] = 1 / Number(p.eur_base_rate);
@@ -1610,6 +1576,8 @@ state.wallets = (w || []).map((x) => ({
   start: x.start_date,
   end: x.end_date,
   baseCurrency: x.base_currency,
+  renewalDays:Number(x.renewal_days)||0,
+  renewalAvailable:Object.hasOwn(x,"renewal_days"),
 }));
 
   const periodTravelMap = Object.fromEntries((periods || []).map((row) => [String(row.id), row.travel_id || null]));

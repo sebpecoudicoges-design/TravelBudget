@@ -17,6 +17,9 @@ export function addCurrencySearch(select, language = 'fr') {
   const names = new Intl.DisplayNames([language], { type: 'currency' });
   const normalized = text => String(text).normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
   const options = [...select.options];
+  for (const option of options) {
+    if (/^[A-Z]{3}$/.test(option.value)) option.textContent = option.value + ' · ' + names.of(option.value);
+  }
   let matches = options;
   const filter = () => {
     const value = select.value;

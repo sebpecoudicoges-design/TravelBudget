@@ -1,6 +1,6 @@
 const TB_SW_VERSION = "travelbudget-pwa-10.5.408";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-transactions-amount-r10-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-transactions-amount-r10-runtime`;
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-wallet-onboarding-r11-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-wallet-onboarding-r11-runtime`;
 
 const APP_SHELL = [
   "/",
@@ -10,6 +10,7 @@ const APP_SHELL = [
   "/pwa-icon.svg",
   "/language-flags.css",
   "/transactions-ledger.css",
+  "/brand-forms.css", "/wallet-create.css", "/transaction-quick.css",
   "/flag-fr.svg", "/flag-en.svg", "/flag-es.svg",
   "/legacy/js/00_i18n_es.js"
 ];

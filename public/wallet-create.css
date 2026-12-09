@@ -1,0 +1,28 @@
+.tb-dlg.tb-wallet-standard{width:min(100%,660px);min-width:0;max-width:100%;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;border-radius:24px}
+.tb-wallet-standard .tb-dlg-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;overflow:auto;min-width:0;min-height:0;overscroll-behavior:contain}
+.tb-wallet-standard .tb-dlg-row{margin:0;min-width:0}
+.tb-wallet-standard .tb-dlg-row :is(input,select){width:100%;box-sizing:border-box;min-width:0;min-height:44px}
+.tb-wallet-standard .tb-dlg-row[hidden],.tb-wallet-standard [hidden]{display:none!important}
+.tb-wallet-standard .tb-wallet-intro,.tb-wallet-standard [data-wallet-card-network],.tb-wallet-standard [data-wallet-savings-lock],.tb-wallet-standard #tbWErr{grid-column:1/-1}
+.tb-wallet-standard .tb-wallet-intro{margin:0}
+.tb-wallet-standard .tb-network-select,.tb-wallet-standard .tb-network-select summary,.tb-wallet-standard .tb-network-list{min-width:0;max-width:100%;box-sizing:border-box}
+.tb-wallet-standard .tb-network-select summary{min-height:44px}
+.tb-wallet-standard .tb-network-list{display:grid;grid-template-columns:minmax(0,1fr);position:static;width:100%;padding:4px}
+.tb-wallet-standard .tb-network-list button{width:100%;max-width:100%;min-width:0;min-height:44px;white-space:normal;text-align:left}
+.tb-wallet-standard .tb-wallet-currency{min-width:0}
+.tb-wallet-standard .tb-wallet-currency ul{max-height:140px;overflow:auto;margin:4px 0 0;padding:4px;list-style:none;border:1px solid var(--border);border-radius:12px}
+.tb-wallet-standard .tb-wallet-currency li{display:grid;grid-template-columns:3.2rem minmax(0,1fr);align-items:center;gap:4px;min-height:44px;padding:4px 6px;cursor:pointer;border-radius:8px}
+.tb-wallet-standard .tb-wallet-currency li:is(:hover,.is-current,[aria-selected="true"]){background:var(--panel2)}
+.tb-wallet-standard .tb-wallet-currency small:empty{display:none}
+.tb-wallet-standard .tb-wallet-amount-wrap{position:relative}
+.tb-wallet-standard .tb-wallet-amount-wrap input{padding-inline-end:4rem}
+.tb-wallet-standard .tb-wallet-unit{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--muted);pointer-events:none}
+.tb-wallet-standard output:not(:empty){display:block;font-weight:750;margin:.55rem 0 .1rem}
+.tb-wallet-standard .tb-dlg-f{flex-shrink:0}
+.tb-wallet-standard .tb-dlg-f .tb-dlg-btn{min-height:44px}
+.tb-wallet-standard .tb-dlg-f .primary{background:#04343D;color:#FCF3E7}
+.tb-wallet-standard [aria-invalid="true"]{outline:2px solid #b1353e}
+@media(max-width:560px){.tb-wallet-standard .tb-dlg-b{grid-template-columns:minmax(0,1fr);gap:12px}}
+
+.tb-wallet-standard .tb-dlg-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tb-wallet-standard .tb-wallet-close{min-width:44px;min-height:44px;font-size:22px;line-height:1}

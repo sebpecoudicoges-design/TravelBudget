@@ -466,7 +466,7 @@
 
   function start(opts) {
     const mode = opts?.mode || opts?.module || opts?.view || "";
-    if (!mode || mode === "dashboard") return openFirstSteps();
+    if (!mode || mode === "dashboard") return window.sbUser?.id ? window.tbOpenGuidedAccountSetup?.() : openFirstSteps();
     if (active) return;
     steps = makeSteps(opts?.mode || opts?.module || opts?.view || "");
     if (!steps.length) return;
@@ -494,11 +494,11 @@
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:800;">${spanish ? "Volver al tutorial" : t("restart")}</div>
-          <div class="muted" style="margin-top:4px;">${spanish ? "Un ejercicio guiado con datos ficticios. No cambia tu cuenta." : lang() === "en" ? "A guided exercise with fictional data. It does not change your account." : "Un exercice guidé sur des données fictives, sans modifier ton compte."}</div>
+          <div style="font-weight:800;">${spanish ? "Primeros pasos" : lang() === "en" ? "First steps" : "Premiers pas"}</div>
+          <div class="muted" style="margin-top:4px;">${spanish ? "Configura tu cuenta, tu presupuesto y tus carteras, y añade una primera transacción." : lang() === "en" ? "Set up your account, budget and wallets, then add a first transaction." : "Configure ton compte, ton budget et tes wallets, puis ajoute une première transaction."}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir el tutorial Primeros pasos" : lang() === "en" ? "Open the First steps tutorial" : "Ouvrir le tutoriel Premiers pas"}</button>
+          <button class="btn primary" type="button" data-tour-mode="">${spanish ? "Abrir la configuración guiada" : lang() === "en" ? "Open guided setup" : "Ouvrir le paramétrage guidé"}</button>
         </div>
       </div>`;
     box.addEventListener("click", (ev) => {

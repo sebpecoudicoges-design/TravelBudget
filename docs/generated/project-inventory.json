@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "26dd9f2bd1d71f7238c7747367a5b3ca31b42a59",
-  "snapshotFingerprint": "3900b51c63df80e4edbf27f2757243d26aa67a2ae5e8f7d355afbb9a70fc4ce9",
-  "generatedAt": "2026-12-09T04:47:45.686Z",
+  "commit": "9a088279cecbbe8bbc9e7e81f5434ff37b7ac8b3",
+  "snapshotFingerprint": "c96df3f6fc619511a5c49da69f0ae7ae2207de1ba85df8c5ba52aff634d02114",
+  "generatedAt": "2026-12-09T20:58:05.321Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -869,7 +869,8 @@
     "supabase/migrations/20261206052000_whats_left_partage_restricted_web_pilot.sql",
     "supabase/migrations/20261206054500_trip_email_invitation_and_joined_notices.sql",
     "supabase/migrations/20261206060000_trip_pilot_notices.sql",
-    "supabase/migrations/20261206061500_trip_own_display_name.sql"
+    "supabase/migrations/20261206061500_trip_own_display_name.sql",
+    "supabase/migrations/20261208210000_budget_period_auto_renewal.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",

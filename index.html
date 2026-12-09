@@ -3633,6 +3633,9 @@
   .tb-tx-primary-actions { flex-wrap: wrap; }
 </style>
 <link rel="stylesheet" href="/language-flags.css">
+<link rel="stylesheet" href="./wallet-create.css">
+<link rel="stylesheet" href="./transaction-quick.css">
+<link rel="stylesheet" href="./brand-forms.css">
 </head>
 
 <body class="theme-dark">
@@ -3863,14 +3866,6 @@
             <div class="tb-wallet-heading">
               <div><h2 data-t="dashboard.wallets">Wallets</h2><p class="muted tb-wallet-heading-note" data-t="dashboard.wallets_subtitle">Soldes et mouvements</p></div>
               <div id="wallets-create-actions"></div>
-            </div>
-            <div id="onboarding-panel" class="card" style="display:none; margin:10px 0; border:1px dashed rgba(0,0,0,.25); background:rgba(0,0,0,.02);">
-              <h3 style="margin:0 0 6px 0;" data-t="onboarding.title">Démarrer en 1 minute</h3>
-              <div id="onboarding-panel-body" style="font-size:13px; line-height:1.35;"></div>
-              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-                <button class="btn primary" onclick="showView('settings')" data-t="common.configure">Configurer</button>
-                <button class="btn" onclick="hideOnboardingPanel()" data-t="common.hide">Masquer</button>
-              </div>
             </div>
             <div id="wallets-container" style="display:flex; flex-direction:column; gap:12px;"></div>
           </div>

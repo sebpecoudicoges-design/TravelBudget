@@ -450,6 +450,43 @@ function renderSettings(){
         lang: _tbSettingsLang(),
         esc: escapeHTML,
       }) || '';
+      if (state.period?.renewalAvailable && state.period?.id) {
+        const lang = window.tbGetLang?.() || "fr";
+        const str = (fr,en,es) => lang==="en"?en:lang==="es"?es:fr;
+        const periodId=state.period.id;
+        const label=document.createElement("label");
+        label.className="tb-budget-renew-settings";
+        const toggle=document.createElement("input");
+        toggle.type="checkbox";
+        toggle.checked=state.period.renewalDays===30;
+        const text=document.createTextNode(str("Renouveler tous les 30 jours à l’ouverture du budget","Renew every 30 days when opening this budget","Renovar cada 30 días al abrir este presupuesto"));
+        const status=document.createElement("p");
+        status.setAttribute("role","status");
+        label.append(toggle,text);
+        overview.append(label,status);
+        toggle.onchange=async()=>{
+          const uid=window.sbUser?.id;
+          const previous=!!state.period.renewalDays;
+          const wanted=toggle.checked;
+          if (!uid || String(state.period?.id)!==String(periodId)) return;
+          toggle.disabled=true;
+          try {
+            const result=await _tbGetSB().from(TB_CONST.TABLES.periods)
+              .update({renewal_days:wanted?30:null}).eq("id",periodId).eq("user_id",uid)
+              .select("id,renewal_days").single();
+            if(result.error || !result.data?.id || (result.data.renewal_days===30)!==wanted)throw Error();
+            if(window.sbUser?.id===uid && state.period?.id===periodId) {
+              state.period.renewalDays=wanted?30:0;
+              const p=(state.periods||[]).find(row=>row.id===periodId);
+              if(p)p.renewalDays=state.period.renewalDays;
+            }
+            status.textContent=str("Préférence enregistrée.","Preference saved.","Preferencia guardada.");
+          }catch(_){
+            toggle.checked=previous;
+            status.textContent=str("Enregistrement non confirmé. Réessaie en ligne.","Save not confirmed. Try again online.","Guardado sin confirmar. Inténtalo con conexión.");
+          }finally{toggle.disabled=false;}
+        };
+      }
       const sel = overview.querySelector('#tb-inline-travel-select');
       if (sel) {
         _tbGetVisibleTravels().forEach((t)=>{ const opt=document.createElement('option'); opt.value=t.id; opt.textContent=_tbFormatTravelOptionLabel(t); sel.appendChild(opt); });
@@ -2691,11 +2728,133 @@ window.importExistingSubcategory = importExistingSubcategory;
 window.saveAnalyticCategoryMapping = saveAnalyticCategoryMapping;
 window.saveAnalyticSubcategoryMapping = saveAnalyticSubcategoryMapping;
 
-async function tbOpenGuidedAccountSetup() {
+async function tbOpenGuidedAccountSetup({ onReady, resume } = {}) {
   const uid = window.sbUser?.id;
   if (!uid) return;
   try {
     const account = await import(new URL('guided-setup/account.js', document.baseURI).href);
+    const { openRealStart } = await import(new URL('guided-setup/real-start.js', document.baseURI).href);
+    const currentTravel = state.activeTravelId;
+    const remember = (stage, walletId = null) => {
+      if (resume && window.sbUser?.id === uid && state.activeTravelId === currentTravel) {
+        tbSetFirstSteps(uid, stage ? { stage, travelId: currentTravel, walletId } : null);
+      }
+    };
+    const openFirstTransaction = walletId => {
+      remember("transaction", walletId);
+      window.openTxModal?.("expense", walletId, {
+        confirmed() { remember(null); },
+        afterRefresh(transactionId) {
+          if (window.sbUser?.id !== uid || state.activeTravelId !== currentTravel) return;
+          const tx = (state.transactions || []).find(t => String(t.id) === String(transactionId));
+          const today = toLocalISODate(new Date());
+          const budget = tx && state.allocations?.length &&
+            buildAllocationsForTx(tx, {expenseCategories: [tx.category]}).some(row=>row.dateStr===today)
+            ? getDailyBudgetInfoForDate(today) : null;
+          window.showView?.("dashboard");
+          const root = document.getElementById("view-dashboard");
+          if (!root) return;
+          root.querySelector("[data-first-transaction-result]")?.remove();
+          const banner = document.createElement("section");
+          banner.className = "card tb-start-step";
+          banner.dataset.firstTransactionResult = "1";
+          const status = document.createElement("p");
+          status.setAttribute("role","status");
+          const language = window.tbGetLang?.() || "fr";
+          const copy = ({
+            fr:["Première transaction enregistrée.","Il te reste aujourd’hui :","Compris"],
+            en:["First transaction saved.","Left today:","Got it"],
+            es:["Primera transacción guardada.","Te queda hoy:","Entendido"]
+          })[language] || ["Première transaction enregistrée.","Il te reste aujourd’hui :","Compris"];
+          status.textContent = copy[0];
+          if (budget?.daily > 0 && Number.isFinite(budget.remaining)) {
+            status.textContent += " " + copy[1] + " " + new Intl.NumberFormat(language, {style:"currency",currency:budget.baseCurrency}).format(budget.remaining);
+          }
+          const close = document.createElement("button");
+          close.type = "button";
+          close.className = "btn";
+          close.textContent = copy[2];
+          close.onclick = () => banner.remove();
+          banner.append(status,close);
+          root.prepend(banner);
+        }
+      });
+    };
+    async function continueGuide(start) {
+        const language = window.tbGetLang?.() || "fr";
+        const isCurrent = () => window.sbUser?.id === uid;
+        const showGuide = (fromStep, resumeBudget) => openRealStart({
+          language,
+          isCurrent,
+          showView: view => window.showView?.(view),
+          hasBudget: () => Boolean(state.period?.id),
+          getWallet: () => (state.wallets || []).find(wallet => !wallet.archived && (!state.activeTravelId || wallet.travelId === state.activeTravelId)),
+          createWallet: () => window.createWallet(undefined,true),
+          openTransaction: openFirstTransaction,
+          editPeriod() {
+            const segment = document.querySelector('#seg-list .tb-period-card');
+            const edit = segment?.querySelector('[data-act="edit-seg"]');
+            if (!edit) return false;
+            edit.click();
+            const daily = segment.querySelector('[data-k="daily_budget_base"]');
+            daily?.scrollIntoView({block:"center"});
+            daily?.focus({preventScroll:true});
+            return true;
+          },
+          fromStep, resumeBudget,
+        });
+        if (start === "wallets") { showGuide("wallets"); return; }
+        if (start === "transaction") {
+          const wallet = (state.wallets || []).find(w => w.id === resume.walletId && !w.archived);
+          if (wallet) {
+            window.showView?.("transactions");
+            openFirstTransaction(wallet.id);
+          } else showGuide("wallets");
+          return;
+        }
+        const marker = tbFirstBudgetDraft(uid);
+        if (!marker || state.period?.id !== marker.periodId || state.activeTravelId !== marker.travelId) {
+          if (resume) remember("wallets");
+          showGuide("budget");
+          return;
+        }
+        let busy = false;
+        async function startBudgetQuestions() {
+          if (busy || !isCurrent()) return;
+          busy = true;
+          try {
+            const context = {sb:_tbGetSB(),tables:TB_CONST.TABLES,uid,marker,isCurrent};
+            const { readFirstBudgetDraft, saveFirstBudgetDraft } = await import(new URL('guided-setup/budget-draft.js', document.baseURI).href);
+            const draft = await readFirstBudgetDraft(context);
+            if (!draft) { showGuide("budget"); return; }
+            const { openBudgetQuestions } = await import(new URL('guided-setup/budget-questions.js', document.baseURI).href);
+            openBudgetQuestions({
+              language, initial:draft, currencies:window.tbGetAvailableCurrencies?.(),
+              baseCurrency:state.user?.baseCurrency, isCurrent,
+              async save(values) {
+                await saveFirstBudgetDraft(context,draft,values,async currency => {
+                  const existing = window.safeFxConvert?.(1,"EUR",currency,null);
+                  if (Number.isFinite(existing) && existing>0) return existing;
+                  try { return await getAutoFxEurTo(currency); } catch (_) { return null; }
+                });
+                if (isCurrent()) remember("wallets");
+                tbSetFirstBudgetDraft(uid,null);
+                if (isCurrent()) {
+                  try { await refreshFromServer(); } catch (_) { throw Error("unconfirmed"); }
+                }
+              },
+              done:()=>showGuide("wallets"),
+              defer:()=>showGuide("budget",tbFirstBudgetDraft(uid) ? startBudgetQuestions : undefined),
+            });
+          } catch (_) { showGuide("budget",startBudgetQuestions); }
+          finally { busy = false; }
+        }
+        await startBudgetQuestions();
+    }
+    if (resume && resume.stage !== "account") {
+      await continueGuide(resume.stage);
+      return;
+    }
     await account.openGuidedAccount({
       uid,
       getUid: () => window.sbUser?.id,
@@ -2704,6 +2863,7 @@ async function tbOpenGuidedAccountSetup() {
       currencies: window.tbGetAvailableCurrencies?.(),
       language: window.tbGetLang?.() || "fr",
       thresholdKey: TB_CONST.LS_KEYS.cashflow_threshold_eur,
+      onReady,
       fx: (amount, from, to) => from === to ? amount : window.safeFxConvert?.(amount, from, to, null),
       onSave(saved) {
         state.profile = { ...state.profile, whatsapp_phone_e164: saved.phone };
@@ -2718,10 +2878,9 @@ async function tbOpenGuidedAccountSetup() {
         try { window.tbSaveOfflineSnapshot?.('settings:guided_account'); } catch (_) {}
         renderSettings();
       },
-      canOpenTravels: () => true,
-      openTravels() {
-        window.showView?.('budget');
-        document.getElementById('tb-travel-card')?.scrollIntoView({ block: 'start' });
+      async nextStep() {
+        remember("budget");
+        await continueGuide("budget");
       }
     });
   } catch (_) {
