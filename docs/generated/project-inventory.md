@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `9a088279cecbbe8bbc9e7e81f5434ff37b7ac8b3`
-> Empreinte du snapshot : `c96df3f6fc619511a5c49da69f0ae7ae2207de1ba85df8c5ba52aff634d02114`
-> Généré le : `2026-12-09T20:58:05.321Z`
+> Commit analysé : `68c5ff31aeba17254f67d7d35f69e7d279d3444d`
+> Empreinte du snapshot : `a3f59180cd07a928cb3bd44adb965e02aa3dada338b6b07a00bfb7b06aa2d71b`
+> Généré le : `2026-12-10T21:05:26.874Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,8 +16,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 75 |
-| Fichiers de tests | 262 |
+| Modules features | 76 |
+| Fichiers de tests | 263 |
 | Migrations Supabase | 192 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -294,6 +294,7 @@ Modules :
 - `src/features/nutrition/nutritionView.js`
 - `src/features/portfolio/portfolioData.js`
 - `src/features/portfolio/portfolioHistory.js`
+- `src/features/portfolio/portfolioLiquidation.js`
 - `src/features/portfolio/portfolioRules.js`
 - `src/features/portfolio/portfolioView.js`
 - `src/features/settings/settingsAccountController.js`
@@ -607,6 +608,7 @@ Modules :
 - `tests/features/kpi/kpiView.test.js`
 - `tests/features/nutrition/nutritionStore.test.js`
 - `tests/features/nutrition/nutritionView.test.js`
+- `tests/features/portfolio/liquidation.test.js`
 - `tests/features/portfolio/portfolioData.test.js`
 - `tests/features/portfolio/portfolioHistory.test.js`
 - `tests/features/portfolio/portfolioRules.test.js`

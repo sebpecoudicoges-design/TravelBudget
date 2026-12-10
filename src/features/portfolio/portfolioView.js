@@ -1,3 +1,4 @@
+import { outstandingLiquidation } from './portfolioLiquidation.js';
 import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal, portfolioNetValues } from './portfolioRules.js';
 import { installPortfolioHistory } from './portfolioHistory.js';
 import { readPortfolio, savePortfolio } from './portfolioData.js';
@@ -47,7 +48,31 @@ export function installPortfolio(win) {
     return `<input type="date" name="date" min="${esc(min)}" max="${localDay()}" value="${localDay()}" required>`;
   }
 
+  function liquidationCard(e) {
+    const h = e.liquidation;
+    const claim = outstandingLiquidation(e, localDay());
+    const date = d => d ? `<time datetime="${esc(d)}">${esc(d.split('-').reverse().join('/'))}</time>` : label('Inconnue','Unknown');
+    const premiums = h.contributions.reduce((sum,c) => sum+c.cents, 0);
+    const monthLabel = new Intl.DateTimeFormat(lang(), {month:'long', year:'numeric', timeZone:'UTC'});
+    return `<article class="tb-asset-card tb-financial-asset-card" data-portfolio-card="${esc(e.id)}">
+      <div class="tb-asset-top"><div><div class="tb-asset-kicker">${label('Placement clôturé','Closed investment')}</div><h3>${esc(e.label)}</h3>
+      <p>${esc(named('type',e.type))} · ${date(h.date)}</p></div><span>${esc(e.currency)}</span></div>
+      <div class="tb-asset-metrics"><div class="tb-asset-primary"><small>${label('Créance de liquidation · hors trésorerie','Liquidation receivable · non-cash')}</small><strong>${esc(display(claim ?? h.claimCents,e.currency))}</strong></div>
+      <div><small>${label('Statut','Status')}</small><strong>${claim === 0 ? label('Soldée','Settled') : label('En attente de règlement','Awaiting payment')}</strong></div></div>
+      <div class="tb-asset-facts"><span>${label('Débiteur','Debtor')} : ${esc(h.debtor)}</span><span>${label('Échéance','Due date')} : ${date(h.due)}</span></div>
+      <details><summary>${label('Historique du contrat','Contract history')}</summary>
+      <p>${label('Souscription','Subscription')} : ${date(h.subscribed)} · ${label('Premier prélèvement','First debit')} : ${date(h.firstDebit)}</p>
+      <p>${label('Valorisation connue','Known valuation')} : ${date(e.opening.date)} · ${esc(display(e.opening.cents,e.currency))}</p>
+      <p>${label('Créance à la liquidation','Claim at liquidation')} : ${date(h.date)} · ${esc(display(h.claimCents,e.currency))}</p>
+      <p>${label('Déclaration transmise','Claim filed')} : ${date(h.filed)} · ${label('Accusé reçu','Acknowledgment received')} : ${date(h.acknowledged)}</p>
+      <p>${label('Cotisations estimées','Estimated premiums')} : ${esc(display(premiums,e.currency))}.</p>
+      <p>${label('Écart brut historique, non comptabilisé comme moins-value','Historical gross difference, not booked as a loss')} : ${esc(display(premiums-h.claimCents,e.currency))}.</p>
+      <details><summary>${label('Cotisations mensuelles','Monthly premiums')}</summary><ul>${h.contributions.map(c => `<li>${esc(monthLabel.format(new Date(c.month+'-01T00:00:00Z')))} · ${esc(display(c.cents,e.currency))} · ${label('Estimation','Estimate')}</li>`).join('')}</ul></details></details>
+      ${claim > 0 ? `<div class="tb-asset-actions"><button type="button" data-portfolio-open="movements">${label('Rattacher un encaissement','Link a received payment')}</button></div>` : ''}
+      </article>`;
+  }
   function card(e) {
+    if (e.liquidation) return liquidationCard(e);
     const r = summarizeEnvelope(e);
     const metric = cents => {
       const amount = new Intl.NumberFormat(lang(), {minimumFractionDigits:2, maximumFractionDigits:2}).format(cents/100);
@@ -83,6 +108,7 @@ export function installPortfolio(win) {
       </form>`;
   }
   function movements(e) {
+    if (e.liquidation) return `<p>${label('Enregistre d’abord le virement réellement reçu sur le Wallet, hors budget, puis rattache-le ici. Le rattachement ne crée pas de seconde transaction.','First record the actual payment in the Wallet, out of budget, then link it here. Linking does not create a second transaction.')}</p><form data-portfolio-entry="${esc(e.id)}" class="tb-portfolio-form"><input name="kind" type="hidden" value="wallet-out"><label>${label('Date d’encaissement','Payment date')}${dateInput(e.liquidation.date)}</label><label data-portfolio-cash hidden><input name="amount" disabled></label><label data-portfolio-link>${label('Encaissement Wallet hors budget','Out-of-budget Wallet payment')}<select name="txId" required><option value="">${label('Choisir un encaissement','Select a payment')}</option>${optionsForWallet(e,'wallet-out',localDay())}</select></label><button type="submit" class="btn primary">${label('Rattacher','Link payment')}</button><p data-portfolio-hint></p><p role="status" data-portfolio-status></p></form>`;
     const r = summarizeEnvelope(e);
     const journal = r.movements.map(m => `<li>${esc(m.date)} · ${esc(named('kind',m.kind))} · ${esc(display(m.cents,e.currency))}</li>`).join('');
     return `${r.difference !== null ? `<p>${label('Écart à expliquer entre relevés','Unreconciled change between statements')} : ${esc(display(r.difference,e.currency))}</p>` : ''}<details><summary>${label('Mouvements et relevés','Movements and statements')}</summary><ul>${journal}<li>${esc(e.opening.date)} · ${label('Solde de départ','Opening value')} · ${esc(display(e.opening.cents,e.currency))}</li></ul></details><form data-portfolio-entry="${esc(e.id)}" class="tb-portfolio-form"><label>${label('Action','Action')}<select name="kind">${options('kind', KINDS)}</select></label><label>${label('Date','Date')}${dateInput(e.opening.date)}</label><label data-portfolio-cash>${label('Montant','Amount')} (${esc(e.currency)})<input name="amount" type="number" step="0.01" required></label><label data-portfolio-link hidden>${label('Mouvement Wallet du voyage','Trip Wallet entry')}<select name="txId" disabled></select></label><button type="submit" class="btn primary">${label('Enregistrer','Save')}</button><p data-portfolio-hint class="muted">${label('Solde du relevé en fin de journée, frais inclus.','End-of-day statement value, including booked fees.')}</p><p role="status" data-portfolio-status></p></form>
@@ -155,7 +181,7 @@ export function installPortfolio(win) {
   });
   dialog.addEventListener('change', event => {
     const form = event.target.closest('[data-portfolio-entry]');
-    if (!form || !current) return;
+    if (!form || !current || !event.target.matches('[name=kind],[name=date]')) return;
     const { kind, date, amount, txId } = form.elements;
     const wallet = kind.value.startsWith('wallet-');
     form.querySelector('[data-portfolio-cash]').hidden = wallet;
@@ -191,7 +217,7 @@ export function installPortfolio(win) {
           const id = form.dataset.portfolioEntry;
           dialog.querySelector('[data-portfolio-dialog-content]').innerHTML = movements(current.entries.find(e => e.id === id));
           dialog.querySelector('[data-portfolio-status]').textContent = label('Mouvement enregistré.','Movement saved.');
-          dialog.querySelector('[name=kind]').focus();
+          dialog.querySelector(current.entries.find(e => e.id === id)?.liquidation ? '[name=date]' : '[name=kind]').focus();
         }
       }
     } catch (e) {

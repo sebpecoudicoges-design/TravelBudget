@@ -1,3 +1,4 @@
+import { outstandingLiquidation } from '../portfolio/portfolioLiquidation.js';
 import { depreciationSchedule, closeDepreciationAtSale } from '../../core/assetDepreciation.js';
 export { depreciationSchedule };
 import { assetBudgetDisposals } from '../../core/assetRules.js';
@@ -62,7 +63,15 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     linkedInvestments.set(movement.txId, { envelope, movement });
   }
   if (data.financialPortfolio === null) warnings.add('Placements hors trésorerie indisponibles : bilan incomplet.');
-  const investmentRows = portfolio.filter(e => e.opening.date <= today && selected(e)).map(e => {
+  for (const envelope of portfolio.filter(selected)) {
+    const claim = outstandingLiquidation(envelope, today);
+    if (!(claim > 0)) continue;
+    const details = envelope.liquidation;
+    accrualRows.push({ id: `liquidation:${envelope.id}`, sourceType:'investment', sourceId:envelope.id,
+      date:details.date, label:details.label, ...convert(claim / 100, currencyOf(envelope), today),
+      side:'asset', account:'467100', explanation:`${details.debtor} · ${details.due ? 'Échéance : '+details.due : 'Échéance inconnue'}. Créance de liquidation hors trésorerie et hors résultat.` });
+  }
+  const investmentRows = portfolio.filter(e => e.opening.date <= today && selected(e) && outstandingLiquidation(e, today) === null).map(e => {
     const { current, latest } = summarizeEnvelope(e, today);
     // Withholding is an estimate of realizable value, not a booked payment or liability.
     const estimate = estimateWithdrawal(current, e.withdrawal), nativeCurrency = currencyOf(e);
@@ -94,7 +103,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
       && Math.round(Number(tx.amount) * 100) === Math.abs(investment.movement.cents);
     if (investment && !validInvestment) warnings.add('Certains transferts de placements ne correspondent plus à l’opération Wallet.');
     let reason = '';
-    if (validInvestment) reason = 'Transfert Wallet / placement hors trésorerie, hors résultat';
+    if (validInvestment) reason = investment.envelope.liquidation ? 'Encaissement d’une créance de liquidation, hors résultat' : 'Transfert Wallet / placement hors trésorerie, hors résultat';
     else if (internalAccounting(tx)) reason = 'Mouvement interne de trésorerie exclu';
     else if (depositIds.has(String(tx.id))) reason = 'Caution suivie au compte 275000, hors résultat';
     else if (positions.claimed.has(String(tx.id))) reason = 'Capital rattaché à une avance, hors résultat';

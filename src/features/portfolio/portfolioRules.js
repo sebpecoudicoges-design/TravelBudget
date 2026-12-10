@@ -1,3 +1,4 @@
+import { outstandingLiquidation } from './portfolioLiquidation.js';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const TYPES = ['retirement', 'brokerage', 'pea', 'insurance', 'per', 'equity', 'other'];
 export const KINDS = ['snapshot', 'employer', 'external', 'wallet-in', 'wallet-out', 'returns', 'fees', 'tax', 'insurance', 'personal'];
@@ -33,7 +34,7 @@ export function updateWithdrawal(entries, id, input) {
   const share = String(input.taxableShare ?? '').trim();
   const terms = { eligibleFrom:date || null, taxBps:tax ? basisPoints(tax) : null,
     taxableShareBps:tax ? basisPoints(share || '100') : null };
-  if (!entries.some(e => e.id === id) || !validWithdrawal(terms)) throw new Error('withdrawal');
+  if (!entries.some(e => e.id === id && !e.liquidation) || !validWithdrawal(terms)) throw new Error('withdrawal');
   return entries.map(e => e.id === id ? { ...e, withdrawal: date || tax ? terms : null } : e);
 }
 
@@ -45,6 +46,8 @@ export function estimateWithdrawal(currentCents, terms) {
 
 export function portfolioNetValues(entries, day = localDay()) {
   return entries.filter(e => e.opening.date <= day).map(e => {
+    const claim = outstandingLiquidation(e, day);
+    if (claim !== null) return { currency: e.currency, amount: claim / 100 };
     const gross = summarizeEnvelope(e, day).current;
     return { currency: e.currency, amount: (estimateWithdrawal(gross, e.withdrawal)?.net ?? gross) / 100 };
   });
@@ -88,6 +91,7 @@ export function isReclassifiedAsset(asset, entries, userId, today) {
 export function addMovement(portfolio, id, input, tx, movementId = crypto.randomUUID()) {
   const envelope = portfolio.find(entry => entry.id === id);
   if (!envelope || !KINDS.includes(input.kind) || !goodDay(input.date) || input.date < envelope.opening.date) throw new Error('movement');
+  if (envelope.liquidation && (input.kind !== 'wallet-out' || input.date <= envelope.liquidation.date)) throw new Error('liquidation');
   const wallet = input.kind === 'wallet-in' || input.kind === 'wallet-out';
   const txId = wallet ? String(tx?.id || '') : null;
   if (wallet && (!safeWalletLink(tx, input.kind, envelope.currency, input.date)
@@ -97,7 +101,7 @@ export function addMovement(portfolio, id, input, tx, movementId = crypto.random
   if (!Number.isFinite(raw) || raw < min) throw new Error('amount');
   const cents = negative.has(input.kind) ? -raw : raw;
   const next = { ...envelope, movements: [...envelope.movements, { id: movementId, date: input.date, kind: input.kind, cents, txId }] };
-  if (summarizeEnvelope(next).current < 0) throw new Error('negative');
+  if ((outstandingLiquidation(next, localDay()) ?? summarizeEnvelope(next).current) < 0) throw new Error('negative');
   return portfolio.map(e => e === envelope ? next : e);
 }
 

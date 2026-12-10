@@ -1,3 +1,4 @@
+import { validLiquidation } from './portfolioLiquidation.js';
 import { KINDS, TYPES, validWithdrawal } from './portfolioRules.js';
 
 const table = 'financial_portfolios';
@@ -8,7 +9,7 @@ export function validatePortfolio(entries) {
   if (!Array.isArray(entries) || !entries.every(e => typeof e?.id === 'string' && typeof e.label === 'string'
     && /^[A-Z]{3}$/.test(e.currency) && TYPES.includes(e.type) && Array.isArray(e.movements)
     && /^\d{4}-\d{2}-\d{2}$/.test(e.opening?.date || '') && safeCents(e.opening.cents) && e.opening.cents >= 0
-    && (e.legacyAssetId == null || (typeof e.legacyAssetId === 'string' && e.legacyAssetId.length > 0 && e.legacyAssetId.length <= 100)) && validWithdrawal(e.withdrawal) && e.movements.every(m => validRecord(m, e)))) throw new Error('invalid');
+    && (e.legacyAssetId == null || (typeof e.legacyAssetId === 'string' && e.legacyAssetId.length > 0 && e.legacyAssetId.length <= 100)) && validWithdrawal(e.withdrawal) && e.movements.every(m => validRecord(m, e)) && validLiquidation(e))) throw new Error('invalid');
   const legacy = entries.flatMap(e=>e.legacyAssetId ? [e.legacyAssetId] : []);
   if (new Set(legacy).size !== legacy.length) throw new Error('invalid');
   return entries;
