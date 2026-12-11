@@ -3,9 +3,17 @@ import { expect, test } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 test('project and signed-out app share What’s Left branding without changing onboarding links', async ({ page, request }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  const budgetHeadline = {
+    fr: 'Sache ce qu’il te reste.',
+    en: 'Know what you have left.',
+    es: 'Descubre cuánto te queda.',
+  };
   for (const lang of ['fr', 'en', 'es']) {
     await page.goto('/projet.html?lang=' + lang);
     await expect(page).toHaveTitle(/^What’s Left/);
+    await expect(page.locator('h1')).toHaveText(budgetHeadline[lang]);
+    await expect(page.locator('[data-i18n="landing.try"]')).toHaveAttribute('href', '#demo-transaction');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /budget|presupuesto/i);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await expect(page.getByRole('combobox')).toHaveCount(1);
     await expect(page.locator('#project-language')).toBeVisible();
