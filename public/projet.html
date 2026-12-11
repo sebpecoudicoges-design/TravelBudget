@@ -1315,11 +1315,16 @@
           <button class="theme-btn" type="button" data-project-theme="system" data-i18n-aria="theme.system" data-i18n-title="theme.system" title="Theme du systeme" aria-label="Theme du systeme">◐</button>
           <button class="theme-btn" type="button" data-project-theme="dark" data-i18n-aria="theme.dark" data-i18n-title="theme.dark" title="Theme sombre" aria-label="Theme sombre">🌙</button>
         </div>
-        <select id="project-language" class="project-language" aria-label="Langue de la page" data-i18n-aria="language.label">
-          <option value="fr" lang="fr">Français</option>
-          <option value="en" lang="en">English</option>
-          <option value="es" lang="es">Español</option>
-        </select>
+        <details id="project-language" class="project-language">
+          <summary aria-label="Langue de la page · Français">
+            <img data-project-language-flag src="/flag-fr.svg" width="22" height="15" alt="" /><span aria-hidden="true"></span>
+          </summary>
+          <div class="project-language-options">
+            <button type="button" lang="fr" data-project-language="fr"><img src="/flag-fr.svg" width="22" height="15" alt="" />Français</button>
+            <button type="button" lang="en" data-project-language="en"><img src="/flag-en.svg" width="22" height="15" alt="" />English</button>
+            <button type="button" lang="es" data-project-language="es"><img src="/flag-es.svg" width="22" height="15" alt="" />Español</button>
+          </div>
+        </details>
         <a class="btn primary web-cta" href="/" data-i18n="auth.login">Se connecter</a>
       </div>
     </div>
@@ -1336,6 +1341,11 @@
           <a class="btn primary" href="/" data-i18n="landing.web">Ouvrir l’app web gratuite</a>
           <a class="btn" href="#demo-transaction" data-i18n="landing.try">Essayer la démo</a>
         </div>
+        <details id="installer-iphone" class="tb-project-install">
+          <summary data-i18n="landing.iosTitle">Ajouter sur iPhone</summary>
+          <p data-i18n="landing.iosSteps">Ouvre What’s Left dans Safari. Touche Partager, puis « Sur l’écran d’accueil ». Si l’option s’affiche, active « Ouvrir comme app web », puis touche Ajouter.</p>
+          <a href="/" data-i18n="landing.iosOpen">Ouvrir What’s Left</a>
+        </details>
         <p class="hero-apk-note"><a href="https://obznbrzarhvmlbprcfie.supabase.co/storage/v1/object/public/app-downloads/apk/travelbudget-10.5.407-20261205-074500-debug.apk" id="apk-download" download data-latest-apk data-i18n="app.cta.button.105407">Télécharger l'APK 10.5.407</a> <span data-i18n="landing.apkDirect">APK : Android uniquement, hors Google Play.</span></p>
         <p class="hero-note"><span data-i18n="landing.note">La démo ne nécessite aucun compte.</span> <a class="tb-hero-alpha" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a></p>
       </div>
@@ -1481,12 +1491,12 @@
             <span class="eyebrow" data-i18n="alpha.status">Alpha active · Android</span>
             <h3 data-i18n="alpha.progress">Avancement du test</h3>
             <dl class="alpha-metrics">
-              <div><dt data-i18n="alpha.version">Version testée via Google Play</dt><dd>10.5.405</dd></div>
+              <div><dt data-i18n="alpha.version">Version testée via Google Play</dt><dd>10.5.408</dd></div>
               <div><dt data-i18n="alpha.testers">Testeurs inscrits sur Google Play</dt><dd>12</dd></div>
-              <div><dt data-i18n="alpha.days">Jours d’inscription continue</dt><dd>6 / 14</dd></div>
+              <div><dt data-i18n="alpha.days">Jours d’inscription continue</dt><dd>13 / 14</dd></div>
             </dl>
-            <p class="alpha-context"><span data-i18n="alpha.checked">Relevé du</span> <time datetime="2026-12-03" data-i18n="alpha.date">3 décembre 2026</time>.</p>
-            <p class="alpha-context" data-i18n="alpha.milestone">Le seuil de 12 testeurs est atteint. Il reste 8 jours si les inscriptions restent continues. Android n’est pas encore ouvert au public sur Google Play.</p>
+            <p class="alpha-context"><span data-i18n="alpha.checked">Relevé du</span> <time datetime="2026-12-11" data-i18n="alpha.date">11 décembre 2026</time>.</p>
+            <p class="alpha-context" data-i18n="alpha.milestone">Le test a atteint 13 jours sur les 14 requis, avec 12 testeurs inscrits sans interruption. L’accès à la production n’est pas encore ouvert.</p>
             <p class="alpha-context"><span data-i18n="alpha.target">Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.</span> <a href="https://support.google.com/googleplay/android-developer/answer/14151465" data-i18n="alpha.rules">Voir les conditions</a></p>
           </div>
           <div class="alpha-panel">
@@ -2155,6 +2165,9 @@
           "landing.title": "Sache ce qu’il te reste.",
           "landing.lead": "Suis tes dépenses, vois ce qu’il te reste pour aujourd’hui, cette semaine et ce mois-ci, et garde le cap sur tes projets.",
           "landing.web": "Ouvrir l’app web gratuite",
+          "landing.iosTitle": "Ajouter sur iPhone",
+          "landing.iosSteps": "Ouvre What’s Left dans Safari. Touche Partager, puis « Sur l’écran d’accueil ». Si l’option s’affiche, active « Ouvrir comme app web », puis touche Ajouter.",
+          "landing.iosOpen": "Ouvrir What’s Left",
           "landing.apkDirect": "APK : Android uniquement, hors Google Play.",
           "landing.try": "Essayer la démo",
           "landing.note": "La démo ne nécessite aucun compte.",
@@ -2190,8 +2203,8 @@
           "alpha.testers": "Testeurs inscrits sur Google Play",
           "alpha.days": "Jours d’inscription continue",
           "alpha.checked": "Relevé du",
-          "alpha.date": "3 décembre 2026",
-          "alpha.milestone": "Le seuil de 12 testeurs est atteint. Il reste 8 jours si les inscriptions restent continues. Android n’est pas encore ouvert au public sur Google Play.",
+          "alpha.date": "11 décembre 2026",
+          "alpha.milestone": "Le test a atteint 13 jours sur les 14 requis, avec 12 testeurs inscrits sans interruption. L’accès à la production n’est pas encore ouvert.",
           "alpha.target": "Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.",
           "alpha.rules": "Voir les conditions",
           "alpha.email": "Adresse e-mail de ton compte Google Play",
@@ -2512,6 +2525,9 @@
           "landing.title": "Know what you have left.",
           "landing.lead": "Track your spending, see what’s left today, this week and this month, and stay on track for your goals.",
           "landing.web": "Open the free web app",
+          "landing.iosTitle": "Add to iPhone",
+          "landing.iosSteps": "Open What’s Left in Safari. Tap Share, then “Add to Home Screen”. If shown, turn on “Open as Web App”, then tap Add.",
+          "landing.iosOpen": "Open What’s Left",
           "landing.apkDirect": "APK: Android only, outside Google Play.",
           "landing.try": "Try the demo",
           "landing.note": "No account needed for the demo.",
@@ -2556,8 +2572,8 @@
           "alpha.testers": "Testers opted in on Google Play",
           "alpha.days": "Days of continuous opt-in",
           "alpha.checked": "Snapshot from",
-          "alpha.date": "3 December 2026",
-          "alpha.milestone": "The 12-tester threshold has been reached. Eight days remain if testers stay enrolled. The Android app is not yet public on Google Play.",
+          "alpha.date": "11 December 2026",
+          "alpha.milestone": "The test has reached 13 of the required 14 days, with 12 testers enrolled continuously. Production access is not yet open.",
           "alpha.target": "Google Play requirement: at least 12 testers opted in continuously for 14 days.",
           "alpha.rules": "View the requirements",
           "alpha.email": "Email address for your Google Play account",
@@ -2844,6 +2860,9 @@
           "landing.title": "Descubre cuánto te queda.",
           "landing.lead": "Controla tus gastos, consulta cuánto te queda para hoy, esta semana y este mes, y sigue avanzando hacia tus objetivos.",
           "landing.web": "Abrir la app web gratis",
+          "landing.iosTitle": "Añadir al iPhone",
+          "landing.iosSteps": "Abre What’s Left en Safari. Toca Compartir y luego «Añadir a pantalla de inicio». Si aparece la opción, activa «Abrir como app web» y toca Añadir.",
+          "landing.iosOpen": "Abrir What’s Left",
           "landing.apkDirect": "APK: solo para Android, fuera de Google Play.",
           "landing.try": "Probar la demo",
           "landing.note": "No necesitas una cuenta para probar la demo.",
@@ -2879,8 +2898,8 @@
           "alpha.testers": "Personas inscritas en Google Play",
           "alpha.days": "Días de inscripción continua",
           "alpha.checked": "Datos del",
-          "alpha.date": "3 de diciembre de 2026",
-          "alpha.milestone": "Ya hay 12 personas inscritas. Si mantienen la inscripción, faltan 8 días. La app todavía no está disponible al público en Google Play.",
+          "alpha.date": "11 de diciembre de 2026",
+          "alpha.milestone": "La prueba lleva 13 de los 14 días exigidos, con 12 personas inscritas de forma continua. El acceso a producción aún no está disponible.",
           "alpha.target": "Google Play exige un mínimo de 12 personas inscritas de forma continua durante 14 días.",
           "alpha.rules": "Ver los requisitos",
           "alpha.email": "Correo electrónico de tu cuenta de Google Play",
@@ -3101,7 +3120,14 @@
             el.textContent = copy[lang][key] || copy.fr[key] || copy.en[key] || releaseFallbacks.get(el);
           }
         });
-        $("project-language").value = lang;
+        const languageMenu = $("project-language");
+        languageMenu.querySelector("[data-project-language-flag]").src = "/flag-" + lang + ".svg";
+        for (const option of languageMenu.querySelectorAll("[data-project-language]")) {
+          const current = option.dataset.projectLanguage === lang;
+          if (current) languageMenu.querySelector("summary").setAttribute("aria-label", t("language.label") + " · " + option.textContent.trim());
+          if (current) option.setAttribute("aria-current", "true");
+          else option.removeAttribute("aria-current");
+        }
         document.querySelectorAll("[data-i18n-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
         document.querySelectorAll("[data-i18n-alt]").forEach((el) => el.setAttribute("alt", t(el.dataset.i18nAlt)));
         document.querySelectorAll("[data-i18n-title]").forEach((el) => el.setAttribute("title", t(el.dataset.i18nTitle)));
@@ -3517,12 +3543,28 @@
         };
       }
 
-      $("project-language").addEventListener("change", (event) => {
-        applyLang(event.currentTarget.value);
+      const languageMenu = $("project-language");
+      const languageTrigger = languageMenu.querySelector("summary");
+      languageMenu.addEventListener("click", (event) => {
+        const option = event.target.closest("[data-project-language]");
+        if (!option) return;
+        applyLang(option.dataset.projectLanguage);
         const url = new URL(window.location.href);
         url.searchParams.set("lang", state.lang);
         window.history.replaceState(null, "", url);
+        languageMenu.open = false;
+        languageTrigger.focus();
       });
+      languageMenu.addEventListener("keydown", (event) => {
+        if (!languageMenu.open || event.key !== "Escape") return;
+        event.preventDefault();
+        languageMenu.open = false;
+        languageTrigger.focus();
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!languageMenu.contains(event.target)) languageMenu.open = false;
+      });
+      if (window.location.hash === "#installer-iphone") $("installer-iphone").open = true;
       const journal = $("project-journal");
       function openLinkedJournal() {
         const target = $(window.location.hash.slice(1));

@@ -179,3 +179,39 @@ body :is(.btn.primary, .scenario-btn.active, .theme-btn.active) {
 .tb-landing-copy .hero-apk-note { margin-top: 12px; }
 .tb-landing-copy .hero-apk-note a { display: inline-block; margin-inline-end: .35rem; font-weight: 650; text-underline-offset: .17em; }
 .tb-landing-features { padding-top: 0; }
+
+details.project-language { position: relative; padding: 0; border-radius: 12px; }
+.project-language summary {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; min-width: 56px; padding-inline: 8px; list-style: none;
+  border-radius: inherit; cursor: pointer;
+}
+:is(.project-language, .tb-project-install) summary::-webkit-details-marker { display: none; }
+.project-language img { display: block; border-radius: 2px; box-shadow: 0 0 0 1px var(--tb-line); }
+.project-language summary span {
+  width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.project-language[open] summary span { transform: translateY(1px) rotate(225deg); }
+.project-language-options {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 5px); z-index: 1;
+  min-width: 150px; padding: 4px; border: 1px solid var(--tb-line); border-radius: 12px;
+  background: var(--tb-surface); box-shadow: var(--tb-shadow);
+}
+.project-language-options button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+  border: 0; border-radius: 8px; padding-inline: 8px;
+  color: var(--tb-ink); background: transparent; cursor: pointer;
+}
+.project-language-options button:is(:hover, [aria-current]) { background: var(--tb-surface-soft); }
+.tb-project-install { margin-block-start: 14px; max-width: 44ch; scroll-margin-top: 140px; }
+.tb-project-install summary {
+  display: inline-flex; align-items: center; gap: .7em; min-height: 44px; padding-inline: 12px;
+  border: 1px solid var(--tb-line); border-radius: 12px; list-style: none;
+  background: var(--tb-surface); color: var(--tb-ink); font-size: .9rem; font-weight: 650; cursor: pointer;
+}
+.tb-project-install summary::after { content: "+"; font-size: 1rem; }
+.tb-project-install[open] summary::after { content: "−"; }
+.tb-project-install p, .tb-project-install a { font-size: .9rem; line-height: 1.55; }
+.tb-project-install p { margin: 8px 0 4px; color: var(--tb-muted); }
+.tb-project-install a { font-weight: 650; text-underline-offset: .17em; }

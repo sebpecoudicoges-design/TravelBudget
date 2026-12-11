@@ -340,15 +340,15 @@ test('keeps the public Project page premium and uncluttered at 1440px and 390px'
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/projet.html');
 
-  await expect(page.locator('h1')).toContainText('Garde le cap sur ton budget de voyage.');
+  await expect(page.locator('h1')).toContainText('Sache ce qu’il te reste.');
   await expect(page.locator('#admin-tests')).toHaveCount(0);
   await expect(page.locator('#checklist')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Pecloud', exact: true })).toHaveAttribute('href', 'https://pecloud.fr/');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-coral').trim())).toBe('#ff6b4a');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-coral').trim())).toBe('#04343d');
 
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-canvas').trim())).toBe('#111e23');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tb-canvas').trim())).toBe('#142420');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

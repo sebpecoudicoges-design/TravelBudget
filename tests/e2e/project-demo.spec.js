@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+async function chooseProjectLanguage(page, locale) {
+  const language = page.locator('#project-language');
+  await language.locator('summary').click();
+  await language.locator('[data-project-language="' + locale + '"]').click();
+}
+
 test.use({ serviceWorkers: 'block' });
 
 for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']]) {
@@ -19,7 +25,9 @@ for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(page.locator('#video-demo video').first()).toHaveAttribute('controls', '');
     await expect(page.locator('#video-demo')).toBeVisible();
     await page.getByRole('link', { name: 'Essayer la démo', exact: true }).click();
+    await expect(page).toHaveURL(/#demo-transaction$/);
     const demo = page.locator('#demo');
+    await demo.locator('[data-scenario="trip"]').click();
     const value = name => demo.locator(`#demo-${name}`);
     await expect(value('amount')).toHaveValue('60');
     await expect(value('balance')).toHaveText('300 NZD');
@@ -42,7 +50,7 @@ for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(value('personal')).toHaveText('30 NZD');
     await expect(value('left')).toHaveText('120 NZD');
 
-    await page.locator('#project-language').selectOption('en');
+    await chooseProjectLanguage(page, 'en');
     await expect(demo.getByRole('heading', { name: 'Dinner in Taupō, two budgets.' })).toBeVisible();
     await expect(value('left')).toHaveText('120 NZD');
     await demo.getByRole('button', { name: 'Start over' }).click();
@@ -96,12 +104,12 @@ for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
     const section = page.locator('#alpha-fermee');
     await expect(section.getByRole('heading', { name: 'Test Alpha fermé sur Google Play' })).toBeInViewport();
     const language = page.locator('#project-language');
-    await language.selectOption(lang);
-    await expect(language).toHaveValue(lang);
+    await chooseProjectLanguage(page, lang);
+    await expect(language.locator('[data-project-language-flag]')).toHaveAttribute('src', '/flag-' + lang + '.svg');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    await expect(section).toContainText('10.5.405');
-    await expect(section).toContainText('6 / 14');
-    await expect(section.locator('time')).toHaveAttribute('datetime', '2026-12-03');
+    await expect(section).toContainText('10.5.408');
+    await expect(section).toContainText('13 / 14');
+    await expect(section.locator('time')).toHaveAttribute('datetime', '2026-12-11');
     const target = lang === 'en' ? '/alpha-request-received' : '/alpha-demande-recue';
     const submit = section.getByRole('button', { name: lang === 'en' ? 'Send my request' : 'Envoyer ma demande' });
     const email = section.locator('#alpha-email');
@@ -198,9 +206,9 @@ for (const [width, colorScheme] of [[1440, 'dark'], [390, 'light']]) {
     await review();
     await confirm();
     await expect(journeys.locator('dd')).toHaveText(['Reçu de transport', 'Dépense Trip']);
-    await page.locator('#project-language').selectOption('en');
+    await chooseProjectLanguage(page, 'en');
     await expect(journeys.locator('dd')).toHaveText(['Transport receipt', 'Trip expense']);
-    await page.locator('#project-language').selectOption('fr');
+    await chooseProjectLanguage(page, 'fr');
 
     await open('Sport');
     await review();
@@ -232,7 +240,7 @@ test('Android download and Play closed alpha are distinct in both languages', as
   await expect(page.locator('#app')).toContainText('Les deux installations sont distinctes.');
   await expect(page.locator('#trust')).toContainText('Alpha fermée active');
   await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+-[^/]+debug\.apk$/);
-  await page.locator('#project-language').selectOption('en');
+  await chooseProjectLanguage(page, 'en');
   await expect(page.locator('#app')).toContainText('They are separate installations.');
   await expect(page.locator('#trust')).toContainText('Closed alpha active');
   await expect(page.locator('main')).not.toContainText('BudgetPacker');
@@ -265,11 +273,11 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/projet.html');
     const language = page.locator('#project-language');
-    await language.selectOption({ label: 'Español' });
+    await chooseProjectLanguage(page, 'es');
     await expect(page).toHaveURL(/lang=es/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await expect(page.getByRole('heading', { name: 'Mantén tu presupuesto de viaje bajo control.' })).toBeVisible();
-    await expect(language).toHaveValue('es');
+    await expect(page.getByRole('heading', { name: 'Descubre cuánto te queda.' })).toBeVisible();
+    await expect(language.locator('[data-project-language-flag]')).toHaveAttribute('src', '/flag-es.svg');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await page.getByRole('link', { name: 'Tipos de cambio', exact: true }).click();

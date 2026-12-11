@@ -65,9 +65,9 @@ describe('public project page visual contract', () => {
     expect(page).toContain('class="tb-product-shot"');
     expect(page).toContain('class="btn primary web-cta" href="/"');
     expect(page).toContain('href="/" data-i18n="landing.web"');
-    expect(page).toContain('<option value="fr" lang="fr">Français</option>');
-    expect(page).toContain('<option value="en" lang="en">English</option>');
-    expect(page).toContain('<option value="es" lang="es">Español</option>');
+    expect(page).toContain('lang="fr" data-project-language="fr"');
+    expect(page).toContain('lang="en" data-project-language="en"');
+    expect(page).toContain('lang="es" data-project-language="es"');
     expect(read('public/project-alpha.css')).toContain('.nav-actions > .web-cta');
     expect(page).toContain('data-i18n="status.release"');
     expect(page).toContain('id="alpha-fermee"');
