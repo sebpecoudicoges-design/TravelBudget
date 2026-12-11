@@ -38,7 +38,7 @@ test('project and signed-out app share What’s Left branding without changing o
     await expect(page.locator('[data-i18n="landing.web"]')).toHaveAttribute('href', '/');
     await expect(page.locator('form[name="travelbudget-alpha"]')).toHaveCount(1);
     await expect(page.locator('[data-i18n="alpha.join"]')).toHaveAttribute('href', 'https://play.google.com/apps/testing/fr.pecloud.travelbudget');
-    await expect(page.locator('#apk-download')).toHaveAttribute('href', /travelbudget-10\.5\.407.*\.apk$/);
+    await expect(page.locator('#apk-download')).toHaveAttribute('href', /travelbudget-10\.5\.409.*\.apk$/);
   }
   await page.locator('[data-i18n="landing.web"]').click();
   await expect(page).toHaveTitle('What’s Left');

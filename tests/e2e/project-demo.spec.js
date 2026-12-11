@@ -239,7 +239,7 @@ test('Android download and Play closed alpha are distinct in both languages', as
   await page.goto('/projet.html#app');
   await expect(page.locator('#app')).toContainText('Les deux installations sont distinctes.');
   await expect(page.locator('#trust')).toContainText('Alpha fermée active');
-  await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+-[^/]+debug\.apk$/);
+  await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+(?:-\d{8}-\d{6})?-debug\.apk$/);
   await chooseProjectLanguage(page, 'en');
   await expect(page.locator('#app')).toContainText('They are separate installations.');
   await expect(page.locator('#trust')).toContainText('Closed alpha active');
