@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validatePortfolio } from '../../../src/features/portfolio/portfolioData.js';
-import { addMovement, portfolioNetValues } from '../../../src/features/portfolio/portfolioRules.js';
+import { addMovement, canManageMovement, editMovement, removeMovement, portfolioNetValues } from '../../../src/features/portfolio/portfolioRules.js';
 import { outstandingLiquidation } from '../../../src/features/portfolio/portfolioLiquidation.js';
 import { buildAccountingReport } from '../../../src/features/accounting/accountingRules.js';
 const today='2026-06-30';
@@ -40,4 +40,21 @@ describe('historical liquidation, no fictitious financial flows', () => {
     expect(()=>add({...tx,out_of_budget:false})).toThrow();
     expect(()=>validatePortfolio([{...e,liquidation:{...e.liquidation,contributions:[e.liquidation.contributions[0],e.liquidation.contributions[0]]}}])).toThrow();
   });
+});
+
+it('protects the liquidation statement; unlinking a real payment restores the claim but leaves cash untouched', () => {
+ expect(canManageMovement(e,e.movements[0])).toBe(false);
+ expect(() => removeMovement([e],e.id,'m')).toThrow('movement');
+ expect(() => editMovement([e],e.id,'m',{kind:'snapshot',date:e.liquidation.date,amount:1})).toThrow('movement');
+ const received=Object.freeze({...tx});
+ const paid=add(received);
+ expect(canManageMovement(paid[0],paid[0].movements[1])).toBe(true);
+ const replaced=editMovement(paid,e.id,'m2',{kind:'wallet-out',date:'2026-06-15'},{...tx,id:'replacement',amount:500});
+ expect(validatePortfolio(replaced)).toEqual(replaced);
+ expect(outstandingLiquidation(replaced[0],today)).toBe(36089);
+ const unlinked=removeMovement(paid,e.id,'m2');
+ expect(validatePortfolio(unlinked)).toEqual([e]);
+ expect(outstandingLiquidation(unlinked[0],today)).toBe(86089);
+ expect(received).toEqual(tx);
+ expect(report(unlinked,[received],960.89).availableCash).toBe(960.89);
 });

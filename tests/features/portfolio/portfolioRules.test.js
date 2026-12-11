@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { newEnvelope, addMovement, summarizeEnvelope } from '../../../src/features/portfolio/portfolioRules.js';
+import { newEnvelope, addMovement, editMovement, removeMovement, summarizeEnvelope } from '../../../src/features/portfolio/portfolioRules.js';
 const e = () => newEnvelope({ label:'Rest fictif', type:'retirement', currency:'AUD', amount:'2000', date:'2026-01-01' },'rest');
 const add = (entries, kind, amount, date='2026-01-02', tx) => addMovement(entries,'rest',{kind,amount,date},tx,kind);
 it('separates contributions and charges from an unexplained statement change', () => {
@@ -43,4 +43,43 @@ it('reclassifies only the chosen, owned non-budget asset in matching currency', 
   expect(()=>linkLegacySource(placement,source,[linked],'owner')).toThrow('legacy');
   expect(()=>linkLegacySource(placement,{...source,include_in_budget:true},[],'owner')).toThrow('legacy');
   expect(()=>linkLegacySource(placement,{...source,currency:'NZD'},[],'owner')).toThrow('legacy');
+});
+
+it('edits and deletes an existing statement without rewriting the personal contributions', () => {
+ let entries = add([e()],'personal',120);
+ entries = add(entries,'returns',-25,'2026-01-03');
+ entries = add(entries,'snapshot',2120,'2026-01-05');
+ const edited = editMovement(entries,'rest','snapshot',{kind:'snapshot',date:'2026-01-05',amount:2110});
+ expect(summarizeEnvelope(edited[0]).current).toBe(211000);
+ const next = removeMovement(edited,'rest','snapshot');
+ expect(summarizeEnvelope(next[0]).current).toBe(209500);
+ expect(next[0].movements).toEqual(entries[0].movements.slice(0,2));
+ expect(summarizeEnvelope(entries[0]).current).toBe(212000);
+ expect(() => removeMovement(edited,'rest','opening')).toThrow('movement');
+ expect(() => editMovement(entries,'rest','snapshot',{kind:'snapshot',date:'2026-02-30',amount:10})).toThrow('movement');
+});
+
+it('keeps same-day statement order and blocks edits or deletions that would leave a negative balance', () => {
+ let entries=addMovement([e()],'rest',{kind:'snapshot',date:'2026-01-05',amount:2120},null,'first');
+ entries=addMovement(entries,'rest',{kind:'snapshot',date:'2026-01-05',amount:2200},null,'second');
+ const next=editMovement(entries,'rest','first',{kind:'snapshot',date:'2026-01-05',amount:2110});
+ expect(summarizeEnvelope(next[0]).current).toBe(220000);
+ const funded=add(add([e()],'personal',200),'fees',2100,'2026-01-03');
+ expect(() => removeMovement(funded,'rest','personal')).toThrow('negative');
+ expect(() => editMovement(funded,'rest','personal',{kind:'personal',date:'2026-01-02',amount:1})).toThrow('negative');
+});
+
+it('can correct or unlink an existing Wallet entry without changing the underlying transactions', () => {
+ const tx = Object.freeze({ id:'test', currency:'AUD', type:'expense', out_of_budget:true, wallet_id:'w', pay_now:true, date_start:'2026-01-02', amount:100 });
+ const other = Object.freeze({...tx,id:'other',amount:40});
+ const input={kind:'wallet-in',date:'2026-01-02'};
+ const entries=addMovement([e()],'rest',input,tx,'original');
+ const kept=editMovement(entries,'rest','original',input,tx);
+ expect(kept).toEqual(entries);
+ const edited=editMovement(entries,'rest','original',input,other);
+ expect(edited[0].movements).toMatchObject([{id:'original',cents:4000,txId:'other'}]);
+ const duplicate=addMovement(entries,'rest',input,other,'existing');
+ expect(() => editMovement(duplicate,'rest','original',input,other)).toThrow('wallet');
+ expect(removeMovement(edited,'rest','original')[0].movements).toEqual([]);
+ expect([tx.amount,other.amount]).toEqual([100,40]);
 });

@@ -88,21 +88,51 @@ export function isReclassifiedAsset(asset, entries, userId, today) {
     && duplicateLegacyAsset(asset,userId,e.currency));
 }
 
-export function addMovement(portfolio, id, input, tx, movementId = crypto.randomUUID()) {
-  const envelope = portfolio.find(entry => entry.id === id);
-  if (!envelope || !KINDS.includes(input.kind) || !goodDay(input.date) || input.date < envelope.opening.date) throw new Error('movement');
+function makeMovement(portfolio, envelope, input, tx, movementId, ignore = null) {
+  if (!KINDS.includes(input.kind) || !goodDay(input.date) || input.date < envelope.opening.date) throw new Error('movement');
   if (envelope.liquidation && (input.kind !== 'wallet-out' || input.date <= envelope.liquidation.date)) throw new Error('liquidation');
   const wallet = input.kind === 'wallet-in' || input.kind === 'wallet-out';
   const txId = wallet ? String(tx?.id || '') : null;
   if (wallet && (!safeWalletLink(tx, input.kind, envelope.currency, input.date)
-    || portfolio.some(e => e.movements.some(m => m.txId === txId)))) throw new Error('wallet');
+    || portfolio.some(e => e.movements.some(m => m !== ignore && m.txId === txId)))) throw new Error('wallet');
   const raw = amountCents(wallet ? tx.amount : input.amount);
   const min = input.kind === 'returns' ? -Infinity : input.kind === 'snapshot' ? 0 : 1;
   if (!Number.isFinite(raw) || raw < min) throw new Error('amount');
-  const cents = negative.has(input.kind) ? -raw : raw;
-  const next = { ...envelope, movements: [...envelope.movements, { id: movementId, date: input.date, kind: input.kind, cents, txId }] };
+  return { id:movementId, date:input.date, kind:input.kind, cents:negative.has(input.kind) ? -raw : raw, txId };
+}
+
+function saveMovements(portfolio, envelope, movements) {
+  const next = { ...envelope, movements };
   if ((outstandingLiquidation(next, localDay()) ?? summarizeEnvelope(next).current) < 0) throw new Error('negative');
   return portfolio.map(e => e === envelope ? next : e);
+}
+
+export function addMovement(portfolio, id, input, tx, movementId = crypto.randomUUID()) {
+  const envelope = portfolio.find(entry => entry.id === id);
+  if (!envelope) throw new Error('movement');
+  return saveMovements(portfolio, envelope, [...envelope.movements, makeMovement(portfolio, envelope, input, tx, movementId)]);
+}
+
+export function canManageMovement(envelope, movement) {
+  return !!movement && (!envelope.liquidation || movement.kind === 'wallet-out');
+}
+
+function findManageableMovement(portfolio, id, movementId) {
+  const envelope = portfolio.find(entry => entry.id === id);
+  const selected = envelope?.movements.filter(m => m.id === movementId);
+  if (selected?.length !== 1 || !canManageMovement(envelope, selected[0])) throw new Error('movement');
+  return [envelope, selected[0]];
+}
+
+export function editMovement(portfolio, id, movementId, input, tx) {
+  const [envelope, current] = findManageableMovement(portfolio, id, movementId);
+  const replacement = makeMovement(portfolio, envelope, input, tx, movementId, current);
+  return saveMovements(portfolio, envelope, envelope.movements.map(m => m === current ? replacement : m));
+}
+
+export function removeMovement(portfolio, id, movementId) {
+  const [envelope, current] = findManageableMovement(portfolio, id, movementId);
+  return saveMovements(portfolio, envelope, envelope.movements.filter(m => m !== current));
 }
 
 export function summarizeEnvelope(envelope, today = localDay()) {

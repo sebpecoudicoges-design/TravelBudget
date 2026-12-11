@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test.use({ serviceWorkers:'block' });
-test('Patrimoine reconciles a fictional retirement portfolio without writing to Wallet or Budget', async ({ page }) => {
+test('Patrimoine reconciles a fictional retirement portfolio without writing to Wallet or Budget', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'desktop-chromium') await page.setViewportSize({width:1440,height:900});
+  if (testInfo.project.name === 'mobile-chromium') await page.setViewportSize({width:390,height:844});
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.route(url => url.pathname === '/rest/v1/assets' && url.hostname.endsWith('.supabase.co'), route => route.fulfill({json:[]}));
   await page.goto('/?freeze=1');
@@ -14,6 +16,7 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
     window.state.user = { baseCurrency:'AUD' };
     const rows = {};
     window.portfolioWrites = [];
+    window.bumpPortfolioRevision = () => rows['portfolio-user'].revision++;
     window.sb = { from(table) {
       let scope, revision, write, insert;
       const q = {
@@ -75,6 +78,11 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   await entry('fees','2026-01-03','15',4);
   await entry('snapshot','2026-01-04','2450',5);
   await expect(dialog).toContainText('Écart à expliquer entre relevés : 65,00');
+  await dialog.getByText('Mouvements et relevés',{exact:true}).click();
+  const lightMenu = dialog.locator('[data-portfolio-movement]').filter({hasText:'2026-01-04'});
+  await lightMenu.locator('summary').click();
+  await expect(lightMenu.getByRole('button',{name:'Supprimer',exact:true})).toHaveCSS('color','rgb(161, 36, 36)');
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await dialog.getByRole('button',{name:'Fermer'}).click();
   await expect(card.getByRole('button',{name:'Mouvements'})).toBeFocused();
   const history = card.locator('[data-portfolio-history]');
@@ -145,6 +153,53 @@ test('Patrimoine reconciles a fictional retirement portfolio without writing to 
   });
   await expect(combined).toContainText('Non disponible');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await card.getByRole('button',{name:'Mouvements'}).click();
+  await dialog.getByText('Mouvements et relevés',{exact:true}).click();
+  const statement = dialog.locator('[data-portfolio-movement]').filter({hasText:'2026-01-04'});
+  const menu = statement.locator('summary');
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(statement.getByRole('button',{name:'Supprimer',exact:true})).toHaveCSS('color','rgb(255, 171, 171)');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(statement.getByRole('button',{name:'Supprimer',exact:true})).not.toBeVisible();
+  await menu.click();
+  await statement.getByRole('button',{name:'Modifier',exact:true}).click();
+  const edit = dialog.locator('[data-portfolio-edit]');
+  await expect(edit.locator('[name=kind]')).toHaveValue('snapshot');
+  await expect(edit.locator('[name=date]')).toHaveValue('2026-01-04');
+  await expect(edit.locator('[name=amount]')).toHaveValue('2450');
+  await edit.locator('[name=amount]').fill('2420');
+  await edit.getByRole('button',{name:'Enregistrer'}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Mouvement enregistré.');
+  await expect(statement).toContainText(/2[\s\u202f]420,00/);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await statement.getByRole('button',{name:'Supprimer',exact:true}).click();
+  const deletion = dialog.locator('[data-portfolio-delete]');
+  await expect(deletion.getByRole('button',{name:'Annuler'})).toBeFocused();
+  await deletion.getByRole('button',{name:'Annuler'}).click();
+  await expect(statement).toBeVisible();
+  await menu.click();
+  await statement.getByRole('button',{name:'Supprimer',exact:true}).click();
+  await deletion.getByRole('button',{name:'Supprimer',exact:true}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Mouvement supprimé.');
+  await expect(statement).toHaveCount(0);
+  await expect(card).toContainText(/2[\s\u202f]385,00/);
+  expect(await page.evaluate(() => [...new Set(window.portfolioWrites)])).toEqual(['financial_portfolios']);
+  await expect(dialog.getByText('Solde de départ')).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const fee = dialog.locator('[data-portfolio-movement]').filter({hasText:'2026-01-03'});
+  await fee.locator('summary').click();
+  await fee.getByRole('button',{name:'Modifier',exact:true}).click();
+  await expect(edit.locator('[name=amount]')).toHaveValue('15');
+  await edit.locator('[name=amount]').fill('20');
+  await page.evaluate(() => window.bumpPortfolioRevision());
+  await edit.getByRole('button',{name:'Enregistrer'}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Modifié ailleurs. Ferme pour actualiser.');
+  await expect(edit.getByRole('button',{name:'Enregistrer'})).toBeDisabled();
+  await expect(card).toContainText(/2[\s\u202f]385,00/);
+  await dialog.getByRole('button',{name:'Fermer'}).click();
   await page.evaluate(() => { window.sbUser={id:'different-user'}; window.dispatchEvent(new Event('tb:auth_scope_changed')); });
   await expect(card).toHaveCount(0);
 });

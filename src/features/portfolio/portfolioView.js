@@ -1,5 +1,5 @@
 import { outstandingLiquidation } from './portfolioLiquidation.js';
-import { KINDS, TYPES, addMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal, portfolioNetValues } from './portfolioRules.js';
+import { KINDS, TYPES, addMovement, canManageMovement, editMovement, removeMovement, localDay, newEnvelope, safeWalletLink, summarizeEnvelope, duplicateLegacyAsset, linkLegacySource, isReclassifiedAsset, updateWithdrawal, estimateWithdrawal, portfolioNetValues } from './portfolioRules.js';
 import { installPortfolioHistory } from './portfolioHistory.js';
 import { readPortfolio, savePortfolio } from './portfolioData.js';
 
@@ -26,6 +26,10 @@ export function installPortfolio(win) {
   const uid = () => win.sbUser?.id || '';
   const lang = () => win.tbGetLang?.() || 'fr';
   const label = (fr, en) => win.tbAssetText?.(fr,en) ?? (lang() === 'en' ? en : fr);
+  const actionLabel = (fr, en, es) => lang() === 'es' ? es : label(fr,en);
+  const textEdit = () => actionLabel('Modifier','Edit','Editar');
+  const textDelete = () => actionLabel('Supprimer','Delete','Eliminar');
+  const cancel = () => actionLabel('Annuler','Cancel','Cancelar');
   const named = (category, code) => label(...(captions[category][(category === 'type' ? TYPES : KINDS).indexOf(code)] || [code, code]));
   const display = (cents, currency) => formatMoney(cents, currency, lang());
   const txs = () => win.state?.transactions || [];
@@ -41,11 +45,11 @@ export function installPortfolio(win) {
     return linkLegacySource(draft, legacyAssets().find(a=>a.id===input.legacyAssetId), current.entries, owner);
   }
   const options = (cat, values) => values.map(v => `<option value="${v}">${named(cat,v)}</option>`).join('');
-  const optionsForWallet = (e, kind, day) => txs().filter(tx => safeWalletLink(tx, kind, e.currency, day)
-    && !current.entries.some(item => item.movements.some(m => m.txId === String(tx.id))))
-    .map(tx => `<option value="${esc(tx.id)}">${esc(tx.label || tx.category || '')} · ${esc(display(Math.round(Number(tx.amount)*100), e.currency))}</option>`).join('');
-  function dateInput(min = '1900-01-01') {
-    return `<input type="date" name="date" min="${esc(min)}" max="${localDay()}" value="${localDay()}" required>`;
+  const optionsForWallet = (e, kind, day, editing) => txs().filter(tx => safeWalletLink(tx, kind, e.currency, day)
+    && !current.entries.some(item => item.movements.some(m => m !== editing && m.txId === String(tx.id))))
+    .map(tx => `<option value="${esc(tx.id)}"${editing?.txId === String(tx.id) ? ' selected' : ''}>${esc(tx.label || tx.category || '')} · ${esc(display(Math.round(Number(tx.amount)*100), e.currency))}</option>`).join('');
+  function dateInput(min = '1900-01-01', value = localDay()) {
+    return `<input type="date" name="date" min="${esc(min)}" max="${localDay()}" value="${esc(value)}" required>`;
   }
 
   function liquidationCard(e) {
@@ -68,7 +72,7 @@ export function installPortfolio(win) {
       <p>${label('Cotisations estimées','Estimated premiums')} : ${esc(display(premiums,e.currency))}.</p>
       <p>${label('Écart brut historique, non comptabilisé comme moins-value','Historical gross difference, not booked as a loss')} : ${esc(display(premiums-h.claimCents,e.currency))}.</p>
       <details><summary>${label('Cotisations mensuelles','Monthly premiums')}</summary><ul>${h.contributions.map(c => `<li>${esc(monthLabel.format(new Date(c.month+'-01T00:00:00Z')))} · ${esc(display(c.cents,e.currency))} · ${label('Estimation','Estimate')}</li>`).join('')}</ul></details></details>
-      ${claim > 0 ? `<div class="tb-asset-actions"><button type="button" data-portfolio-open="movements">${label('Rattacher un encaissement','Link a received payment')}</button></div>` : ''}
+      ${claim > 0 || e.movements.some(m => canManageMovement(e,m)) ? `<div class="tb-asset-actions"><button type="button" data-portfolio-open="movements">${claim > 0 ? label('Rattacher un encaissement','Link a received payment') : label('Mouvements','Movements')}</button></div>` : ''}
       </article>`;
   }
   function card(e) {
@@ -107,12 +111,65 @@ export function installPortfolio(win) {
       <button type="submit" class="btn primary">${label('Enregistrer','Save')}</button><p role="status" data-portfolio-status></p>
       </form>`;
   }
-  function movements(e) {
-    if (e.liquidation) return `<p>${label('Enregistre d’abord le virement réellement reçu sur le Wallet, hors budget, puis rattache-le ici. Le rattachement ne crée pas de seconde transaction.','First record the actual payment in the Wallet, out of budget, then link it here. Linking does not create a second transaction.')}</p><form data-portfolio-entry="${esc(e.id)}" class="tb-portfolio-form"><input name="kind" type="hidden" value="wallet-out"><label>${label('Date d’encaissement','Payment date')}${dateInput(e.liquidation.date)}</label><label data-portfolio-cash hidden><input name="amount" disabled></label><label data-portfolio-link>${label('Encaissement Wallet hors budget','Out-of-budget Wallet payment')}<select name="txId" required><option value="">${label('Choisir un encaissement','Select a payment')}</option>${optionsForWallet(e,'wallet-out',localDay())}</select></label><button type="submit" class="btn primary">${label('Rattacher','Link payment')}</button><p data-portfolio-hint></p><p role="status" data-portfolio-status></p></form>`;
+  function movementDetails(m, e) {
+    return `<time datetime="${esc(m.date)}">${esc(m.date)}</time> · ${esc(named('kind',m.kind))} · ${esc(display(m.cents,e.currency))}`;
+  }
+  function movementRow(m,e) {
+    const menuLabel = actionLabel('Actions du mouvement','Movement actions','Acciones del movimiento');
+    return `<li class="tb-portfolio-journal-row" data-portfolio-movement="${esc(m.id)}">
+      <span>${movementDetails(m,e)}</span>${canManageMovement(e,m) ? `<details class="tb-wallet-manage tb-portfolio-manage">
+        <summary aria-label="${esc(menuLabel + ' : ' + m.date + ' · ' + named('kind',m.kind))}">⋯</summary>
+        <div class="tb-wallet-manage-panel"><button type="button" class="btn" data-portfolio-movement-action="edit">${textEdit()}</button>
+        <button type="button" class="btn tb-wallet-delete-btn" data-portfolio-movement-action="delete">${textDelete()}</button></div>
+      </details>` : ''}</li>`;
+  }
+  function movementForm(e, m) {
+    const closed = !!e.liquidation;
+    const kind = m?.kind || (closed ? 'wallet-out' : 'snapshot');
+    const wallet = kind.startsWith('wallet-');
+    const min = closed ? e.liquidation.date : e.opening.date;
+    const date = m?.date || localDay();
+    const amount = m ? (kind === 'returns' ? m.cents : Math.abs(m.cents))/100 : '';
+    const hint = wallet ? label('La transaction Wallet reste inchangée.', 'The Wallet entry is unchanged.')
+      : kind === 'snapshot' ? label('Solde du relevé en fin de journée, frais inclus.', 'End-of-day statement value, including booked fees.')
+      : label('Les mouvements du jour sont inclus dans le relevé.', 'Same-day movements are included in the statement.');
+    return `<form data-portfolio-entry="${esc(e.id)}" ${m ? `data-portfolio-edit="${esc(m.id)}"` : ''} class="tb-portfolio-form">
+      ${m ? `<h4>${actionLabel('Modifier le mouvement','Edit movement','Editar el movimiento')}</h4>` : ''}
+      ${closed ? '<input name="kind" type="hidden" value="wallet-out">' : `<label>${label('Action','Action')}<select name="kind">${KINDS.map(v => `<option value="${v}"${v === kind ? ' selected' : ''}>${esc(named('kind',v))}</option>`).join('')}</select></label>`}
+      <label>${closed ? label('Date d’encaissement','Payment date') : label('Date','Date')}${dateInput(min,date)}</label>
+      <label data-portfolio-cash ${wallet ? 'hidden' : ''}>${label('Montant','Amount')} (${esc(e.currency)})<input name="amount" type="number" step="0.01" value="${amount}" ${wallet ? 'disabled' : 'required'}></label>
+      <label data-portfolio-link ${wallet ? '' : 'hidden'}>${closed ? label('Encaissement Wallet hors budget','Out-of-budget Wallet payment') : label('Mouvement Wallet du voyage','Trip Wallet entry')}<select name="txId" ${wallet ? 'required' : 'disabled'}>${wallet ? `<option value="">${label('Mouvement réglé hors budget','Settled, out-of-budget entry')}</option>${optionsForWallet(e,kind,date,m)}` : ''}</select></label>
+      <button type="submit" class="btn primary">${closed && !m ? label('Rattacher','Link payment') : actionLabel('Enregistrer','Save','Guardar')}</button>
+      ${m ? `<button type="button" class="btn" data-portfolio-movement-cancel="${esc(m.id)}">${cancel()}</button>` : ''}
+      <p data-portfolio-hint class="muted">${hint}</p><p role="status" data-portfolio-status></p></form>`;
+  }
+  function movements(e, journalOpen = false) {
     const r = summarizeEnvelope(e);
-    const journal = r.movements.map(m => `<li>${esc(m.date)} · ${esc(named('kind',m.kind))} · ${esc(display(m.cents,e.currency))}</li>`).join('');
-    return `${r.difference !== null ? `<p>${label('Écart à expliquer entre relevés','Unreconciled change between statements')} : ${esc(display(r.difference,e.currency))}</p>` : ''}<details><summary>${label('Mouvements et relevés','Movements and statements')}</summary><ul>${journal}<li>${esc(e.opening.date)} · ${label('Solde de départ','Opening value')} · ${esc(display(e.opening.cents,e.currency))}</li></ul></details><form data-portfolio-entry="${esc(e.id)}" class="tb-portfolio-form"><label>${label('Action','Action')}<select name="kind">${options('kind', KINDS)}</select></label><label>${label('Date','Date')}${dateInput(e.opening.date)}</label><label data-portfolio-cash>${label('Montant','Amount')} (${esc(e.currency)})<input name="amount" type="number" step="0.01" required></label><label data-portfolio-link hidden>${label('Mouvement Wallet du voyage','Trip Wallet entry')}<select name="txId" disabled></select></label><button type="submit" class="btn primary">${label('Enregistrer','Save')}</button><p data-portfolio-hint class="muted">${label('Solde du relevé en fin de journée, frais inclus.','End-of-day statement value, including booked fees.')}</p><p role="status" data-portfolio-status></p></form>
-    `;
+    const journal = r.movements.map(m => movementRow(m,e)).join('');
+    const closed = !!e.liquidation;
+    return `${!closed && r.difference !== null ? `<p>${label('Écart à expliquer entre relevés','Unreconciled change between statements')} : ${esc(display(r.difference,e.currency))}</p>` : ''}
+      <details data-portfolio-journal ${journalOpen ? 'open' : ''}><summary>${label('Mouvements et relevés','Movements and statements')}</summary>
+      <ul class="tb-portfolio-journal">${journal}<li>${esc(e.opening.date)} · ${label('Solde de départ','Opening value')} · ${esc(display(e.opening.cents,e.currency))}</li></ul></details>
+      <div data-portfolio-movement-form>
+        ${closed ? `<p>${label('Enregistre d’abord le virement réellement reçu sur le Wallet, hors budget, puis rattache-le ici. Le rattachement ne crée pas de seconde transaction.','First record the actual payment in the Wallet, out of budget, then link it here. Linking does not create a second transaction.')}</p>` : ''}
+        ${!closed || outstandingLiquidation(e,localDay()) > 0 ? movementForm(e) : '<p role="status" data-portfolio-status></p>'}
+      </div>`;
+  }
+  function deleteMovementForm(e,m) {
+    return `<form class="tb-portfolio-form" data-portfolio-delete="${esc(m.id)}" data-portfolio-entry="${esc(e.id)}">
+      <h4>${actionLabel('Supprimer ce mouvement ?','Delete this movement?','¿Eliminar este movimiento?')}</h4>
+      <p>${movementDetails(m,e)}</p>
+      ${m.txId ? `<p>${actionLabel('Seul le rattachement au placement sera supprimé. La transaction Wallet reste inchangée.','Only the investment link will be removed. The Wallet transaction remains unchanged.','Solo se eliminará el vínculo con la inversión. La transacción de la cartera no cambiará.')}</p>` : ''}
+      <button type="button" class="btn" data-portfolio-movement-cancel="${esc(m.id)}">${cancel()}</button>
+      <button type="submit" class="btn danger tb-portfolio-danger">${textDelete()}</button>
+      <p role="status" data-portfolio-status></p></form>`;
+  }
+  function focusMovement(id) {
+    const row = [...dialog.querySelectorAll('[data-portfolio-movement]')].find(el => el.dataset.portfolioMovement === id);
+    (row?.querySelector('summary') || dialog.querySelector('[data-portfolio-journal] > summary'))?.focus();
+  }
+  function showMovements(entry, open = false) {
+    dialog.querySelector('[data-portfolio-dialog-content]').innerHTML = movements(entry,open);
   }
   function syncAdd() {
     const add = view.querySelector('[data-portfolio-open="new"]');
@@ -168,9 +225,37 @@ export function installPortfolio(win) {
     if (mode === 'new' || entry) openDialog(mode,button,entry);
   });
   dialog.addEventListener('click', event => {
-    if (event.target.closest('[data-portfolio-close]') && !busy) dialog.close();
+    if (event.target.closest('[data-portfolio-close]') && !busy) { dialog.close(); return; }
+    if (busy || refreshRequired || !current || !owner || owner !== uid() || triggerMode !== 'movements') return;
+    if (!event.target.closest('.tb-portfolio-manage')) {
+      dialog.querySelectorAll('.tb-portfolio-manage[open]').forEach(menu => { menu.open = false; });
+    }
+    const button = event.target.closest('[data-portfolio-movement-action]');
+    const cancelButton = event.target.closest('[data-portfolio-movement-cancel]');
+    if (!button && !cancelButton) {
+      const toggle = event.target.closest('.tb-portfolio-manage > summary')?.parentElement;
+      if (toggle) dialog.querySelectorAll('.tb-portfolio-manage[open]').forEach(menu => { if (menu !== toggle) menu.open = false; });
+      return;
+    }
+    const entry = current.entries.find(e => e.id === triggerId);
+    if (!entry) return;
+    if (cancelButton) { showMovements(entry,true); focusMovement(cancelButton.dataset.portfolioMovementCancel); return; }
+    const id = button.closest('[data-portfolio-movement]')?.dataset.portfolioMovement;
+    const movement = entry.movements.find(m => m.id === id);
+    if (!canManageMovement(entry,movement)) return;
+    button.closest('.tb-portfolio-manage').open = false;
+    const area = dialog.querySelector('[data-portfolio-movement-form]');
+    const journal = dialog.querySelector('[data-portfolio-journal]');
+    journal.before(area);
+    const editing = button.dataset.portfolioMovementAction === 'edit';
+    area.innerHTML = editing ? movementForm(entry,movement) : deleteMovementForm(entry,movement);
+    (editing ? area.querySelector('[name=date]') : area.querySelector('[data-portfolio-movement-cancel]'))?.focus();
   });
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  dialog.addEventListener('cancel', event => {
+    if (busy) { event.preventDefault(); return; }
+    const menu = dialog.querySelector('.tb-portfolio-manage[open]');
+    if (menu) { event.preventDefault(); menu.open = false; menu.querySelector('summary').focus(); }
+  });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     dialog.replaceChildren();
@@ -186,10 +271,10 @@ export function installPortfolio(win) {
     const wallet = kind.value.startsWith('wallet-');
     form.querySelector('[data-portfolio-cash]').hidden = wallet;
     form.querySelector('[data-portfolio-link]').hidden = !wallet;
-    amount.disabled = wallet; txId.disabled = !wallet; txId.required = wallet;
+    amount.disabled = wallet; amount.required = !wallet; txId.disabled = !wallet; txId.required = wallet;
     if (wallet) {
       const e = current.entries.find(x => x.id === form.dataset.portfolioEntry);
-      txId.innerHTML = `<option value="">${label('Mouvement réglé hors budget','Settled, out-of-budget entry')}</option>` + optionsForWallet(e,kind.value,date.value);
+      txId.innerHTML = `<option value="">${label('Mouvement réglé hors budget','Settled, out-of-budget entry')}</option>` + optionsForWallet(e,kind.value,date.value,e.movements.find(m => m.id === form.dataset.portfolioEdit));
     }
     form.querySelector('[data-portfolio-hint]').textContent = wallet ? label('La transaction Wallet reste inchangée.', 'The Wallet entry is unchanged.')
       : kind.value === 'snapshot' ? label('Solde du relevé en fin de journée, frais inclus.', 'End-of-day statement value, including booked fees.')
@@ -199,25 +284,31 @@ export function installPortfolio(win) {
     const form = event.target;
     if (!form.matches('[data-portfolio-entry],[data-portfolio-new],[data-portfolio-withdrawal]')) return;
     event.preventDefault();
-    if (busy || !current || !owner || owner !== uid() || win.tbIsOfflineMode?.() === true) return;
-    const status = form.querySelector('[data-portfolio-status]'), button = form.querySelector('button');
+    if (busy || refreshRequired || !current || !owner || owner !== uid() || win.tbIsOfflineMode?.() === true) return;
+    const status = form.querySelector('[data-portfolio-status]'), button = form.querySelector('button[type=submit]');
     const token = operation, userId = owner;
+    const { portfolioEntry:id, portfolioEdit:editId, portfolioDelete:deleteId } = form.dataset;
     busy = true; button.disabled = true;
     try {
       const input = Object.fromEntries(new FormData(form));
       const entries = form.hasAttribute('data-portfolio-new') ? [...current.entries, addEnvelope(input)]
         : form.hasAttribute('data-portfolio-withdrawal') ? updateWithdrawal(current.entries, form.dataset.portfolioWithdrawal, input)
-          : addMovement(current.entries, form.dataset.portfolioEntry, input, txs().find(t => String(t.id) === input.txId));
+          : deleteId ? removeMovement(current.entries,id,deleteId)
+            : editId ? editMovement(current.entries,id,editId,input,txs().find(t => String(t.id) === input.txId))
+              : addMovement(current.entries,id,input,txs().find(t => String(t.id) === input.txId));
       status.textContent = label('Enregistrement…', 'Saving…');
       const saved = await savePortfolio(win.sb, userId, current, entries);
       if (token === operation && uid() === userId) {
         current = saved; draw(); if (input.legacyAssetId) repaintAssets();
         if (!form.hasAttribute('data-portfolio-entry')) dialog.close();
         else {
-          const id = form.dataset.portfolioEntry;
-          dialog.querySelector('[data-portfolio-dialog-content]').innerHTML = movements(current.entries.find(e => e.id === id));
-          dialog.querySelector('[data-portfolio-status]').textContent = label('Mouvement enregistré.','Movement saved.');
-          dialog.querySelector(current.entries.find(e => e.id === id)?.liquidation ? '[name=date]' : '[name=kind]').focus();
+          const entry = current.entries.find(e => e.id === id);
+          showMovements(entry, !!(editId || deleteId) || dialog.querySelector('[data-portfolio-journal]')?.open);
+          dialog.querySelector('[data-portfolio-status]').textContent = deleteId
+            ? actionLabel('Mouvement supprimé.','Movement deleted.','Movimiento eliminado.')
+            : actionLabel('Mouvement enregistré.','Movement saved.','Movimiento guardado.');
+          if (editId || deleteId) focusMovement(editId || deleteId);
+          else (dialog.querySelector(entry.liquidation ? '[name=date]' : '[name=kind]') || dialog.querySelector('[data-portfolio-journal] > summary'))?.focus();
         }
       }
     } catch (e) {
@@ -227,7 +318,8 @@ export function installPortfolio(win) {
         : e.message === 'write' ? label('Enregistrement incertain. Ferme pour actualiser.', 'Save unconfirmed. Close to refresh.')
           : e.message === 'legacy' ? label('Confirme l’ancienne fiche et vérifie que les deux devises correspondent.','Confirm the previous record and check that both currencies match.')
         : e.message === 'withdrawal' ? label('Vérifie les pourcentages (0 à 100) et la date.', 'Check the percentages (0 to 100) and date.')
-          : label('Vérifie le montant, la date et la référence Wallet.', 'Check the amount, date and Wallet reference.');
+          : e.message === 'negative' ? actionLabel('Cette modification rendrait le solde négatif.','This change would make the balance negative.','Este cambio dejaría un saldo negativo.')
+          : label('Vérifie le montant, la date et la référence Wallet.',  'Check the amount, date and Wallet reference.');
     } finally { if (token === operation && uid() === userId) { busy = false; button.disabled = refreshRequired; syncAdd(); } }
   });
   win.addEventListener('tb:auth_scope_changed', () => {

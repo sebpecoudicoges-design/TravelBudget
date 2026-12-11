@@ -1515,6 +1515,14 @@ body.theme-dark .tb-nutrition-recovery { --tb-surface: var(--panel); --tb-ink: v
 .tb-portfolio-dialog-head h3,.tb-portfolio-dialog-head p{margin:0;overflow-wrap:anywhere}
 .tb-portfolio-dialog-head p{color:var(--muted);font-size:.875rem;margin-top:4px}
 .tb-portfolio-dialog summary{cursor:pointer}
+.tb-portfolio-journal { margin:6px 0 12px; padding:0; list-style:none; }
+.tb-portfolio-journal-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:4px 0; border-bottom:1px solid var(--tb-line); }
+.tb-portfolio-journal-row>span { padding-block:8px; min-width:0; overflow-wrap:anywhere; }
+.tb-portfolio-dialog .tb-portfolio-manage summary { width:40px; height:40px; font-size:1.25rem; line-height:1; background:transparent; }
+.tb-portfolio-manage .tb-wallet-manage-panel { top:42px; }
+.tb-portfolio-dialog .tb-portfolio-danger { color:#a12424; }
+body.theme-dark .tb-portfolio-dialog .tb-portfolio-danger { color:#ffabab; }
+
 .tb-financial-asset-card .tb-asset-action-group button{min-height:36px}
 @media(max-width:600px){
   [data-tb-unified-assets].tb-assets-grid{grid-template-columns:minmax(0,1fr)}
