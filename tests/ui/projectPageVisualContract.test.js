@@ -6,12 +6,16 @@ const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 describe('public project page visual contract', () => {
-  it('uses the official TravelBudget visual tokens and responsive dark palette', () => {
+  it('uses the approved What’s Left tokens, typography, and responsive dark palette', () => {
     const page = read('public/projet.html');
 
-    expect(page).toContain('--tb-canvas: #fff9f2');
-    expect(page).toContain('--tb-coral: #ff6b4a');
-    expect(page).toContain('--tb-lagoon: #23b5af');
+    const brand = read('public/project-landing.css');
+    expect(brand).toContain('--wl-petrol: #04343d');
+    expect(brand).toContain('--wl-mint: #8ceb9b');
+    expect(brand).toContain('--wl-ivory: #fcf3e7');
+    expect(brand).toContain('font-family: Inter');
+    expect(brand).toContain('font-family: Manrope');
+    expect(page).toContain('href="/brand-forms.css"');
     expect(page).toContain('window.matchMedia("(prefers-color-scheme: dark)")');
     expect(page).toContain(':root[data-theme-resolved="dark"]');
     expect(page).toContain('data-project-theme="light"');
@@ -50,12 +54,14 @@ describe('public project page visual contract', () => {
     expect(styles).not.toContain('.checklist-item');
   });
 
-  it('keeps the redesigned first fold compact, bilingual and mobile-safe', () => {
+  it('keeps the redesigned first fold compact, multilingual and mobile-safe', () => {
     const page = read('public/projet.html');
     const styles = read('public/project-enhancements.css');
 
-    expect(page).toContain('Garde le cap sur ton budget de voyage.');
-    expect(page).toContain('Stay on top of your travel budget.');
+    expect(page).toContain('Sache ce qu’il te reste.');
+    expect(page).toContain('Know what you have left.');
+    expect(page).toContain('Descubre cuánto te queda.');
+    expect(page).not.toContain('Garde le cap sur ton budget de voyage.');
     expect(page).toContain('class="tb-product-shot"');
     expect(page).toContain('class="btn primary web-cta" href="/"');
     expect(page).toContain('href="/" data-i18n="landing.web"');
