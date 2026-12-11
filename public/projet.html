@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>What’s Left · Ton budget au quotidien</title>
+  <title>What’s Left : application gratuite de suivi de budget</title>
   <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg" />
   <link rel="canonical" href="https://stunning-dieffenbachia-2b2ed0.netlify.app/projet.html" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="What’s Left · Ton budget au quotidien" />
-  <meta property="og:description" content="Suis tes dépenses, vois ce qu’il te reste à dépenser et partage les frais sans perdre de vue ton budget. Essaie What’s Left gratuitement sur le web." />
+  <meta property="og:title" content="What’s Left : application gratuite de suivi de budget" />
+  <meta property="og:description" content="Suis ton budget jour après jour, classe tes dépenses et partage les frais sans perdre de vue ta part. Essaie What’s Left gratuitement sur le web." />
   <meta property="og:url" content="https://stunning-dieffenbachia-2b2ed0.netlify.app/projet.html" />
   <meta property="og:image" content="https://stunning-dieffenbachia-2b2ed0.netlify.app/demo-media/whats-left-product-preview.webp" />
   <meta property="og:image:alt" content="Capture de What’s Left avec des données fictives" />
-  <meta name="description" content="Suis tes dépenses, vois ce qu’il te reste à dépenser et partage les frais sans perdre de vue ton budget. Essaie What’s Left gratuitement sur le web." />
+  <meta name="description" content="Suis ton budget jour après jour, classe tes dépenses et partage les frais sans perdre de vue ta part. Essaie What’s Left gratuitement sur le web." />
   <script>
     (() => {
       const key = "budgetpacker_project_theme_v1";
@@ -898,6 +898,10 @@
     .kpi strong { display: block; font-size: 22px; line-height: 1.1; }
     .demo-table { display: grid; gap: 8px; margin-top: 12px; }
 
+    .tb-project-about { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(18px, 4vw, 48px); align-items: start; }
+    .tb-project-about-copy { display: grid; gap: 14px; }
+    .tb-project-about-copy p { margin: 0; line-height: 1.65; }
+    @media (max-width: 720px) { .tb-project-about { grid-template-columns: minmax(0, 1fr); } }
     .workflow-grid, .tech-grid, .app-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
     .workflow-card, .tech-card, .app-card { padding: 18px; }
     .app-card {
@@ -1304,6 +1308,7 @@
         <span>What’s Left</span>
       </a>
       <nav class="nav-links" aria-label="Sections" data-i18n-aria="sections.label">
+        <a href="#a-propos" data-i18n="landing.nav.about">À propos</a>
         <a href="#workflow" data-i18n="landing.nav.features">Fonctionnalités</a>
         <a href="#demo" data-i18n="landing.nav.demo">Démos</a>
         <a href="#alpha-fermee" data-i18n="landing.nav.android">Test Android</a>
@@ -1311,9 +1316,9 @@
       </nav>
       <div class="nav-actions">
         <div class="theme-switch" role="group" aria-label="Thème de la page" data-i18n-aria="theme.label">
-          <button class="theme-btn" type="button" data-project-theme="light" data-i18n-aria="theme.light" data-i18n-title="theme.light" title="Theme clair" aria-label="Theme clair">☀️</button>
-          <button class="theme-btn" type="button" data-project-theme="system" data-i18n-aria="theme.system" data-i18n-title="theme.system" title="Theme du systeme" aria-label="Theme du systeme">◐</button>
-          <button class="theme-btn" type="button" data-project-theme="dark" data-i18n-aria="theme.dark" data-i18n-title="theme.dark" title="Theme sombre" aria-label="Theme sombre">🌙</button>
+          <button class="theme-btn" type="button" data-project-theme="light" data-i18n-aria="theme.light" data-i18n-title="theme.light" title="Thème clair" aria-label="Thème clair">☀️</button>
+          <button class="theme-btn" type="button" data-project-theme="system" data-i18n-aria="theme.system" data-i18n-title="theme.system" title="Thème du système" aria-label="Thème du système">◐</button>
+          <button class="theme-btn" type="button" data-project-theme="dark" data-i18n-aria="theme.dark" data-i18n-title="theme.dark" title="Thème sombre" aria-label="Thème sombre">🌙</button>
         </div>
         <details id="project-language" class="project-language">
           <summary aria-label="Langue de la page · Français">
@@ -1333,34 +1338,53 @@
   <main id="main-content">
     <section class="shell hero tb-landing-hero" id="top">
       <div class="tb-landing-copy">
-        <span class="eyebrow" data-i18n="landing.eyebrow">Budget personnel · App web gratuite</span>
-        <h1 data-i18n="landing.title">Sache ce qu’il te reste.</h1>
+        <span class="eyebrow" data-i18n="landing.eyebrow">Budget personnel · Application web gratuite</span>
+        <h1 data-i18n="landing.title">Combien peux-tu encore dépenser ?</h1>
         <p class="tb-project-signature" data-i18n="landing.signature">Moins de calculs. Plus de sérénité.</p>
-        <p class="lead" data-i18n="landing.lead">Suis tes dépenses, vois ce qu’il te reste pour aujourd’hui, cette semaine et ce mois-ci, et garde le cap sur tes projets.</p>
+        <p class="lead" data-i18n="landing.lead">Suis tes dépenses et vois où tu en es par rapport à ton budget : aujourd’hui, cette semaine et ce mois-ci.</p>
         <div class="hero-actions">
           <a class="btn primary" href="/" data-i18n="landing.web">Ouvrir l’app web gratuite</a>
           <a class="btn" href="#demo-transaction" data-i18n="landing.try">Essayer la démo</a>
         </div>
         <details id="installer-iphone" class="tb-project-install">
           <summary data-i18n="landing.iosTitle">Ajouter sur iPhone</summary>
-          <p data-i18n="landing.iosSteps">Ouvre What’s Left dans Safari. Touche Partager, puis « Sur l’écran d’accueil ». Si l’option s’affiche, active « Ouvrir comme app web », puis touche Ajouter.</p>
+          <p data-i18n="landing.iosSteps">Ouvre What’s Left dans Safari. Dans le menu Partager, choisis « Sur l’écran d’accueil ». Si l’option apparaît, active « Ouvrir comme app web », puis touche « Ajouter ».</p>
           <a href="/" data-i18n="landing.iosOpen">Ouvrir What’s Left</a>
         </details>
-        <p class="hero-apk-note"><a href="https://obznbrzarhvmlbprcfie.supabase.co/storage/v1/object/public/app-downloads/apk/travelbudget-10.5.409-debug.apk" id="apk-download" download data-latest-apk data-i18n="app.cta.button.105409">Télécharger l'APK 10.5.409</a> <span data-i18n="landing.apkDirect">APK : Android uniquement, hors Google Play.</span></p>
-        <p class="hero-note"><span data-i18n="landing.note">La démo ne nécessite aucun compte.</span> <a class="tb-hero-alpha" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a></p>
+        <p class="hero-apk-note"><a href="https://obznbrzarhvmlbprcfie.supabase.co/storage/v1/object/public/app-downloads/apk/travelbudget-10.5.409-debug.apk" id="apk-download" download data-latest-apk data-i18n="app.cta.button.105409">Télécharger l'APK 10.5.409</a> <span data-i18n="landing.apkDirect">Fichier APK pour Android, à installer en dehors de Google Play.</span></p>
+        <p class="hero-note"><span data-i18n="landing.note">Les démos sont accessibles sans compte.</span> <a class="tb-hero-alpha" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a></p>
       </div>
       <figure class="tb-product-shot">
         <figcaption><span><i aria-hidden="true"></i>What’s Left</span><small data-i18n="landing.preview">Capture de l’app · Données fictives</small></figcaption>
-        <img src="/demo-media/whats-left-product-preview.webp" width="1152" height="660" fetchpriority="high" alt="Le tableau de bord What’s Left et le budget disponible aujourd’hui, cette semaine et ce mois-ci." data-i18n-alt="landing.screenshot" />
+        <img src="/demo-media/whats-left-product-preview.webp" width="1152" height="660" fetchpriority="high" alt="Tableau de bord de What’s Left : budget restant pour la journée, la semaine et le mois." data-i18n-alt="landing.screenshot" />
       </figure>
     </section>
 
     <section id="workflow" class="band tb-landing-features">
       <div class="shell">
         <div class="section-head">
-          <h2 data-i18n="landing.features">Un budget clair, au quotidien</h2>
+          <h2 data-i18n="landing.features">Ton budget au quotidien</h2>
         </div>
-        <div class="workflow-grid"><article class="workflow-card"><b aria-hidden="true">01</b><h3 data-i18n="landing.feature01">Sache combien tu peux dépenser</h3><p data-i18n="landing.featureBody01">Fixe ton budget et vois immédiatement ce qu’il te reste, sans refaire les calculs.</p></article><article class="workflow-card"><b aria-hidden="true">02</b><h3 data-i18n="landing.feature02">Vois où va ton argent</h3><p data-i18n="landing.featureBody02">Regroupe tes comptes et tes dépenses. Retrouve tes opérations par catégorie, même en plusieurs devises.</p></article><article class="workflow-card"><b aria-hidden="true">03</b><h3 data-i18n="landing.feature03">Partage les dépenses, pas les calculs</h3><p data-i18n="landing.featureBody03">Pour un dîner, la colocation ou des vacances, vois ce que tu as avancé et ne compte que ta part dans ton budget.</p></article></div>
+        <div class="workflow-grid"><article class="workflow-card"><b aria-hidden="true">01</b><h3 data-i18n="landing.feature01">Vois ce qu’il te reste à dépenser</h3><p data-i18n="landing.featureBody01">Fixe un budget et consulte le montant restant sans refaire les calculs après chaque achat.</p></article><article class="workflow-card"><b aria-hidden="true">02</b><h3 data-i18n="landing.feature02">Comprends où va ton argent</h3><p data-i18n="landing.featureBody02">Suis tes comptes, tes cartes et tes espèces. Consulte tes dépenses par catégorie, même si tu utilises plusieurs devises.</p></article><article class="workflow-card"><b aria-hidden="true">03</b><h3 data-i18n="landing.feature03">Garde une trace des dépenses à plusieurs</h3><p data-i18n="landing.featureBody03">Pour un dîner, une colocation ou des vacances, vois qui a avancé les frais et compte seulement ta part dans ton budget.</p></article></div>
+      </div>
+    </section>
+
+    <section id="a-propos" class="band" aria-labelledby="about-title">
+      <div class="shell">
+        <div class="section-head">
+          <h2 id="about-title" data-i18n="landing.about.title">À propos de What’s Left</h2>
+        </div>
+        <div class="tb-project-about">
+          <div class="tb-project-about-copy">
+            <p data-i18n="landing.about.origin">What’s Left est né d’une question que je me posais en voyage : est-ce que je peux encore dépenser aujourd’hui sans dépasser mon budget d’ici la fin du séjour ? C’est la même question quand on prépare son mois ou qu’on organise un week-end entre amis.</p>
+            <p data-i18n="landing.about.how">Tu définis le budget que tu veux suivre, puis tu ajoutes tes dépenses au fil des jours. Le tableau de bord te montre ce qu’il te reste pour la journée, la semaine et le mois. Si tu avances une dépense pour plusieurs personnes, What’s Left distingue ce que tu as payé de ce qui reste à ta charge.</p>
+            <p data-i18n="landing.about.what">Tu peux commencer avec un compte, une carte ou des espèces. Si tu en as besoin, tu peux aussi suivre des dépenses dans plusieurs devises, des abonnements ou des justificatifs.</p>
+          </div>
+          <aside class="workflow-card" aria-labelledby="about-example-title">
+            <h3 id="about-example-title" data-i18n="landing.about.exampleTitle">Un exemple : tu avances l’addition</h3>
+            <p data-i18n="landing.about.example">Tu avances 60 € pour un dîner à deux. Ton compte baisse de 60 €, mais si vous partagez à parts égales, ton budget ne compte que 30 €. Dans Partage, tu vois les 30 € que l’autre personne te doit.</p>
+          </aside>
+        </div>
       </div>
     </section>
 
@@ -1368,8 +1392,8 @@
       <div class="shell">
         <div class="tb-demo-hub">
           <div class="section-head">
-            <h2 id="demo-title" data-i18n="landing.demoTitle">Teste l’app avec des exemples concrets</h2>
-            <p data-i18n="landing.demoBody">Ajoute une dépense du quotidien, partage une addition ou essaie le change de devises pour un voyage. Les données de la démo sont fictives.</p>
+            <h2 id="demo-title" data-i18n="landing.demoTitle">Essaie What’s Left sans créer de compte</h2>
+            <p data-i18n="landing.demoBody">Ajoute une dépense, partage une addition ou convertis un montant dans une autre devise. Toutes les données utilisées ici sont fictives.</p>
           </div>
           <a class="tb-demo-video-jump" href="#video-demo" data-i18n="demo.video.cta">Voir la vidéo</a>
           <span id="lab" aria-hidden="true"></span>
@@ -1387,14 +1411,14 @@
           <div id="demo-trip" data-demo-panel="trip">
             <div class="section-head demo-scenario-head">
               <h3 tabindex="-1" data-i18n="demo.title">Un dîner à Taupō, deux budgets.</h3>
-              <p data-i18n="demo.lead">Saisis un dîner pour deux dans Partage (Trip), vérifie le partage, puis retrouve le paiement dans Compte et ta part dans Budget et Analyse.</p>
+              <p data-i18n="demo.lead">Saisis le montant d’un dîner pour deux, vérifie la répartition, puis regarde la différence entre le montant débité et ta part dans le budget.</p>
             </div>
             <div class="trip-demo" data-trip-demo>
               <div class="trip-demo-play">
                 <span class="eyebrow" data-i18n="demo.badge">Simulation guidée · Données fictives</span>
                 <ol class="demo-steps" aria-label="Étapes">
-                  <li data-demo-stage="0" aria-current="step" data-i18n="demo.stage.expense">Dépense Trip</li>
-                  <li data-demo-stage="1" data-i18n="demo.stage.split">Parts</li>
+                  <li data-demo-stage="0" aria-current="step" data-i18n="demo.stage.expense">Montant payé</li>
+                  <li data-demo-stage="1" data-i18n="demo.stage.split">Répartition</li>
                   <li data-demo-stage="2" data-i18n="demo.stage.review">Compte, Budget et Analyse</li>
                 </ol>
                 <form id="demo-expense">
@@ -1408,14 +1432,14 @@
                 </form>
                 <div id="demo-share" hidden>
                   <h3 id="demo-share-title" tabindex="-1" data-i18n="demo.share.title">Partager la dépense</h3>
-                  <p data-i18n="demo.share.text">Tu règles avec ta carte voyage. Avec Alex, chacun paie la moitié du dîner.</p>
+                  <p data-i18n="demo.share.text">Tu as réglé toute l’addition avec ta carte. Alex te doit la moitié.</p>
                   <dl class="demo-split-preview"><div><dt data-i18n="demo.preview.personal">Ta part</dt><dd id="demo-preview-personal">—</dd></div><div><dt data-i18n="demo.preview.alex">Part d’Alex</dt><dd id="demo-preview-alex">—</dd></div></dl>
                   <button type="button" class="btn primary" id="demo-split" data-i18n="demo.share.action">Enregistrer la dépense</button>
                   <button type="button" class="btn" id="demo-edit" data-i18n="demo.share.edit">Modifier le montant</button>
                 </div>
                 <div id="demo-review" hidden>
-                  <h3 id="demo-review-title" tabindex="-1" data-i18n="demo.review.title">Le paiement n’est pas ta dépense finale</h3>
-                  <p data-i18n="demo.review.text">Ton compte a été débité du total. Trip suit ce qu’Alex te doit. Budget et Analyse retiennent ta part personnelle, sans compter deux fois le paiement.</p>
+                  <h3 id="demo-review-title" tabindex="-1" data-i18n="demo.review.title">Tu avances le total, ton budget ne compte que ta part</h3>
+                  <p data-i18n="demo.review.text">Ton compte a été débité du total. Dans Partage, tu vois ce qu’Alex te doit. Budget et Analyse ne retiennent que ta part du dîner.</p>
                 </div>
                 <button type="button" class="btn demo-reset" id="demo-reset" hidden data-i18n="demo.reset">Recommencer</button>
               </div>
@@ -1428,7 +1452,7 @@
                   </dl>
                 </div>
                 <div class="demo-result-group">
-                  <h3>Trip</h3>
+                  <h3 data-i18n="demo.step.trip">Partage</h3>
                   <dl><div><dt data-i18n="demo.owed">Alex te doit</dt><dd id="demo-owed">—</dd></div></dl>
                 </div>
                 <div class="demo-result-group">
@@ -1445,11 +1469,11 @@
           <div id="demo-journey" data-demo-panel="other" hidden></div>
           <a class="project-video-link demo-return" href="#demo-selection" data-i18n="demo.hub.back" data-demo-return hidden>Choisir une autre démo</a>
           <noscript><p class="demo-note">La partie interactive a besoin de JavaScript. La vidéo reste disponible.</p></noscript>
-          <p class="demo-note" data-i18n="demo.local">La démo de cette page ne se connecte pas à l’app et ne sauvegarde aucune donnée. Elle illustre certains parcours avec des données fictives.</p>
+          <p class="demo-note" data-i18n="demo.local">Les démos ne sont pas reliées à ton compte et n’enregistrent pas tes saisies.</p>
           </div>
           <div class="tb-demo-video">
             <h3 data-i18n="demo.hub.video">Voir l’application en action</h3>
-            <p class="tb-video-intro" data-i18n="demo.video.caption">Capture continue de l’application web sur ordinateur, en thème clair. Données fictives, repères en français et fond musical.</p>
+            <p class="tb-video-intro" data-i18n="demo.video.caption">Une démonstration de l’application web sur ordinateur, en français et avec des données fictives.</p>
             <div class="tb-video-grid" id="video-demo">
               <figure class="product-frame project-video">
                 <figcaption id="demo-video-title" data-i18n="demo.video.trip">Partager une dépense</figcaption>
@@ -1484,12 +1508,12 @@
       <div class="shell">
         <div class="section-head">
           <h2 id="alpha-title" data-i18n="alpha.title">Test Alpha fermé sur Google Play</h2>
-          <p data-i18n="alpha.intro">Aide à tester What’s Left sur Android avant sa sortie. Cette première phase se déroule en France.</p>
+          <p data-i18n="alpha.intro">Tu veux aider à améliorer What’s Left sur Android avant sa sortie ? Le test est ouvert aux comptes Google Play dont le pays est la France.</p>
         </div>
         <div class="alpha-layout">
           <div class="alpha-panel">
-            <span class="eyebrow" data-i18n="alpha.status">Alpha active · Android</span>
-            <h3 data-i18n="alpha.progress">Avancement du test</h3>
+            <span class="eyebrow" data-i18n="alpha.status">Test en cours · Android</span>
+            <h3 data-i18n="alpha.progress">Où en est le test ?</h3>
             <dl class="alpha-metrics">
               <div><dt data-i18n="alpha.version">Version testée via Google Play</dt><dd>10.5.408</dd></div>
               <div><dt data-i18n="alpha.testers">Testeurs inscrits sur Google Play</dt><dd>12</dd></div>
@@ -1500,19 +1524,19 @@
             <p class="alpha-context"><span data-i18n="alpha.target">Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.</span> <a href="https://support.google.com/googleplay/android-developer/answer/14151465" data-i18n="alpha.rules">Voir les conditions</a></p>
           </div>
           <div class="alpha-panel">
-            <h3 data-i18n="alpha.eligibility">Demander à rejoindre l’Alpha</h3>
-            <p data-i18n="alpha.device">Il te faut un téléphone Android et un compte Google Play dont le pays est la France.</p>
+            <h3 data-i18n="alpha.eligibility">Demander une invitation</h3>
+            <p data-i18n="alpha.device">Pour participer, il te faut un téléphone Android et un compte Google Play rattaché à la France.</p>
             <form class="alpha-form" name="travelbudget-alpha" method="POST" action="/alpha-demande-recue" data-netlify="true" netlify-honeypot="bot-field">
               <input type="hidden" name="form-name" value="travelbudget-alpha" />
               <input type="hidden" name="language" value="fr" />
               <p hidden><label>Leave this field empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
               <label for="alpha-email" data-i18n="alpha.email">Adresse e-mail de ton compte Google Play</label>
               <input id="alpha-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" required maxlength="254" aria-describedby="alpha-help" />
-              <p id="alpha-help" class="alpha-context"><span data-i18n="alpha.request">Cette adresse sert uniquement à traiter ta demande et à t’inviter au test, sans inscription automatique.</span> <a href="/privacy.html#fr-alpha" data-alpha-privacy data-i18n="footer.privacy">Confidentialité</a></p>
+              <p id="alpha-help" class="alpha-context"><span data-i18n="alpha.request">Ton adresse sert à traiter ta demande et à t’envoyer une invitation. La demande ne t’inscrit pas automatiquement au test.</span> <a href="/privacy.html#fr-alpha" data-alpha-privacy data-i18n="footer.privacy">Confidentialité</a></p>
               <button type="submit" class="btn primary" data-i18n="alpha.requestCta">Envoyer ma demande</button>
             </form>
             <div class="alpha-invited">
-              <p class="alpha-context" data-i18n="alpha.access">Déjà ajouté à la liste ? Ouvre Google Play avec le même compte pour accepter l’invitation.</p>
+              <p class="alpha-context" data-i18n="alpha.access">Tu as déjà reçu une invitation ? Ouvre Google Play avec le compte que tu as utilisé pour la demander.</p>
               <a class="btn" href="https://play.google.com/apps/testing/fr.pecloud.travelbudget" data-i18n="alpha.join">Rejoindre le test sur Google Play</a>
             </div>
           </div>
@@ -1523,21 +1547,21 @@
     <section id="trust" class="band">
       <div class="shell">
         <div class="section-head">
-          <h2 data-i18n="trusthub.title">Confiance, donnees et diffusion Android.</h2>
-          <p data-i18n="trusthub.lead">Les points essentiels avant installation : confidentialite, permissions, suppression du compte et statut Play Store.</p>
+          <h2 data-i18n="trusthub.title">Confidentialité, permissions et accès à l’application</h2>
+          <p data-i18n="trusthub.lead">Avant d’installer What’s Left, découvre quelles données sont utilisées et comment exercer tes droits.</p>
         </div>
         <div class="trust-hub">
-          <div class="trust-head"><div><h3 data-i18n="trusthub.panel.title">Centre de confiance</h3><p data-i18n="trusthub.panel.body">Des acces directs, sans cacher les limites actuelles du projet.</p></div></div>
+          <div class="trust-head"><div><h3 data-i18n="trusthub.panel.title">Informations utiles</h3><p data-i18n="trusthub.panel.body">Retrouve la politique de confidentialité, la marche à suivre pour demander une suppression et les options d’installation sur Android.</p></div></div>
           <div class="trust-grid">
-            <article class="trust-card"><b>01</b><strong data-i18n="trusthub.privacy.title">Politique FR/EN</strong><span data-i18n="trusthub.privacy.body">Donnees traitees, prestataires, conservation et droits.</span></article>
-            <article class="trust-card"><b>02</b><strong data-i18n="trusthub.delete.title">Suppression du compte</strong><span data-i18n="trusthub.delete.body">Demande externe accessible et lien present dans les reglages.</span></article>
+            <article class="trust-card"><b>01</b><strong data-i18n="trusthub.privacy.title">Politique de confidentialité</strong><span data-i18n="trusthub.privacy.body">Données utilisées, prestataires, durée de conservation et droits.</span></article>
+            <article class="trust-card"><b>02</b><strong data-i18n="trusthub.delete.title">Suppression du compte</strong><span data-i18n="trusthub.delete.body">Tu peux faire une demande depuis les réglages de l’application ou sans te connecter.</span></article>
             <article class="trust-card"><b>03</b><strong data-i18n="trusthub.permissions.title">Permissions minimales</strong><span data-i18n="trusthub.permissions.body">Réseau, notifications et permissions publicitaires AdMob, sans localisation ni micro.</span></article>
             <article class="trust-card"><b>04</b><strong data-i18n="trusthub.play.title">Alpha fermée active</strong><span data-i18n="trusthub.play.body">Google Play propose un test fermé pour les comptes autorisés en France. L’application n’est pas encore publiée pour tous.</span></article>
           </div>
           <div class="trust-actions">
-            <a class="trust-action primary" href="/privacy.html" data-i18n="trusthub.openprivacy">Ouvrir la confidentialite</a>
-            <a class="trust-action" href="/privacy.html#fr-suppression" data-i18n="trusthub.deleteaction">Supprimer mon compte</a>
-            <a class="trust-action" id="trustApkLink" href="#app" data-i18n="trusthub.apk">Telecharger l'APK</a>
+            <a class="trust-action primary" href="/privacy.html" data-i18n="trusthub.openprivacy">Lire la politique de confidentialité</a>
+            <a class="trust-action" href="/privacy.html#fr-suppression" data-i18n="trusthub.deleteaction">Demander la suppression de mon compte</a>
+            <a class="trust-action" id="trustApkLink" href="#app" data-i18n="trusthub.apk">Télécharger l’APK</a>
             <a class="trust-action" href="#alpha-fermee" data-i18n="alpha.link">Test Alpha fermé</a>
           </div>
         </div>
@@ -1547,7 +1571,7 @@
     <section id="faq" class="band tb-landing-faq">
       <div class="shell">
         <h2 data-i18n="landing.faqTitle">Questions fréquentes</h2>
-        <details><summary data-i18n="landing.faq.free">Est-ce que je peux déjà utiliser What’s Left ?</summary><p data-i18n="landing.answer.free">Oui. L’app web est disponible gratuitement. Tu peux aussi essayer les démos sans compte.</p></details><details><summary data-i18n="landing.faq.android">Comment tester sur Android ?</summary><p data-i18n="landing.answer.android">Demande une invitation à l’Alpha Google Play dans le bloc ci-dessus. Le téléchargement APK dans le journal est une installation distincte.</p></details>
+        <details><summary data-i18n="landing.faq.free">Puis-je déjà utiliser What’s Left ?</summary><p data-i18n="landing.answer.free">Oui, la version web est gratuite. Si tu veux d’abord te faire une idée, essaie une démo sans compte.</p></details><details><summary data-i18n="landing.faq.android">Comment tester sur Android ?</summary><p data-i18n="landing.answer.android">Tu peux demander une invitation au test fermé sur Google Play. Tu peux aussi télécharger le fichier APK depuis cette page et l’installer séparément.</p></details>
       </div>
     </section>
 
@@ -1555,11 +1579,11 @@
       <div class="shell">
         <details id="project-journal">
           <summary>
-            <span><strong data-i18n="landing.journal">Journal du projet</strong><small data-i18n="landing.journalBody">Fresque par date, Atlas, APK et détails techniques</small></span>
+            <span><strong data-i18n="landing.journal">Journal du projet</strong><small data-i18n="landing.journalBody">Historique des versions, APK et détails techniques</small></span>
           </summary>
           <div class="tb-journal-links">
             <span class="tb-journal-version"><small data-i18n="status.release">Version web</small><strong>10.5.408</strong></span>
-            <a class="btn" href="#app" data-i18n="landing.apk">APK et Fresque</a>
+            <a class="btn" href="#app" data-i18n="landing.apk">APK et historique des versions</a>
             <a class="btn" href="#atlas" data-i18n="landing.atlas">Atlas</a>
             <a class="btn" href="#tech" data-i18n="landing.tech">Technique</a>
           </div>
@@ -2128,13 +2152,20 @@
   </main>
 
   <footer>
-    <div class="shell"><span data-i18n="footer">What’s Left · Démo publique interactive</span> · <a href="/privacy.html" data-i18n="footer.privacy">Confidentialite</a> · <span data-i18n="footer.owner">Projet de</span> <a href="https://pecloud.fr/" target="_blank" rel="noopener noreferrer">Pecloud</a></div>
+    <div class="shell"><span data-i18n="footer">What’s Left · Budget personnel</span> · <a href="/privacy.html" data-i18n="footer.privacy">Confidentialité</a> · <span data-i18n="footer.owner">Projet de</span> <a href="https://pecloud.fr/" target="_blank" rel="noopener noreferrer">Pecloud</a></div>
   </footer>
 
   <script>
     (() => {
       const copy = {
         fr: {
+          "landing.nav.about": "À propos",
+          "landing.about.title": "À propos de What’s Left",
+          "landing.about.origin": "What’s Left est né d’une question que je me posais en voyage : est-ce que je peux encore dépenser aujourd’hui sans dépasser mon budget d’ici la fin du séjour ? C’est la même question quand on prépare son mois ou qu’on organise un week-end entre amis.",
+          "landing.about.how": "Tu définis le budget que tu veux suivre, puis tu ajoutes tes dépenses au fil des jours. Le tableau de bord te montre ce qu’il te reste pour la journée, la semaine et le mois. Si tu avances une dépense pour plusieurs personnes, What’s Left distingue ce que tu as payé de ce qui reste à ta charge.",
+          "landing.about.what": "Tu peux commencer avec un compte, une carte ou des espèces. Si tu en as besoin, tu peux aussi suivre des dépenses dans plusieurs devises, des abonnements ou des justificatifs.",
+          "landing.about.example": "Tu avances 60 € pour un dîner à deux. Ton compte baisse de 60 €, mais si vous partagez à parts égales, ton budget ne compte que 30 €. Dans Partage, tu vois les 30 € que l’autre personne te doit.",
+          "landing.about.exampleTitle": "Un exemple : tu avances l’addition",
           "theme.label": "Thème de la page",
           "theme.light": "Thème clair",
           "theme.system": "Thème du système",
@@ -2158,47 +2189,47 @@
           "landing.nav.demo": "Démos",
           "landing.nav.android": "Test Android",
           "landing.nav.journal": "Journal du projet",
-          "landing.eyebrow": "Budget personnel · App web gratuite",
+          "landing.eyebrow": "Budget personnel · Application web gratuite",
           "landing.signature": "Moins de calculs. Plus de sérénité.",
-          "landing.doc": "What’s Left · Ton budget au quotidien",
-          "landing.meta": "Suis tes dépenses, vois ce qu’il te reste à dépenser et partage les frais sans perdre de vue ton budget. Essaie What’s Left gratuitement sur le web.",
-          "landing.title": "Sache ce qu’il te reste.",
-          "landing.lead": "Suis tes dépenses, vois ce qu’il te reste pour aujourd’hui, cette semaine et ce mois-ci, et garde le cap sur tes projets.",
+          "landing.doc": "What’s Left : application gratuite de suivi de budget",
+          "landing.meta": "Suis ton budget jour après jour, classe tes dépenses et partage les frais sans perdre de vue ta part. Essaie What’s Left gratuitement sur le web.",
+          "landing.title": "Combien peux-tu encore dépenser ?",
+          "landing.lead": "Suis tes dépenses et vois où tu en es par rapport à ton budget : aujourd’hui, cette semaine et ce mois-ci.",
           "landing.web": "Ouvrir l’app web gratuite",
           "landing.iosTitle": "Ajouter sur iPhone",
-          "landing.iosSteps": "Ouvre What’s Left dans Safari. Touche Partager, puis « Sur l’écran d’accueil ». Si l’option s’affiche, active « Ouvrir comme app web », puis touche Ajouter.",
+          "landing.iosSteps": "Ouvre What’s Left dans Safari. Dans le menu Partager, choisis « Sur l’écran d’accueil ». Si l’option apparaît, active « Ouvrir comme app web », puis touche « Ajouter ».",
           "landing.iosOpen": "Ouvrir What’s Left",
-          "landing.apkDirect": "APK : Android uniquement, hors Google Play.",
+          "landing.apkDirect": "Fichier APK pour Android, à installer en dehors de Google Play.",
           "landing.try": "Essayer la démo",
-          "landing.note": "La démo ne nécessite aucun compte.",
+          "landing.note": "Les démos sont accessibles sans compte.",
           "landing.preview": "Capture de l’app · Données fictives",
-          "landing.screenshot": "Le tableau de bord What’s Left et le budget disponible aujourd’hui, cette semaine et ce mois-ci.",
-          "landing.feature01": "Sache combien tu peux dépenser",
-          "landing.featureBody01": "Fixe ton budget et vois immédiatement ce qu’il te reste, sans refaire les calculs.",
-          "landing.feature02": "Vois où va ton argent",
-          "landing.featureBody02": "Regroupe tes comptes et tes dépenses. Retrouve tes opérations par catégorie, même en plusieurs devises.",
-          "landing.feature03": "Partage les dépenses, pas les calculs",
-          "landing.featureBody03": "Pour un dîner, la colocation ou des vacances, vois ce que tu as avancé et ne compte que ta part dans ton budget.",
-          "landing.features": "Un budget clair, au quotidien",
-          "landing.demoTitle": "Teste l’app avec des exemples concrets",
-          "landing.demoBody": "Ajoute une dépense du quotidien, partage une addition ou essaie le change de devises pour un voyage. Les données de la démo sont fictives.",
-          "landing.faq.free": "Est-ce que je peux déjà utiliser What’s Left ?",
-          "landing.answer.free": "Oui. L’app web est disponible gratuitement. Tu peux aussi essayer les démos sans compte.",
+          "landing.screenshot": "Tableau de bord de What’s Left : budget restant pour la journée, la semaine et le mois.",
+          "landing.feature01": "Vois ce qu’il te reste à dépenser",
+          "landing.featureBody01": "Fixe un budget et consulte le montant restant sans refaire les calculs après chaque achat.",
+          "landing.feature02": "Comprends où va ton argent",
+          "landing.featureBody02": "Suis tes comptes, tes cartes et tes espèces. Consulte tes dépenses par catégorie, même si tu utilises plusieurs devises.",
+          "landing.feature03": "Garde une trace des dépenses à plusieurs",
+          "landing.featureBody03": "Pour un dîner, une colocation ou des vacances, vois qui a avancé les frais et compte seulement ta part dans ton budget.",
+          "landing.features": "Ton budget au quotidien",
+          "landing.demoTitle": "Essaie What’s Left sans créer de compte",
+          "landing.demoBody": "Ajoute une dépense, partage une addition ou convertis un montant dans une autre devise. Toutes les données utilisées ici sont fictives.",
+          "landing.faq.free": "Puis-je déjà utiliser What’s Left ?",
+          "landing.answer.free": "Oui, la version web est gratuite. Si tu veux d’abord te faire une idée, essaie une démo sans compte.",
           "landing.faq.android": "Comment tester sur Android ?",
-          "landing.answer.android": "Demande une invitation à l’Alpha Google Play dans le bloc ci-dessus. Le téléchargement APK dans le journal est une installation distincte.",
+          "landing.answer.android": "Tu peux demander une invitation au test fermé sur Google Play. Tu peux aussi télécharger le fichier APK depuis cette page et l’installer séparément.",
           "landing.faqTitle": "Questions fréquentes",
           "landing.journal": "Journal du projet",
-          "landing.journalBody": "Fresque par date, Atlas, APK et détails techniques",
-          "landing.apk": "APK et Fresque",
+          "landing.journalBody": "Historique des versions, APK et détails techniques",
+          "landing.apk": "APK et historique des versions",
           "landing.atlas": "Atlas",
           "landing.tech": "Technique",
           "alpha.link": "Test Alpha fermé",
           "alpha.title": "Test Alpha fermé sur Google Play",
-          "alpha.intro": "Aide à tester What’s Left sur Android avant sa sortie. Cette première phase se déroule en France.",
-          "alpha.eligibility": "Demander à rejoindre l’Alpha",
-          "alpha.device": "Il te faut un téléphone Android et un compte Google Play dont le pays est la France.",
-          "alpha.status": "Alpha active · Android",
-          "alpha.progress": "Avancement du test",
+          "alpha.intro": "Tu veux aider à améliorer What’s Left sur Android avant sa sortie ? Le test est ouvert aux comptes Google Play dont le pays est la France.",
+          "alpha.eligibility": "Demander une invitation",
+          "alpha.device": "Pour participer, il te faut un téléphone Android et un compte Google Play rattaché à la France.",
+          "alpha.status": "Test en cours · Android",
+          "alpha.progress": "Où en est le test ?",
           "alpha.version": "Version testée via Google Play",
           "alpha.testers": "Testeurs inscrits sur Google Play",
           "alpha.days": "Jours d’inscription continue",
@@ -2208,9 +2239,9 @@
           "alpha.target": "Objectif Google Play : au moins 12 testeurs inscrits sans interruption pendant 14 jours.",
           "alpha.rules": "Voir les conditions",
           "alpha.email": "Adresse e-mail de ton compte Google Play",
-          "alpha.request": "Cette adresse sert uniquement à traiter ta demande et à t’inviter au test, sans inscription automatique.",
+          "alpha.request": "Ton adresse sert à traiter ta demande et à t’envoyer une invitation. La demande ne t’inscrit pas automatiquement au test.",
           "alpha.requestCta": "Envoyer ma demande",
-          "alpha.access": "Déjà ajouté à la liste ? Ouvre Google Play avec le même compte pour accepter l’invitation.",
+          "alpha.access": "Tu as déjà reçu une invitation ? Ouvre Google Play avec le compte que tu as utilisé pour la demander.",
           "alpha.join": "Rejoindre le test sur Google Play",
           "hero.web": "Ouvrir l’app web gratuite",
           "status.label": "Statut du projet",
@@ -2241,29 +2272,29 @@
           "demo.tab.sport": "Sport",
           "demo.tab.nutrition": "Alimentation",
           "demo.title": "Un dîner à Taupō, deux budgets.",
-          "demo.lead": "Saisis un dîner pour deux dans Partage (Trip), vérifie le partage, puis retrouve le paiement dans Compte et ta part dans Budget et Analyse.",
-          "demo.video.caption": "Capture continue de l’application web sur ordinateur, en thème clair. Données fictives, repères en français et fond musical.",
+          "demo.lead": "Saisis le montant d’un dîner pour deux, vérifie la répartition, puis regarde la différence entre le montant débité et ta part dans le budget.",
+          "demo.video.caption": "Une démonstration de l’application web sur ordinateur, en français et avec des données fictives.",
           "demo.video.cta": "Voir la vidéo",
           "demo.video.open": "Ouvrir la vidéo séparément",
           "demo.badge": "Simulation guidée · Données fictives",
-          "demo.stage.expense": "Dépense Trip",
-          "demo.stage.split": "Parts",
+          "demo.stage.expense": "Montant payé",
+          "demo.stage.split": "Répartition",
           "demo.stage.review": "Compte, Budget et Analyse",
           "demo.preview.personal": "Ta part",
           "demo.preview.alex": "Part d’Alex",
           "demo.step.account": "Compte",
-          "demo.step.trip": "Trip",
+          "demo.step.trip": "Partage",
           "demo.step.budget": "Budget et Analyse",
           "demo.dinner": "Dîner à Taupō",
           "demo.amount": "Montant payé (NZD)",
           "demo.record": "Vérifier les parts",
           "demo.range": "Entre 2 et 300 NZD, en dollars entiers dans cette démo.",
           "demo.share.title": "Partager la dépense",
-          "demo.share.text": "Tu règles avec ta carte voyage. Avec Alex, chacun paie la moitié du dîner.",
+          "demo.share.text": "Tu as réglé toute l’addition avec ta carte. Alex te doit la moitié.",
           "demo.share.action": "Enregistrer la dépense",
           "demo.share.edit": "Modifier le montant",
-          "demo.review.title": "Le paiement n’est pas ta dépense finale",
-          "demo.review.text": "Ton compte a été débité du total. Trip suit ce qu’Alex te doit. Budget et Analyse retiennent ta part personnelle, sans compter deux fois le paiement.",
+          "demo.review.title": "Tu avances le total, ton budget ne compte que ta part",
+          "demo.review.text": "Ton compte a été débité du total. Dans Partage, tu vois ce qu’Alex te doit. Budget et Analyse ne retiennent que ta part du dîner.",
           "demo.reset": "Recommencer",
           "demo.balance": "Solde du compte",
           "demo.paid": "Montant débité",
@@ -2271,7 +2302,7 @@
           "demo.daily": "Budget du jour",
           "demo.category": "Ta part · Repas",
           "demo.left": "Reste à dépenser",
-          "demo.local": "La démo de cette page ne se connecte pas à l’app et ne sauvegarde aucune donnée. Elle illustre certains parcours avec des données fictives.",
+          "demo.local": "Les démos ne sont pas reliées à ton compte et n’enregistrent pas tes saisies.",
           "workflow.title": "Un parcours simple : capturer, classer, decider.",
           "workflow.lead": "Le projet vise a reduire la friction : une transaction, un document, une seance ou une entree nutrition arrive, puis rejoint le bon module.",
           "workflow.one.title": "Capturer", "workflow.one.body": "Transaction, recu WhatsApp, facture PDF, seance sport, sommeil, repas ou mouvement interne.",
@@ -2483,7 +2514,7 @@
           "release.105131": "Correctif Patrimoine et Settings : les documents d'asset chargent Documents a la demande, les actions Budget et Docs & mouvements sont visibles, les periodes affichent Modifier la periode, et un lint syntaxe initial verrouille le code modulaire.",
           "release.105130": "Chantier qualite et Patrimoine : Playwright ajoute les parcours critiques desktop/mobile/tablette. Les assets peuvent lier transactions et depenses Trip, exclure un achat du budget et garder l'amortissement mensuel au prorata des parts.", "release.105129": "Chantier performance : budgets par module, mesure source/dist/gzip, commande npm run perf:budget et documentation de suivi sont ajoutes.", "release.105128": "Chantier documentation : architecture V11, couches, domaines verrouilles, lazy-load, procedure de migration et regles de garde sont formalises et testes.", "release.105127": "Chantier performance : le contrat de boot verrouille Dashboard/Settings au demarrage et Trip, Sport, Nutrition, Travail en chargement a l'ouverture.", "release.105126": "Chantier Sport : le domaine est verrouille par contrat avec bibliotheque, programme, timer, historique, sandbox, profil et calculs separes.", "release.105125": "Chantier Trip : le domaine est verrouille par contrat avec regles, repository, store, hydratation offline/SQL, formulaire depense et invitations extraits.", "release.105124": "Chantier domaines : Nutrition est fermee avec repository, store et vues; Travail et Patrimoine sont completes cote separation domaine, avec contrats de delegation.", "release.105123": "Chantier Settings + Dashboard : l overview Voyage migre vers settingsView.js et le rendu onboarding Dashboard demarre dans dashboardView.js, avec contrats et tests dedies.", "release.105122": "Chantier Settings : le rendu Reference de periode migre vers settingsView.js. Pays, recommandation, prevu, ecart, postes et boutons modifier/heriter sont testes.", "release.105121": "Chantier Settings : l'ancien renderManualFxBox et ses helpers globaux sont supprimes. Le panneau FX manuel extrait reste la source unique et le fichier legacy descend encore.", "release.105120": "Chantier Settings : les cartes de periodes migrent vers settingsView.js. Entete, recap, edition budget/devise, reference pays, actions enregistrer/supprimer et etat anglais/francais sont testes.", "release.105119": "Chantier Settings : le rendu FX manuel migre vers settingsView.js. Normalisation des taux, badges, tableau, actions modifier/supprimer et etat vide sont testes.", "release.105118": "Chantier Settings : les handlers du panneau Compte migrent vers settingsAccountController.js. Hydratation profil, WhatsApp, sante, devise, mode UI, reset mot de passe, notifications et seuil cashflow sont testes.", "release.105117": "Chantier Settings : le panneau Compte sort du template inline legacy vers settingsView.js. Les champs profil, sante, devise, mode UI, cashflow et notifications gardent leurs hooks stables.", "release.105116": "Chantier Settings : le shell visuel des reglages sort de 14_settings_periods_ui.js vers settingsView.js. Hero, resumes de cartes, accordéons et etat ouvert/ferme sont testes.", "release.105115": "Sport corrige le plein ecran du timer avec un verrou CSS global, fallback Android/WebKit et nettoyage a la fin. Performance : 31_help_faq.js sort du boot et charge a l'ouverture de l'Aide.", "release.105114": "Chantier performance : Documents et Cautions sortent du demarrage. 43_documents_ui.js et 46_cautions_ui.js chargent seulement a l'ouverture, avec liens Patrimoine et Inbox compatibles lazy.", "release.105113": "Chantier performance : l'ecran Notifications sort du demarrage. 49_notifications_ui.js charge seulement a l'ouverture de l'onglet, pendant que le centre de notifications global reste porte par Inbox.", "release.105112": "Chantier performance : Sport sort du demarrage. 45_sport_ui.js se charge a l'ouverture de l'onglet Sport, et le replay offline charge le domaine avant de synchroniser les seances locales.", "release.105111": "Chantier performance : Trip sort du demarrage. Partage et Membres restent disponibles au boot, puis 29_trip_v1.js et 30_members_admin.js se chargent seulement a l'ouverture avec rendu lazy teste.", "release.105110": "Chantier performance : Travail sort du demarrage. L'onglet Travail reste disponible au boot, puis 47_work_ui.js et 50_work_career_ui.js se chargent seulement a l'ouverture avec rendu lazy teste.", "release.105109": "Chantier performance : Nutrition sort du demarrage. L'onglet Alimentation reste disponible au boot, puis 48_nutrition_ui.js se charge seulement a l'ouverture avec rendu lazy teste.",
           "app.cta.title": "APK Android en téléchargement direct.", "app.cta.body": "Telecharge l'APK versionnee 10.5.315 depuis Supabase Storage pour tester la derniere build Android.", "app.cta.button": "Telecharger l'APK 10.5.315",
-          "trusthub.title": "Confiance, donnees et diffusion Android.", "trusthub.lead": "Les points essentiels avant installation : confidentialite, permissions, suppression du compte et statut Play Store.", "trusthub.panel.title": "Centre de confiance", "trusthub.panel.body": "Des acces directs, sans cacher les limites actuelles du projet.", "trusthub.privacy.title": "Politique FR/EN", "trusthub.privacy.body": "Donnees traitees, prestataires, conservation et droits.", "trusthub.delete.title": "Suppression du compte", "trusthub.delete.body": "Demande externe accessible et lien present dans les reglages.", "trusthub.permissions.title": "Permissions minimales", "trusthub.permissions.body": "Réseau, notifications et permissions publicitaires AdMob, sans localisation ni micro.", "trusthub.play.title": "Alpha fermée active", "trusthub.play.body": "Google Play propose un test fermé pour les comptes autorisés en France. L’application n’est pas encore publiée pour tous.", "trusthub.openprivacy": "Ouvrir la confidentialite", "trusthub.deleteaction": "Supprimer mon compte", "trusthub.apk": "Telecharger l'APK", "trusthub.pending": "Lien Play Store a venir",
+          "trusthub.title": "Confidentialité, permissions et accès à l’application", "trusthub.lead": "Avant d’installer What’s Left, découvre quelles données sont utilisées et comment exercer tes droits.", "trusthub.panel.title": "Informations utiles", "trusthub.panel.body": "Retrouve la politique de confidentialité, la marche à suivre pour demander une suppression et les options d’installation sur Android.", "trusthub.privacy.title": "Politique de confidentialité", "trusthub.privacy.body": "Données utilisées, prestataires, durée de conservation et droits.", "trusthub.delete.title": "Suppression du compte", "trusthub.delete.body": "Tu peux faire une demande depuis les réglages de l’application ou sans te connecter.", "trusthub.permissions.title": "Permissions minimales", "trusthub.permissions.body": "Réseau, notifications et permissions publicitaires AdMob, sans localisation ni micro.", "trusthub.play.title": "Alpha fermée active", "trusthub.play.body": "Google Play propose un test fermé pour les comptes autorisés en France. L’application n’est pas encore publiée pour tous.", "trusthub.openprivacy": "Lire la politique de confidentialité", "trusthub.deleteaction": "Demander la suppression de mon compte", "trusthub.apk": "Télécharger l’APK", "trusthub.pending": "Lien Play Store a venir",
           "tech.title": "Une vitrine statique, une app privee structuree derriere.",
           "tech.lead": "What’s Left combine un front leger, Supabase pour les donnees, des RPC pour les operations sensibles, Storage pour les fichiers et Capacitor pour l'app Android.",
           "tech.db": "Postgres, RLS, RPC, Edge Functions et Storage structurent les donnees utilisateur, documents, invitations et APK.",
@@ -2492,9 +2523,16 @@
           "tech.data.title": "Donnees et securite", "tech.auth": "Supabase Auth gere email, mot de passe, Google OAuth et redirections mobile/web.", "tech.rls": "Les tables exposees restent filtrees par utilisateur ou membership Trip.", "tech.rpc": "Les actions sensibles passent par des fonctions controlees : invitations, acceptations, validations.", "tech.storage": "Documents, preuves et APK versionnees sont stockes dans des buckets dedies.",
           "tech.delivery.title": "Build, mobile et fiabilite", "tech.vite": "Build statique rapide, page projet autonome et assets synchronises vers Android.", "tech.apkflow": "Le script nettoie les APK locaux avant sync, verifie les assets puis upload la release.", "tech.offline": "Lecture locale et actions en attente reduisent les blocages terrain.", "tech.tests": "Vitest couvre les regles metier : transactions, documents, Trip, FX, inbox et wallet.",
           "cta.title": "À toi de jouer.", "cta.body": "Les démos publiques fonctionnent sans compte et utilisent uniquement des données fictives.", "cta.button": "Rejouer la demo",
-          "footer": "What’s Left · Démo publique interactive", "footer.privacy": "Confidentialité", "footer.owner": "Projet de"
+          "footer": "What’s Left · Budget personnel", "footer.privacy": "Confidentialité", "footer.owner": "Projet de"
         },
         en: {
+          "landing.nav.about": "About",
+          "landing.about.title": "About What’s Left",
+          "landing.about.origin": "What’s Left started with a question I kept asking while travelling: can I spend a little more today and still stay within budget for the rest of the trip? The same question comes up when planning a month or a weekend with friends.",
+          "landing.about.how": "Set the budget you want to track and add expenses as you go. The dashboard shows what’s left for the day, week and month. When you pay on behalf of a group, What’s Left separates the amount you paid from your own share.",
+          "landing.about.what": "Start with a bank account, a card or cash. If you need to, you can also track spending in different currencies, subscriptions or receipts.",
+          "landing.about.exampleTitle": "An example: you pick up the bill",
+          "landing.about.example": "You pay €60 for dinner for two. Your account goes down by €60, but if you split evenly, only €30 goes against your budget. Shared Expenses shows the €30 the other person owes you.",
           "theme.label": "Page theme",
           "theme.light": "Light theme",
           "theme.system": "System theme",
@@ -2848,6 +2886,13 @@
           "footer": "What’s Left · Interactive public demo", "footer.privacy": "Privacy", "footer.owner": "A project by"
         },
         es: {
+          "landing.nav.about": "Sobre la app",
+          "landing.about.title": "Sobre What’s Left",
+          "landing.about.origin": "What’s Left nació de una pregunta que me hacía al viajar: ¿puedo gastar un poco más hoy sin salirme del presupuesto del resto del viaje? La misma duda aparece al organizar el mes o preparar un fin de semana con amigos.",
+          "landing.about.how": "Define el presupuesto que quieres seguir y añade tus gastos día a día. El panel te muestra cuánto te queda para el día, la semana y el mes. Si pagas por un grupo, What’s Left distingue lo que has pagado de la parte que te corresponde.",
+          "landing.about.what": "Puedes empezar con una cuenta bancaria, una tarjeta o efectivo. Si lo necesitas, también puedes registrar gastos en distintas divisas, suscripciones o justificantes.",
+          "landing.about.exampleTitle": "Un ejemplo: adelantas el importe de la cena",
+          "landing.about.example": "Pagas 60 € por una cena para dos. De tu cuenta salen 60 €, pero si repartís a partes iguales, solo 30 € cuentan en tu presupuesto. En Gastos compartidos verás los 30 € que te debe la otra persona.",
           "landing.skip": "Saltar al contenido",
           "landing.nav.features": "Funciones",
           "landing.nav.demo": "Demos",
