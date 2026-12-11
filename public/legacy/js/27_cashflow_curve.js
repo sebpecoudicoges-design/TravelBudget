@@ -69,6 +69,11 @@ function getKpiScope() {
     const segs = getSegments();
     const todaySeg = getTodaySegment();
 
+    if (low === "week" || low === "month") {
+      const range = window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(low, window.getDisplayDateISO?.() || todayStr());
+      if (range) return { mode: low, start: range.startISO, end: range.endISO, segId: null, segBase: null };
+    }
+
     if (low === "period") {
       return { mode: "period", start: String(state?.period?.start || "").slice(0,10), end: String(state?.period?.end || "").slice(0,10), segId: null, segBase: null };
     }
@@ -124,7 +129,7 @@ function getKpiScope() {
     if (s.mode === "seg" && s.segId) {
       return getSegments().find(x => String(x.id) === String(s.segId)) || null;
     }
-    return getTodaySegment();
+    return s.mode === "segment" ? getTodaySegment() : null;
   }
 
   function segLabel(seg) {
@@ -831,7 +836,7 @@ function buildSeries() {
     if (allY.some(v => Number.isNaN(v))) return { ok:false, reason:"Séries invalides (NaN)." };
 
     const thrLabel = (thrBaseVal !== null && uBase) ? `${thrBaseVal} ${uBase}` : null;
-    return { ok:true, b: lineCurrency, lineCurrency, barCurrency, start, end, tStr, dailyBudget: dailyBudgetLabel, currentBalance, startBalance, actual, forecast, spentBars, budgetUsedVal, thr500, thrLabel, segFilter: getKpiScope(), segLabel: selSeg ? segLabel(selSeg) : "Période complète" };
+    return { ok:true, b: lineCurrency, lineCurrency, barCurrency, start, end, tStr, dailyBudget: dailyBudgetLabel, currentBalance, startBalance, actual, forecast, spentBars, budgetUsedVal, thr500, thrLabel, segFilter: scope, segLabel: selSeg ? segLabel(selSeg) : (scope.mode === "week" || scope.mode === "month") ? `${rangeStartStr} → ${rangeEndStr}` : "Période complète" };
   }
 
   async function renderCashflowChart() {
@@ -938,10 +943,11 @@ function buildSeries() {
     // Segment filter UI (range)
     const segs = getSegments();
     const __sc = getKpiScope();
-    const scopeLabel = (__sc && __sc.mode === "period") ? T("cashflow.scope.whole_period")
+    const calendarLabel = window.TBKpiProjectionRules?.kpiCalendarPeriodLabel?.(__sc?.mode, window.tbGetLang?.());
+    const scopeLabel = calendarLabel || ((__sc && __sc.mode === "period") ? T("cashflow.scope.whole_period")
       : (__sc && __sc.mode === "range") ? T("analysis.filter.range")
       : (__sc && __sc.mode === "seg") ? T("cashflow.scope.selected_period")
-      : T("cashflow.scope.current_segment");
+      : T("cashflow.scope.current_segment"));
 
     // UI
     container.innerHTML = `

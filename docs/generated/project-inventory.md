@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `9d66a9b6a429dc02dd080fab3b14c89d1c3efd88`
-> Empreinte du snapshot : `dc5ca091a5f10c6c5eb4dc1cdd2efc97058f0cbe95334e4340cb5de5c0d09db1`
-> Généré le : `2026-12-11T02:27:51.068Z`
+> Commit analysé : `5437b453e71fe79b33f72a4ae857aa29f1848a2c`
+> Empreinte du snapshot : `a3b8bad501786a897a39a9c9904a338bf9c3ef9dc064843ff03a90695dcf3cba`
+> Généré le : `2026-12-11T03:17:17.853Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 76 |
-| Fichiers de tests | 263 |
+| Fichiers de tests | 264 |
 | Migrations Supabase | 192 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -407,6 +407,7 @@ Modules :
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/dashboard-calendar-analysis.spec.js`
 - `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
@@ -527,6 +528,7 @@ Modules :
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
+- `tests/e2e/dashboard-calendar-analysis.spec.js`
 - `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`

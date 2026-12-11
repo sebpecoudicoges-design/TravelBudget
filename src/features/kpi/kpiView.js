@@ -1,3 +1,4 @@
+import { kpiCalendarPeriodLabel } from './kpiBudgetPeriods.js';
 import { kpiLayoutLabels } from './kpiLayoutPreferences.js';
 export { bindKpiLayoutPreferences, kpiEditorWasOpen } from './kpiLayoutPreferences.js';
 export { kpiBudgetPeriods } from './kpiBudgetPeriods.js';
@@ -111,7 +112,8 @@ export function renderKpiHeader({
   const safe = typeof esc === 'function' ? esc : defaultEsc;
   const labels = kpiLayoutLabels(language);
   const showRange = String(scopeValue || '') === 'range';
-  return `<div class="kpi-head"><div class="tb-kpi-header-title"><h2 style="margin:0;">${safe(title)}</h2><button class="kpi-input tb-kpi-layout-toggle" id="kpiLayoutToggle" type="button" aria-controls="kpiLayoutEditor" aria-expanded="false"><span aria-hidden="true">⚙</span> ${safe(labels.open)}</button></div><div class="kpi-actions"><select id="kpiPeriodSelect" class="kpi-select kpi-period" disabled title="Changer de voyage depuis Settings">${travelOptionHtml}</select><select id="kpiScopeSelect" class="kpi-select">${scopeOptionsHtml}</select>${helpHtml || ''}<div id="kpiRangeBox" class="kpi-range" style="display:${showRange ? 'flex' : 'none'};" data-kpi-range-box="1"><input id="kpiRangeStart" class="kpi-select" type="date" /><span class="muted" style="font-size:12px;">-&gt;</span><input id="kpiRangeEnd" class="kpi-select" type="date" /><button id="kpiRangeApply" class="kpi-input" type="button" style="font-weight:800;cursor:pointer;">Appliquer</button></div><div class="muted" style="font-size:12px;">${safe(dateISO)}</div></div></div>`;
+  const scopeLabel = { fr: 'Période d’analyse', en: 'Analysis period', es: 'Periodo de análisis' }[language] || 'Période d’analyse';
+  return `<div class="kpi-head"><div class="tb-kpi-header-title"><h2 style="margin:0;">${safe(title)}</h2><button class="kpi-input tb-kpi-layout-toggle" id="kpiLayoutToggle" type="button" aria-controls="kpiLayoutEditor" aria-expanded="false"><span aria-hidden="true">⚙</span> ${safe(labels.open)}</button></div><div class="kpi-actions"><select id="kpiPeriodSelect" class="kpi-select kpi-period" disabled title="Changer de voyage depuis Settings">${travelOptionHtml}</select><select id="kpiScopeSelect" class="kpi-select" aria-label="${safe(scopeLabel)}">${scopeOptionsHtml}</select>${helpHtml || ''}<div id="kpiRangeBox" class="kpi-range" style="display:${showRange ? 'flex' : 'none'};" data-kpi-range-box="1"><input id="kpiRangeStart" class="kpi-select" type="date" /><span class="muted" style="font-size:12px;">-&gt;</span><input id="kpiRangeEnd" class="kpi-select" type="date" /><button id="kpiRangeApply" class="kpi-input" type="button" style="font-weight:800;cursor:pointer;">Appliquer</button></div><div class="muted" style="font-size:12px;">${safe(dateISO)}</div></div></div>`;
 }
 
 export function renderKpiTravelOption({
@@ -125,6 +127,7 @@ export function renderKpiTravelOption({
 
 export function renderKpiScopeOptions({
   segments = [],
+  language = 'fr',
   segmentLabel = 'Periode active',
   periodLabel = 'Tout le voyage',
   segmentPrefix = 'Periode',
@@ -143,6 +146,7 @@ export function renderKpiScopeOptions({
   return [
     `<option value="segment">${safe(segmentLabel)}</option>`,
     `<option value="period">${safe(periodLabel)}</option>`,
+    ...['week', 'month'].map(kind => `<option value="${kind}">${safe(kpiCalendarPeriodLabel(kind, language))}</option>`),
     ...segmentOptions,
     `<option value="range">${safe(rangeLabel)}</option>`,
   ].join('');

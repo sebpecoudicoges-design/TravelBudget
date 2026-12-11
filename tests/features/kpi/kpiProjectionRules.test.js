@@ -10,6 +10,7 @@ import {
   pendingAmountText,
   pendingProjectionItems,
   projectedEndAmount,
+  resolveKpiCalendarRange,
   resolveKpiHorizonEnd,
   resolveKpiRange,
   signPillClass,
@@ -49,6 +50,23 @@ describe('KPI projection rules', () => {
       period: { end: '2026-07-31' },
       getBudgetSegmentForDate: () => segments[1],
     })).toBe('2026-07-25');
+  });
+
+  it('resolves rolling calendar options at month, week and year boundaries', () => {
+    const options = { period: { start: '2026-12-09', end: '2026-12-20' }, getBudgetSegmentForDate: () => {
+      throw new Error('Calendar scopes must not depend on the active segment');
+    } };
+    expect(resolveKpiRange(parseKpiScope('week'), '2026-12-13', options)).toEqual({
+      startISO: '2026-12-07', endISO: '2026-12-13',
+    });
+    expect(resolveKpiRange(parseKpiScope('month'), '2026-12-13', options)).toEqual({
+      startISO: '2026-12-01', endISO: '2026-12-31',
+    });
+    expect(resolveKpiCalendarRange('week', '2027-01-01')).toEqual({
+      startISO: '2026-12-28', endISO: '2027-01-03',
+    });
+    expect(resolveKpiHorizonEnd('month', '2028-02-29', options)).toBe('2028-02-29');
+    expect(resolveKpiCalendarRange('month', '2026-02-30')).toBeNull();
   });
 
   it('filters date ranges and trip net rows by linked period', () => {

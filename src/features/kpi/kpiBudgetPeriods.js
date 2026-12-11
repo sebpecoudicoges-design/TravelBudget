@@ -4,6 +4,11 @@ const defs = [
   ['month', { fr: 'Ce mois-ci', en: 'This month', es: 'Este mes' }],
 ];
 
+export function kpiCalendarPeriodLabel(kind, language = 'fr') {
+  const labels = defs.find(([id]) => id === kind)?.[1];
+  return labels?.[language] || labels?.fr || '';
+}
+
 function isoDate(date) {
   return date.toISOString().slice(0, 10);
 }
@@ -40,17 +45,27 @@ function addCategory(buckets, currency, category, subcategory, amount) {
   children.set(subcategory, (children.get(subcategory) || 0) + amount);
 }
 
-export function kpiBudgetPeriods({
-  dateISO, language = 'fr', currency, getDaily, includesDate, convert, transactions = [],
-} = {}) {
+export function kpiCalendarDates(kind, dateISO) {
   const anchor = new Date(dateISO + 'T00:00:00Z');
-  if (!Number.isFinite(anchor.getTime()) || isoDate(anchor) !== dateISO || !getDaily || !includesDate) return [];
-  const monday = shiftDays(anchor, -((anchor.getUTCDay() + 6) % 7));
+  if (!Number.isFinite(anchor.getTime()) || isoDate(anchor) !== dateISO) return null;
+  if (kind === 'today') return [anchor, anchor];
+  if (kind === 'week') {
+    const monday = shiftDays(anchor, -((anchor.getUTCDay() + 6) % 7));
+    return [monday, shiftDays(monday, 6)];
+  }
+  if (kind !== 'month') return null;
   const first = new Date(anchor);
   first.setUTCDate(1);
   const last = new Date(first);
   last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  const ranges = [[anchor, anchor], [monday, shiftDays(monday, 6)], [first, last]];
+  return [first, last];
+}
+
+export function kpiBudgetPeriods({
+  dateISO, language = 'fr', currency, getDaily, includesDate, convert, transactions = [],
+} = {}) {
+  const ranges = defs.map(([kind]) => kpiCalendarDates(kind, dateISO));
+  if (!ranges[0] || !getDaily || !includesDate) return [];
   const locale = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[language] || 'fr-FR';
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const dayRows = new Map();

@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "9d66a9b6a429dc02dd080fab3b14c89d1c3efd88",
-  "snapshotFingerprint": "dc5ca091a5f10c6c5eb4dc1cdd2efc97058f0cbe95334e4340cb5de5c0d09db1",
-  "generatedAt": "2026-12-11T02:27:51.068Z",
+  "commit": "5437b453e71fe79b33f72a4ae857aa29f1848a2c",
+  "snapshotFingerprint": "a3b8bad501786a897a39a9c9904a338bf9c3ef9dc064843ff03a90695dcf3cba",
+  "generatedAt": "2026-12-11T03:17:17.853Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -380,6 +380,7 @@
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
+    "tests/e2e/dashboard-calendar-analysis.spec.js",
     "tests/e2e/documents-preview.spec.js",
     "tests/e2e/f2-f7-offline-candidate.spec.js",
     "tests/e2e/financial-portfolio.spec.js",
@@ -640,6 +641,7 @@
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
+    "tests/e2e/dashboard-calendar-analysis.spec.js",
     "tests/e2e/documents-preview.spec.js",
     "tests/e2e/f2-f7-offline-candidate.spec.js",
     "tests/e2e/financial-portfolio.spec.js",

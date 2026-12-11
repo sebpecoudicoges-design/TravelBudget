@@ -61,7 +61,7 @@ export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixt
   return headers.accept?.includes('application/vnd.pgrst.object+json') ? (rows[0] || null) : rows;
 }
 
-export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables, account = { id:fixtureUser, email:'startup@example.invalid' } } = {}) {
+export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables, time = fixtureTime, account = { id:fixtureUser, email:'startup@example.invalid' } } = {}) {
   const calls = [];
   const failures = [];
   // Shift calendar time only; keep native performance marks and real timers.
@@ -72,7 +72,7 @@ export async function installConnectedFixture(page, localOrigin, { tables = fixt
       constructor(...args) { super(...(args.length ? args : [NativeDate.now() + offset])); }
       static now() { return NativeDate.now() + offset; }
     };
-  }, fixtureTime);
+  }, time);
   await page.route('**/*', async route => {
     const req = route.request();
     if (new URL(req.url()).origin === localOrigin) return route.continue();

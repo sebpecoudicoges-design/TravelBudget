@@ -1111,7 +1111,7 @@
       "recurring.toast.deleted": "Échéance supprimée.",
 
       // Dashboard tooltips
-      "dashboard.help.scope": "Filtre = KPIs + courbe (segment, période, ou dates).",
+      "dashboard.help.scope": "Le filtre s’applique aux indicateurs de pilotage et aux graphiques.",
 
       // Guides
       "help.guide.dashboard_scope.title": "Dashboard : filtrer KPIs / courbe",

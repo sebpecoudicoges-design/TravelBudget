@@ -303,6 +303,7 @@ function projectedEndDisplayWithOptions(opts) {
   const includeUnpaid = !!opts?.includeUnpaid;
 const scopeRaw = String(opts?.scope || "segment");
 const scope = scopeRaw.toLowerCase();
+const calendarScope = scope === "week" || scope === "month";
 const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDisplayDateISO() : toLocalISODate(new Date());
 
   function _eurRateForDate(cur, dateISO) {
@@ -422,6 +423,7 @@ try {
   if (start && end) {
     forEachDateInclusive(start, end, (d) => {
       const ds = toLocalISODate(d);
+      if (calendarScope && !periodContains(ds)) return;
       let cur = String(state?.period?.baseCurrency || "EUR").toUpperCase();
       let daily = Number(state?.period?.dailyBudgetBase || 0);
       try {
@@ -752,7 +754,7 @@ function _pilotageInsights(scopeMeta) {
 
   // If we couldn't compute from segments (unexpected state), fallback to current daily * days.
   const fallbackDaily = Number(info.daily || 0);
-  if (!(plannedSpendEUR > 0)) {
+  if (!(plannedSpendEUR > 0) && kind !== "week" && kind !== "month") {
     plannedSpendEUR = _toEUR(fallbackDaily, base, anchorISO) * daysRemaining;
   }
 
@@ -1040,7 +1042,7 @@ function renderKPI() {
   // =========================
   // KPI scope selector (V6.6.91)
   // - fixes ReferenceError: scopeOptionsHTML is not defined
-  // - supports: segment / period / seg:<id> / range:<start>:<end>
+  // - supports: segment / period / week / month / seg:<id> / range:<start>:<end>
   // =========================
   function _kpiResolveRange(parsed, refISO) {
     return window.TBKpiProjectionRules?.resolveKpiRange?.(parsed, refISO, {
@@ -1121,6 +1123,7 @@ function renderKPI() {
   }
   const scopeOptionsHTML = window.TBKpiView?.renderKpiScopeOptions?.({
     segments: _segs,
+    language: _lang,
     segmentLabel: _labSeg,
     periodLabel: _labPeriod,
     segmentPrefix: _labPer,

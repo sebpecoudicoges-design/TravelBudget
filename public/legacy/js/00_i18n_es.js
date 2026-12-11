@@ -620,7 +620,7 @@
     "dashboard.daily.no_allocation": "Sin asignación",
     "dashboard.daily.display": "Vista",
     "dashboard.daily.current_period": "Periodo actual",
-    "dashboard.help.scope": "El filtro se aplica a los indicadores y al gráfico: segmento, periodo o rango de fechas.",
+    "dashboard.help.scope": "El filtro se aplica a los indicadores y los gráficos.",
     "wallet.empty.title": "Aún no tienes carteras.",
     "wallet.empty.body": "Crea al menos una cartera para seguir tu saldo (p. ej., efectivo en THB o cuenta en EUR).",
     "wallet.action.add_expense": "+ Gasto",

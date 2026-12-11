@@ -1,3 +1,15 @@
+import { kpiCalendarDates } from './kpiBudgetPeriods.js';
+
+export { kpiCalendarPeriodLabel } from './kpiBudgetPeriods.js';
+
+export function resolveKpiCalendarRange(kind, refISO) {
+  if (kind !== 'week' && kind !== 'month') return null;
+  const dates = kpiCalendarDates(kind, refISO);
+  if (!dates) return null;
+  const [startISO, endISO] = dates.map(date => date.toISOString().slice(0, 10));
+  return { startISO, endISO };
+}
+
 export function fmtKpiCompact(value, formatter = Intl.NumberFormat) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0';
@@ -170,7 +182,7 @@ export function pendingAmountText(value, currency = '', formatter = Intl.NumberF
 export function parseKpiScope(raw = 'segment') {
   const value = String(raw || 'segment');
   const low = value.toLowerCase();
-  if (low === 'segment' || low === 'period') return { kind: low, raw: value };
+  if (['segment', 'period', 'week', 'month'].includes(low)) return { kind: low, raw: value };
   if (value.startsWith('seg:')) return { kind: 'seg', segId: value.slice(4), raw: value };
   if (value.startsWith('range:')) {
     const parts = value.split(':');
@@ -184,6 +196,8 @@ export function resolveKpiRange(parsed = {}, refISO = '', {
   period = {},
   getBudgetSegmentForDate = null,
 } = {}) {
+  const calendar = resolveKpiCalendarRange(parsed?.kind, refISO);
+  if (calendar) return calendar;
   let startISO = String(parsed?.startISO || '');
   let endISO = String(parsed?.endISO || '');
   if (startISO && endISO) return { startISO, endISO };
@@ -205,6 +219,8 @@ export function resolveKpiHorizonEnd(scope = 'segment', todayISO = '', {
   period = {},
   getBudgetSegmentForDate = null,
 } = {}) {
+  const calendar = resolveKpiCalendarRange(parseKpiScope(scope).kind, todayISO);
+  if (calendar) return calendar.endISO;
   let endISO = period?.end;
   try {
     if (String(scope || 'segment').toLowerCase() !== 'period' && typeof getBudgetSegmentForDate === 'function') {
