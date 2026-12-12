@@ -390,7 +390,8 @@ function getKpiScope() {
     const state = window.state;
     const wallets = new Map((state.wallets || []).map(w => [String(w.id), w]));
     const txs = (state.transactions || []).filter(t => t && txMatchesActiveTravel(t));
-    const histories = new Map(), pendingByDay = new Map(), transferOpenings = new Map(), transferLegs = new Map();
+    const histories = new Map(), pendingByDay = new Map(), pendingWeight = new Map();
+    const transferOpenings = new Map(), transferLegs = new Map();
     const iso = window.toLocalISODate || _toISODate;
     const each = window.forEachDateInclusive || _forEachDateInclusive;
     const todayISO = iso(today), tomorrow = _addDays(today, 1);
@@ -464,10 +465,23 @@ function getKpiScope() {
                  (type === 'expense' ? includePendingExpenses : includePendingIncomes)) {
         const first = range.start < start && start <= today ? start : range.start;
         const last = range.end > end ? end : range.end;
+        const count = daysInclusive(range.start, range.end);
+        let scheduled = 0;
         each(first, last, d => {
           const k = iso(d < tomorrow ? tomorrow : d);
-          add(pendingByDay, k, toRenderForDate(amount / daysInclusive(range.start, range.end), t.currency, k, target));
+          if (k > iso(end)) return;
+          add(pendingByDay, k, toRenderForDate(amount / count, t.currency, k, target));
+          scheduled++;
         });
+        if (scheduled && type === 'expense') {
+          const budgetRange = txBudgetDateRange(t);
+          if (budgetRange && budgetRange.end >= tomorrow && budgetRange.start <= end) {
+            const budgetFirst = budgetRange.start < tomorrow ? tomorrow : budgetRange.start;
+            const budgetLast = budgetRange.end > end ? end : budgetRange.end;
+            const futureWeight = daysInclusive(budgetFirst, budgetLast) / daysInclusive(budgetRange.start, budgetRange.end);
+            pendingWeight.set(t, Math.min(1, (scheduled / count) / futureWeight));
+          }
+        }
       }
     }
     const past = new Map(), estimatedPast = new Map();
@@ -525,8 +539,12 @@ function getKpiScope() {
         let ratesKnown = true;
         const remaining = window.Core.dailyBudgetRules.remainingCashBudgetForDate({
           transactions: txs, dateISO: k, dailyBudget: daily,
-          convertAmount: (amount, currency) => {
-            const value = toRenderForDate(amount, currency, k, target);
+          // A scheduled expense already consumes part of the spending allowance.
+          // If the filter excludes it, the full unused allowance remains.
+          isCashAccounted: tx => pendingWeight.has(tx)
+            || (wallets.has(walletId(tx)) && window.Core.dailyBudgetRules.transactionAffectsCash(tx)),
+          convertAmount: (amount, currency, date, tx) => {
+            const value = toRenderForDate(amount * (pendingWeight.get(tx) ?? 1), currency, k, target);
             if (value === null) ratesKnown = false;
             return value;
           },
@@ -571,7 +589,9 @@ function getKpiScope() {
     const cents = budgets.map(value => Math.round(value * 100));
     const need = Math.round(gap * 100);
     const capacity = cents.reduce((sum, value) => sum + value, 0);
-    if (capacity < need) return { reason: 'insufficient', remaining: (need - capacity) / 100 };
+    if (capacity < need) return {
+      reason: 'insufficient', remaining: (need - capacity) / 100, targets: cents.map(() => 0),
+    };
     // Spread the reduction evenly, capped at each day's budget. Redistribute any
     // shortfall from low-budget days and allocate the last cents exactly once.
     let low = 0, high = need;
@@ -680,7 +700,7 @@ function getKpiScope() {
       metadata.push(catchUpSegmentMetadata(date));
     }
     const { targets, reason, remaining } = allocateCatchUp(gap, budgets);
-    if (reason) return { gap, reason, remaining };
+    if (!targets) return { gap, reason, remaining };
     const groups = [];
     for (let i = 0; i < days.length; i++) {
       const previous = groups.at(-1), budget = round2(budgets[i]), target = targets[i], meta = metadata[i];
@@ -690,7 +710,7 @@ function getKpiScope() {
         previous.targetMax = Math.max(previous.targetMax, target);
       } else groups.push({ start: days[i], end: days[i], budget, target, targetMax: target, ...meta });
     }
-    return { gap, groups };
+    return { gap, groups, reason, remaining };
   }
 
   function buildSeries() {
@@ -836,19 +856,25 @@ function getKpiScope() {
       }
       const result = buildCatchUp(catchUp.today, _parseISODate(deadline), catchUp.gap, built.currency);
       const cutoff = `<p class="muted">${escapeHTML(targetText('deadline'))} · ${escapeHTML(fullDate.format(Date.parse(deadline)))}</p>`;
-      if (result.reason === 'insufficient') return `${cutoff}<p>${escapeHTML(targetText('remaining').replace('{amount}', format(result.remaining)))}</p>`;
-      if (result.reason) return `${cutoff}<p class="muted">${escapeHTML(targetText(result.reason))}</p>`;
-      return `${cutoff}<ul>${result.groups.map(g => {
+      if (!result.groups) return `${cutoff}<p class="muted">${escapeHTML(targetText(result.reason))}</p>`;
+      const insufficient = result.reason === 'insufficient';
+      const shortfall = insufficient
+        ? `<p class="tb-treasury-target-shortfall">${escapeHTML(targetText('remaining').replace('{amount}', format(result.remaining)))}</p>` : '';
+      return `${cutoff}${shortfall}<ul>${result.groups.map(g => {
         const country = g.countryName || (/^[A-Z]{2}$/i.test(g.countryCode) ? countryDisplay?.of(g.countryCode.toUpperCase()) : '');
         const caption = [shortDate.formatRange(g.start, g.end), g.label, country].filter(Boolean).join(' · ');
         const target = g.target === g.targetMax ? format(g.target) : `${format(g.target)} – ${format(g.targetMax)}`;
         return `<li><div><b>${escapeHTML(caption)}</b><small>${escapeHTML(targetText('original'))} · ${escapeHTML(format(g.budget))}</small></div>
-          <div><b>${escapeHTML(target)}</b><small>${escapeHTML(targetText('daily'))}</small></div></li>`;
+          <div><b>${escapeHTML(target)}</b><small>${escapeHTML(targetText(insufficient ? 'minimum' : 'daily'))}</small></div></li>`;
       }).join('')}</ul>`;
     };
     const targetDetails = catchUp ? `
       <details class="tb-treasury-target" ${catchUpOpen ? 'open' : ''}>
-        <summary id="cf-catch-up">${escapeHTML(targetText('open'))}</summary>
+        <summary id="cf-catch-up">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>
+          ${escapeHTML(targetText('open'))}
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </summary>
         <div class="tb-treasury-target-panel">
           <div class="tb-treasury-target-head"><b>${escapeHTML(targetText('objective'))}</b>
             <span>${escapeHTML(targetText('gap'))} · <b>${escapeHTML(format(catchUp.gap))}</b></span></div>

@@ -1670,10 +1670,11 @@ body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
 .tb-treasury-target { margin-top: 8px; }
 .tb-treasury-target summary {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--tb-line); border-radius: 9px; font-weight: 700; cursor: pointer;
+  border-radius: 9px; font-weight: 800; cursor: pointer;
+  background: #04343D; color: #fff;
 }
-.tb-treasury-target summary::after { content: "⌄" / ""; }
-.tb-treasury-target[open] summary::after { transform: rotate(180deg); }
+.theme-dark .tb-treasury-target summary { background: #B5ECE9; color: #04343D; }
+.tb-treasury-target[open] summary svg:last-child { transform: rotate(180deg); }
 .tb-treasury-target-panel {
   display: grid; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--tb-line); border-radius: 12px;
 }
@@ -1695,6 +1696,7 @@ body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
 .tb-treasury-target small { display: block; }
 .tb-treasury-target li > :last-child { text-align: right; }
 .tb-treasury-target p { margin: 0; }
+.tb-treasury-target-shortfall { font-weight: 650; }
 .tb-treasury-status[data-state="ahead"] strong { color: #137344; }
 .tb-treasury-status[data-state="behind"] strong { color: #B91C1C; }
 .theme-dark .tb-treasury-status[data-state="ahead"] strong { color: #75DFA6; }

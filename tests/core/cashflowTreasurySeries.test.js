@@ -67,6 +67,16 @@ it('starts forecast at actual even with pending toggles, and carries overdue cas
   expect(model({ transactions, pending: false }).points.map(p => p.forecast)).toEqual([null, null, 100, 90, 80]);
 });
 
+it('does not double count a scheduled purchase and its budget allowance', () => {
+  const pendingExpense = expense(4, 6, { payNow: false });
+  const outOfBudget = { ...pendingExpense, outOfBudget: true };
+  expect(model({ transactions: [pendingExpense] }).points.map(p => p.forecast)).toEqual([null, null, 100, 90, 80]);
+  expect(model({ transactions: [pendingExpense], pending: false }).points.at(-1).forecast).toBe(80);
+  expect(model({ transactions: [outOfBudget] }).points.at(-1).forecast).toBe(74);
+  expect(model({ transactions: [{ ...pendingExpense, amount: 16 }] }).points.at(-1).forecast).toBe(74);
+  expect(model({ transactions: [{ ...pendingExpense, amount: 12, dateEnd: '2026-12-06' }] }).points.at(-1).forecast).toBe(80);
+});
+
 it('does not silently substitute a budget, price or pre-snapshot wallet balance', () => {
   const snapshot = '2026-12-02T10:00:00';
   const result = model({ snapshot, transactions: [expense(3, 30, { paidAt: '2026-12-02T08:00:00' })],
@@ -143,7 +153,9 @@ it('reallocates the cut if a day has little room and accounts for each cent', ()
   const r = model({ today: 1, end: 4, segment: day => ({ baseCurrency:'EUR', dailyBudgetBase: day.endsWith('02') ? 1 : 10 }) });
   const result = JSON.parse(JSON.stringify(r.buildCatchUp(10.01, 4)));
   expect(result.groups.map(({ budget, target, targetMax }) => [budget,target,targetMax])).toEqual([[1,0,0],[10,5.49,5.5]]);
-  expect(r.buildCatchUp(22, 4)).toMatchObject({ reason: 'insufficient', remaining: 1 });
+  const unattainable = JSON.parse(JSON.stringify(r.buildCatchUp(22, 4)));
+  expect(unattainable).toMatchObject({ reason: 'insufficient', remaining: 1 });
+  expect(unattainable.groups.map(({ budget,target }) => [budget,target])).toEqual([[1,0],[10,0]]);
   expect(r.buildCatchUp(1, 1)).toMatchObject({ reason: 'ended' });
   expect(model({ today: 1, segment: () => null }).buildCatchUp(1, 3)).toMatchObject({ reason: 'missing' });
 });

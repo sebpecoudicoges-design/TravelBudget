@@ -90,7 +90,7 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
       await window.renderCashflowChart();
     });
     const target = chart.locator('.tb-treasury-target');
-    await expect(target.locator('summary')).toHaveText(({ fr: 'Voir ma cible', en: 'See my target', es: 'Ver mi objetivo' })[lang]);
+    await expect(target.locator('summary')).toHaveText(({ fr: 'Simuler un rattrapage', en: 'Simulate a catch-up', es: 'Simular un ajuste' })[lang]);
     await expect(target.locator('li')).toBeHidden();
     await target.locator('summary').click();
     const radio = target.locator('#cf-target-period');
@@ -123,6 +123,17 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
     expect(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await target.screenshot({ path: testInfo.outputPath(`cible-${width}-${theme}-${lang}.png`) });
     expect(await page.evaluate(() => window.state.budgetSegments[0].dailyBudgetBase)).toBe(25);
+    if (lang === 'fr') {
+      await page.evaluate(async () => {
+        window.state.transactions[0].amount = 5000;
+        await window.renderCashflowChart();
+      });
+      await expect(target.locator('.tb-treasury-target-shortfall')).toBeVisible();
+      await expect(target.locator('li')).toContainText('Polynésie française');
+      await expect(target.locator('li')).toContainText('Budget prévu par jour');
+      await expect(target.locator('li')).toContainText('Scénario sans dépense');
+      await target.screenshot({ path: testInfo.outputPath('cible-ecart-restant.png') });
+    }
     expect(fixture.failures).toEqual([]);
   });
 }
