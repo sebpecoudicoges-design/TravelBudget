@@ -325,7 +325,10 @@
     "Page language",
     "Langue de la page",
     "Idioma de la página"
-  ]
+  ],
+  ["Sign in", "Se connecter", "Iniciar sesión"],
+  ["Create an account", "Créer un compte", "Crear una cuenta"],
+  ["Discover the project", "Découvrir le projet", "Descubrir el proyecto"]
 ];
   const supported = ['en', 'fr', 'es'];
   const key = 'whats-left-language';
@@ -343,7 +346,7 @@
   const flag = picker?.querySelector('.language-flag');
   const choices = [...(picker?.querySelectorAll('button[data-language]') ?? [])];
   const localLinks = [...document.querySelectorAll('a[href]')].map(link => [link, link.getAttribute('href')])
-    .filter(([,href]) => href.startsWith('.') && href.endsWith('/'));
+    .filter(([link, href]) => link.hasAttribute('data-project-link') || (href.startsWith('.') && href.endsWith('/')));
   function render(language) {
     const column = supported.indexOf(language);
     document.documentElement.lang = language;

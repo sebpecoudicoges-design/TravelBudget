@@ -1,7 +1,9 @@
 /* =========================
    UI: Auth
    ========================= */
-let tbAuthMode = "signin";
+// A public-page link selects the form only; it never starts an auth request.
+const tbInitialAuthParams = new URLSearchParams(globalThis.location?.search || "");
+let tbAuthMode = tbInitialAuthParams.get("auth") === "signup" ? "signup" : "signin";
 
 function tbAuthText(fr, en, es) {
   try {

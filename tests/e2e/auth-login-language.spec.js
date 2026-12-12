@@ -99,3 +99,41 @@ for (const width of [1440, 390, 320]) for (const dark of [false, true]) {
     expect(requests.filter((p) => p.includes('/auth/v1/'))).toEqual([]);
   });
 }
+
+for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
+  test(`public pages link to the project and the right auth form (${width}, ${theme})`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: theme });
+    const origin = new URL(baseURL).origin;
+    await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await page.route('**/vendor/supabase-*.js', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.supabase = { createClient: () => ({ auth: {
+        getSession: async () => ({ data: { session: null }, error: null }),
+        getUser: async () => ({ data: { user: null }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      } }) };`,
+    }));
+    const landing = '/whats-left/index.html?lang=fr&utm_source=tiktok';
+    const project = '/projet.html?lang=fr&utm_source=tiktok';
+    const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+
+    await page.goto(landing);
+    await expect(page.getByRole('link', { name: 'Découvrir le projet' })).toBeVisible();
+    expect(await noOverflow()).toBe(true);
+    await page.getByRole('link', { name: 'Découvrir le projet' }).click();
+    await expect(page).toHaveURL(origin + project);
+    await expect(page.getByRole('heading', { name: 'À propos de What’s Left' })).toBeVisible();
+    expect(await noOverflow()).toBe(true);
+    for (const path of [landing, project]) {
+      await page.goto(path);
+      await page.getByRole('link', { name: 'Créer un compte', exact: true }).click();
+      await expect(page.locator('#auth-overlay #auth-tab-signup')).toHaveClass(/\bactive\b/);
+      await expect(page.locator('#auth-pass-confirm')).toBeVisible();
+      await page.goto(path);
+      await page.getByRole('link', { name: 'Se connecter', exact: true }).click();
+      await expect(page.locator('#auth-overlay #auth-tab-signin')).toHaveClass(/\bactive\b/);
+      await expect(page.locator('#auth-pass-confirm')).toBeHidden();
+    }
+  });
+}
