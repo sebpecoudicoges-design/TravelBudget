@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createAdminIntakeHandler } from '../../netlify/functions/admin-intake.js';
+import { createSubmissionHandler } from '../../netlify/functions/submission-created.js';
 
 const created = '2026-12-04T23:00:00Z';
 async function setup(page, role = 'user', width = 390) {
@@ -89,16 +91,47 @@ test('admin can reply, close and reopen; untrusted text stays plain',async ({pag
 });
 
 test('admin can open both separate enrollment lists and return to help tickets', async ({page})=>{
+  const rows = new Map(), secret = Buffer.alloc(32, 17);
+  const store = {
+    set: (key, value, {onlyIfNew}) => { if (!rows.has(key) || !onlyIfNew) rows.set(key,value); },
+    get: key => rows.get(key) ?? null,
+    list: ({prefix}) => ({blobs:[...rows.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}),
+  };
+  const open = () => ({ store, secret });
+  const receive = createSubmissionHandler(open);
+  const admin = createAdminIntakeHandler(url => new URL(url).pathname === '/auth/v1/user'
+    ? Response.json({id:'10000000-0000-4000-8000-000000000001'}) : Response.json([{role:'admin'}]), open);
+  // Captures the real browser POST without touching an external form account.
+  await page.route(/(?:thanks\/|alpha-demande-recue)$/, async route => {
+    const req = route.request();
+    expect(req.method()).toBe('POST');
+    const data = Object.fromEntries(new URLSearchParams(req.postData()));
+    const event = new Request('https://preview.example.test/.netlify/functions/submission-created',{
+      method:'POST',body:JSON.stringify({payload:{id:data['form-name'],form_name:data['form-name'],
+        created_at:new Date().toISOString(),data}}),
+    });
+    expect((await receive(event)).status).toBe(204);
+    await route.fulfill({body:'<h1>QA Accepted</h1>',contentType:'text/html'});
+  });
+  await page.goto('/whats-left/index.html?source=instagram');
+  const waitlist=page.locator('form[name="whats-left-waitlist"]');
+  await waitlist.locator('[name="email"]').fill('voyageur@example.test');
+  await waitlist.locator('[name="preference"]').selectOption('both');
+  await waitlist.locator('[name="source"]').evaluate(input=>{input.value='instagram'});
+  await waitlist.locator('[type="submit"]').click();
+  await expect(page.getByText('QA Accepted')).toBeVisible();
+  await page.goto('/projet.html');
+  const alpha=page.locator('form[name="travelbudget-alpha"]');
+  await alpha.locator('[name="email"]').fill('testeur@example.test');
+  await alpha.locator('[name="language"]').evaluate(input=>{input.value='fr'});
+  await alpha.locator('[type="submit"]').click();
+  await expect(page.getByText('QA Accepted')).toBeVisible();
+  expect(rows.size).toBe(2);
   await setup(page,'admin');
-  await page.route('**/.netlify/functions/admin-intake?*',route=>{
-    const request=route.request(), params=new URL(request.url()).searchParams;
-    expect(request.method()).toBe('GET');
-    expect(request.headers().authorization).toBe('Bearer header.payload.signature');
-    const list=params.get('list');
-    const entries = list==='waitlist'
-      ? [{email:'voyageur@example.test',receivedAt:created,preference:'both', source:'instagram'}]
-      : [{email:'testeur@example.test',receivedAt:created,language:'fr'}];
-    return route.fulfill({json:{entries,hasNext:false}});
+  await page.route('**/.netlify/functions/admin-intake?*',async route=>{
+    const req=route.request();
+    const res=await admin(new Request(req.url(),{method:req.method(),headers:req.headers()}));
+    return route.fulfill({status:res.status,json:await res.json()});
   });
   await page.getByRole('button',{name:'Support',exact:true}).click();
   await page.getByRole('button',{name:'Waitlist What’s Left'}).click();
