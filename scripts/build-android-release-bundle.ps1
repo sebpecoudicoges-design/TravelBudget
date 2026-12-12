@@ -66,6 +66,30 @@ if ($HasSigning) {
   Write-Warning "Aucune signature release configuree. L'AAB sera genere pour controle local, pas pour soumission Play Store."
 }
 
+# Read only Firebase Android client configuration. Never print its values.
+if ($HasSigning) {
+  $FirebaseConfig = @(
+    (Join-Path $ProjectRoot "android/app/src/release/google-services.json"),
+    (Join-Path $ProjectRoot "android/app/google-services.json")
+  ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+  if (!$FirebaseConfig) {
+    throw "Configuration Firebase Android absente. Ajoute google-services.json pour fr.pecloud.travelbudget dans android/app/src/release/."
+  }
+  try {
+    $Firebase = Get-Content -LiteralPath $FirebaseConfig -Raw | ConvertFrom-Json
+  } catch {
+    throw "Fichier google-services.json illisible pour la version Play Store."
+  }
+  $PlayFirebaseClient = @($Firebase.client | Where-Object {
+    $_.client_info.android_client_info.package_name -ceq "fr.pecloud.travelbudget"
+  })
+  if ($PlayFirebaseClient.Count -ne 1 -or !$PlayFirebaseClient[0].client_info.mobilesdk_app_id -or
+      @($PlayFirebaseClient[0].api_key | Where-Object { $_.current_key }).Count -eq 0 -or
+      !$Firebase.project_info.project_number -or !$Firebase.project_info.project_id) {
+    throw "Le fichier Firebase doit contenir une application Android complete pour fr.pecloud.travelbudget."
+  }
+}
+
 $env:JAVA_HOME = $JavaHome
 $env:ANDROID_HOME = $AndroidHome
 $env:ANDROID_SDK_ROOT = $AndroidHome
@@ -113,6 +137,22 @@ try {
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $Archive = [System.IO.Compression.ZipFile]::OpenRead($SourceBundle)
   try {
+    if ($HasSigning) {
+      $Resources = $Archive.GetEntry("base/resources.pb")
+      if (!$Resources) { throw "Ressources Android absentes de l'AAB Play." }
+      $ResourceStream = $Resources.Open()
+      $ResourceBytes = New-Object System.IO.MemoryStream
+      try {
+        $ResourceStream.CopyTo($ResourceBytes)
+        $ResourceNames = [System.Text.Encoding]::ASCII.GetString($ResourceBytes.ToArray())
+        if (!$ResourceNames.Contains("google_app_id") -or !$ResourceNames.Contains("gcm_defaultSenderId") -or !$ResourceNames.Contains("project_id") -or !$ResourceNames.Contains("google_api_key")) {
+          throw "Configuration Firebase non embarquee dans l'AAB Play. Ne pas distribuer."
+        }
+      } finally {
+        $ResourceStream.Dispose()
+        $ResourceBytes.Dispose()
+      }
+    }
     $Metadata = @($Archive.Entries | Where-Object { $_.FullName -like 'BUNDLE-METADATA/*' })
     if (!($Metadata | Where-Object { $_.Name -in @('proguard.map', 'mapping.txt') })) {
       throw "R8: table de correspondance absente des metadonnees AAB."

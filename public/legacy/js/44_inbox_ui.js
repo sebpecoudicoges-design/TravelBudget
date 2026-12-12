@@ -385,7 +385,8 @@
     if (window.__tbPushInitStarted) return true;
     window.__tbPushInitStarted = true;
     try {
-      const permission = await PushNotifications.requestPermissions();
+      let permission = await PushNotifications.checkPermissions?.();
+      if (force && permission?.receive !== 'granted') permission = await PushNotifications.requestPermissions();
       if (permission?.receive !== 'granted') { window.__tbPushInitStarted = false; return false; }
       try {
         if (PushNotifications.createChannel) {
@@ -931,7 +932,7 @@
           if (!active()) return;
           await saveNotificationPrefs({ ...original, announcementAndroid: wanted }, actor);
           if (!active()) return;
-          const permission = wanted && original.serverPush ? await initMobilePushNotifications() : false;
+          const permission = wanted && original.serverPush ? await initMobilePushNotifications(true) : false;
           let granted = false;
           if (permission) {
             try { granted = (await pushPlugin()?.checkPermissions?.())?.receive === "granted"; } catch (_) {}

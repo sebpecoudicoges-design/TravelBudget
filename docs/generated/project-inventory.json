@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
   "commit": "74fabcc2316d7b1b22614134c56b31921ff51704",
-  "snapshotFingerprint": "a8721b639b8c1e34c2bfcab7177df0153a749baba8fb03b04988d2b81083354d",
-  "generatedAt": "2026-12-12T07:18:10.016Z",
+  "snapshotFingerprint": "f1d6331d81e0c0dbcd4af10a49f41d117dc3e76a48b0e02018ff8832580ed38e",
+  "generatedAt": "2026-12-12T07:22:54.506Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -389,6 +389,7 @@
     "tests/e2e/f2-f7-offline-candidate.spec.js",
     "tests/e2e/financial-portfolio.spec.js",
     "tests/e2e/financial-trip-budget.spec.js",
+    "tests/e2e/first-push-opt-in.spec.js",
     "tests/e2e/first-setup.spec.js",
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/global-notification-bell.spec.js",
@@ -655,6 +656,7 @@
     "tests/e2e/f2-f7-offline-candidate.spec.js",
     "tests/e2e/financial-portfolio.spec.js",
     "tests/e2e/financial-trip-budget.spec.js",
+    "tests/e2e/first-push-opt-in.spec.js",
     "tests/e2e/first-setup.spec.js",
     "tests/e2e/first-steps-replay.spec.js",
     "tests/e2e/global-notification-bell.spec.js",

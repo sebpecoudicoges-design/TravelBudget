@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
 > Commit analysé : `74fabcc2316d7b1b22614134c56b31921ff51704`
-> Empreinte du snapshot : `a8721b639b8c1e34c2bfcab7177df0153a749baba8fb03b04988d2b81083354d`
-> Généré le : `2026-12-12T07:18:10.016Z`
+> Empreinte du snapshot : `f1d6331d81e0c0dbcd4af10a49f41d117dc3e76a48b0e02018ff8832580ed38e`
+> Généré le : `2026-12-12T07:22:54.506Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 77 |
-| Fichiers de tests | 270 |
+| Fichiers de tests | 271 |
 | Migrations Supabase | 193 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -415,6 +415,7 @@ Modules :
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
+- `tests/e2e/first-push-opt-in.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`
@@ -540,6 +541,7 @@ Modules :
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
 - `tests/e2e/financial-trip-budget.spec.js`
+- `tests/e2e/first-push-opt-in.spec.js`
 - `tests/e2e/first-setup.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`

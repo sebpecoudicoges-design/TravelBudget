@@ -412,6 +412,7 @@
       if (!todo.length) return { ok: true, synced: 0 };
 
       const syncedKinds = [];
+      let firstPushUid;
       const isCurrentAttempt = (attempt) => queueStore.scope() === syncScope && renewLease()
         && queueStore.read().some(item => item.id === attempt.id
           && item.revision === attempt.revision && item.attemptToken === attempt.attemptToken);
@@ -432,6 +433,9 @@
         onSuccess: (item) => {
           if (queueStore.scope() !== syncScope) return;
           syncedKinds.push(String(item?.kind || ""));
+          if (item.kind === "transaction.apply_v2" && item.meta?.firstPushUid && item.meta.firstPushUid === window.sbUser?.id) {
+            firstPushUid = item.meta.firstPushUid;
+          }
           if (String(item?.kind || "").startsWith("transaction.")) cleanupOptimisticRows(item.id);
           if (String(item?.kind || "").startsWith("trip.expense")) {
             try { window.tbTripCleanupOfflineOptimistic?.(item.id); } catch (_) {}
@@ -460,6 +464,10 @@
             }
           }
         } catch (_) {}
+      }
+      if (firstPushUid && window.sbUser?.id === firstPushUid && queueStore.scope() === syncScope) {
+        void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
+          .then(m => m.offerFirstPushPermission(firstPushUid)).catch(() => {});
       }
       return { ok: failed === 0 && !leaseLost, synced, failed, ...(leaseLost ? { skipped: "lock-lost" } : {}) };
     } finally {

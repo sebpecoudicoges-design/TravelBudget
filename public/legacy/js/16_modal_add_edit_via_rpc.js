@@ -1543,6 +1543,9 @@ async function saveModal() {
         };
         coreArgs.offlineDedupeKey = _txOfflineDedupeKey(coreArgs);
         const rpcArgs = _txBuildApplyV2Args(coreArgs, { skipInteractiveFx: offlineNow });
+        const firstPush = window.Capacitor?.getPlatform?.() === "android" && state?.period?.id
+          && coreArgs.travelId && rpcArgs.p_user_id && typeof tbGetFirstSteps === "function"
+          && tbGetFirstSteps(rpcArgs.p_user_id) && !state.transactions?.length;
         if (offlineNow && typeof window.tbOfflineQueueEnqueue === "function") {
           const queueItem = await window.tbOfflineQueueEnqueue("transaction.apply_v2", {
             rpcName: TB_CONST.RPCS.apply_transaction_v2 || "apply_transaction_v2",
@@ -1554,6 +1557,7 @@ async function saveModal() {
             currency: wallet.currency,
             type,
             dedupeKey: coreArgs.offlineDedupeKey,
+            ...(firstPush && ["expense", "income"].includes(type) ? { firstPushUid: rpcArgs.p_user_id } : {}),
           });
           _txAddOptimisticOfflineRow(coreArgs, rpcArgs, queueItem?.id);
         } else {
@@ -1574,7 +1578,7 @@ async function saveModal() {
           }
           const createdId = _txCreatedId(data);
           if (createdId && rpcArgs.p_user_id && ["expense", "income"].includes(type)) {
-            confirmedAddition = { accountId: rpcArgs.p_user_id, transactionId: createdId };
+            confirmedAddition = { accountId: rpcArgs.p_user_id, transactionId: createdId, firstPush };
             try { firstSteps?.confirmed?.(); } catch (_) {}
           }
           if (recurringRuleId) await _txLinkToRecurringRule(createdId || data, recurringRuleId);
@@ -1602,7 +1606,13 @@ async function saveModal() {
         try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
       } else if (typeof window.tbAfterMutationRefresh === "function") await window.tbAfterMutationRefresh("tx:save");
       else await refreshFromServer();
-      if (confirmedAddition) { try { firstSteps?.afterRefresh?.(confirmedAddition.transactionId); } catch (_) {} }
+      if (confirmedAddition) {
+        try { firstSteps?.afterRefresh?.(confirmedAddition.transactionId); } catch (_) {}
+        if (confirmedAddition.firstPush) {
+          void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
+            .then(m => m.offerFirstPushPermission(confirmedAddition.accountId)).catch(() => {});
+        }
+      }
       try { if (typeof toastOk === "function") toastOk(wasEditing ? "Transaction modifiée." : "Transaction enregistrée."); } catch (_) {}
       if (documentWarning) {
         const message = _txModalText(

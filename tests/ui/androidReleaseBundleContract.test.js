@@ -40,6 +40,25 @@ describe('Android release bundle contract', () => {
     expect(gradle).not.toContain('shrinkResources true');
   });
 
+  it('requires an embedded Firebase app for signed Play bundles, without requiring one for the direct APK', () => {
+    const gradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
+    const script = fs.readFileSync(path.join(root, 'scripts/build-android-release-bundle.ps1'), 'utf8');
+    const ignore = fs.readFileSync(path.join(root, 'android/.gitignore'), 'utf8');
+    expect(gradle).toContain("file('src/release/google-services.json')");
+    expect(gradle).toContain("processDebugGoogleServices");
+    expect(gradle).toContain("tasks.register('verifyPlayFirebaseConfig')");
+    expect(gradle).toMatch(/if \(hasReleaseSigning\) \{\s+tasks\.matching \{ it\.name == 'preReleaseBuild' \}\.configureEach \{\s+dependsOn\(verifyPlayFirebaseConfig\)/);
+    expect(gradle).toContain("if (!commonFirebaseConfig.isFile() && !debugFirebaseConfig.isFile()) enabled = false");
+    expect(ignore).toContain('app/src/*/google-services.json');
+    expect(script).toContain('Configuration Firebase Android absente');
+    expect(script).toContain('package_name -ceq "fr.pecloud.travelbudget"');
+    expect(script).toContain('GetEntry("base/resources.pb")');
+    for (const key of ['google_app_id', 'gcm_defaultSenderId', 'project_id', 'google_api_key']) {
+      expect(script).toContain(`Contains("${key}")`);
+    }
+    expect(script.indexOf('GetEntry("base/resources.pb")')).toBeLessThan(script.indexOf('Copy-Item -LiteralPath $SourceBundle'));
+  });
+
   it('keeps Play Store AAB generation scripted without committing signing secrets', () => {
     const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     const gradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
