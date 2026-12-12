@@ -7,9 +7,9 @@
     "Ir al contenido"
   ],
   [
-    "Join the waitlist",
-    "Rejoindre la liste d’attente",
-    "Apuntarme"
+    "Join the list",
+    "Recevoir des nouvelles",
+    "Recibir novedades"
   ],
   [
     "EVERYDAY BUDGETING · TRAVEL READY",
@@ -42,9 +42,9 @@
     "Ver la app"
   ],
   [
-    "Early access or a launch email. You choose.",
-    "À toi de choisir : tester la bêta ou être prévenu du lancement.",
-    "Acceso anticipado o aviso de lanzamiento. Tú eliges."
+    "Free on the web and on Android.",
+    "Gratuit sur le web et Android.",
+    "Gratis en web y Android."
   ],
   [
     "THE BUDGET CHECK",
@@ -147,24 +147,24 @@
     "Datos de ejemplo · El saldo futuro no está garantizado"
   ],
   [
-    "EARLY ACCESS",
-    "ACCÈS ANTICIPÉ",
-    "ACCESO ANTICIPADO"
+    "UPDATES AND TESTING",
+    "ACTUALITÉS ET TESTS",
+    "NOVEDADES Y PRUEBAS"
   ],
   [
-    "Get on the list.",
-    "Rejoins la liste d’attente",
-    "Únete a la lista de espera."
+    "Stay in the loop",
+    "Reste au courant",
+    "Mantente al día"
   ],
   [
-    "Want to try it before launch? Ask for a beta invite. Prefer to wait? Pick the launch email instead.",
-    "Tu veux essayer l’app avant sa sortie ? Demande une invitation à la bêta. Tu peux aussi choisir de recevoir un e-mail au lancement.",
-    "¿Quieres probar la app antes del lanzamiento? Pide una invitación a la beta. Si prefieres esperar, elige el aviso de lanzamiento."
+    "The app is already available. Sign up if you’d like to hear about the launch or take part in future tests.",
+    "L’app est déjà disponible. Inscris-toi pour recevoir des nouvelles du lancement ou participer aux prochains tests.",
+    "La app ya está disponible. Apúntate para recibir noticias del lanzamiento o participar en futuras pruebas."
   ],
   [
-    "Signing up isn’t a guarantee of a beta spot.",
-    "L’inscription ne garantit pas une place dans la bêta.",
-    "Apuntarte no garantiza una plaza en la beta."
+    "You don’t need to sign up to install the app.",
+    "Pas besoin de t’inscrire pour installer l’app.",
+    "No necesitas apuntarte para instalar la app."
   ],
   [
     "Leave this blank",
@@ -187,9 +187,9 @@
     "Elige una opción"
   ],
   [
-    "A beta invitation",
-    "Une invitation à la bêta",
-    "Una invitación a la beta"
+    "An invitation to future tests",
+    "Une invitation aux prochains tests",
+    "Una invitación a futuras pruebas"
   ],
   [
     "A launch email",
@@ -292,14 +292,14 @@
     "What’s Left | Descubre cuánto te queda por gastar"
   ],
   [
-    "See what you can still spend today, stay on pace throughout the week, and plan what you want left at the end of a trip. Join the What’s Left waitlist.",
-    "Sache combien tu peux dépenser aujourd’hui, suis ton budget et estime ce qu’il te restera à la fin de ton voyage.",
-    "Descubre cuánto puedes gastar hoy, sigue el ritmo de tus gastos y estima cuánto te quedará al final de tu viaje."
+    "What’s Left is a free budgeting app. See what you can still spend today. Available on the web and Google Play.",
+    "Découvre combien tu peux encore dépenser aujourd’hui. What’s Left est gratuit sur le web et sur Google Play.",
+    "Descubre cuánto puedes gastar hoy. What’s Left es gratis en la web y en Google Play."
   ],
   [
-    "A clearer budget for everyday life and travel. Join the waitlist for early access.",
-    "Suis ton budget au quotidien et en voyage. Inscris-toi pour essayer What’s Left en avant-première.",
-    "Un presupuesto más claro para el día a día y los viajes. Apúntate para probar la app antes del lanzamiento."
+    "A clearer budget for everyday life and travel. Free on the web and Google Play.",
+    "Suis ton budget au quotidien et en voyage. Gratuit sur le web et sur Google Play.",
+    "Un presupuesto más claro para el día a día y los viajes. Gratis en web y Google Play."
   ],
   [
     "Actual phone-sized app screenshot with the today, week and month budgets.",
@@ -328,7 +328,8 @@
   ],
   ["Sign in", "Se connecter", "Iniciar sesión"],
   ["Create an account", "Créer un compte", "Crear una cuenta"],
-  ["Discover the project", "Découvrir le projet", "Descubrir el proyecto"]
+  ["Discover the project", "Découvrir le projet", "Descubrir el proyecto"],
+  ["Get it on Google Play", "Installer sur Google Play", "Descargar en Google Play"]
 ];
   const supported = ['en', 'fr', 'es'];
   const key = 'whats-left-language';

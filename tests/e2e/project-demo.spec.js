@@ -93,23 +93,23 @@ test('project timeline leads with verified dates and keeps version as secondary 
 });
 
 for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
-  test(`project closed alpha sends a native, localized request (${width}px, ${lang})`, async ({ page }) => {
+  test(`project links to Google Play and preserves optional test requests (${width}px, ${lang})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light', reducedMotion: 'reduce' });
     await page.goto('/projet.html');
     await expect(page.locator('header').getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/');
     await expect(page.locator('.hero').getByRole('link', { name: 'Ouvrir l’app web gratuite' })).toHaveAttribute('href', '/');
-    await page.locator('.hero').getByRole('link', { name: 'Test Alpha fermé' }).click();
+    await page.goto('/projet.html#alpha-fermee');
     await expect(page).toHaveURL(/#alpha-fermee$/);
     const section = page.locator('#alpha-fermee');
-    await expect(section.getByRole('heading', { name: 'Test Alpha fermé sur Google Play' })).toBeInViewport();
+    await expect(section.getByRole('heading', { name: 'What’s Left est disponible sur Google Play' })).toBeInViewport();
     const language = page.locator('#project-language');
     await chooseProjectLanguage(page, lang);
     await expect(language.locator('[data-project-language-flag]')).toHaveAttribute('src', '/flag-' + lang + '.svg');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    await expect(section).toContainText('10.5.408');
-    await expect(section).toContainText('13 / 14');
-    await expect(section.locator('time')).toHaveAttribute('datetime', '2026-12-11');
+    await expect(section).toContainText('10.5.411');
+    await expect(section).not.toContainText('13 / 14');
+    await expect(section.locator('time')).toHaveAttribute('datetime', '2026-12-12');
     const target = lang === 'en' ? '/alpha-request-received' : '/alpha-demande-recue';
     const submit = section.getByRole('button', { name: lang === 'en' ? 'Send my request' : 'Envoyer ma demande' });
     const email = section.locator('#alpha-email');
@@ -118,7 +118,7 @@ for (const [width, lang] of [[1440, 'fr'], [390, 'en']]) {
     await expect(form).toHaveAttribute('data-netlify', 'true');
     await expect(form).toHaveAttribute('netlify-honeypot', 'bot-field');
     await expect(section.locator('[data-alpha-privacy]')).toHaveAttribute('href', new RegExp(`#${lang}-alpha$`));
-    await expect(section.locator('a[href*="apps/testing"]')).toHaveAttribute('href', 'https://play.google.com/apps/testing/fr.pecloud.travelbudget');
+    await expect(section.locator('a[href*="play.google.com/store/apps/details"]')).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=fr.pecloud.travelbudget');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     let received;
@@ -235,14 +235,14 @@ for (const [width, colorScheme] of [[1440, 'dark'], [390, 'light']]) {
   });
 }
 
-test('Android download and Play closed alpha are distinct in both languages', async ({ page }) => {
+test('Direct APK and public Google Play release are distinct in both languages', async ({ page }) => {
   await page.goto('/projet.html#app');
-  await expect(page.locator('#app')).toContainText('Les deux installations sont distinctes.');
-  await expect(page.locator('#trust')).toContainText('Alpha fermée active');
+  await expect(page.locator('#app')).toContainText('Le téléchargement direct de l’APK reste une option distincte.');
+  await expect(page.locator('#trust')).toContainText('Version publique Android');
   await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+(?:-\d{8}-\d{6})?-debug\.apk$/);
   await chooseProjectLanguage(page, 'en');
-  await expect(page.locator('#app')).toContainText('They are separate installations.');
-  await expect(page.locator('#trust')).toContainText('Closed alpha active');
+  await expect(page.locator('#app')).toContainText('The direct APK download remains a separate option.');
+  await expect(page.locator('#trust')).toContainText('Public Android release');
   await expect(page.locator('main')).not.toContainText('BudgetPacker');
 });
 
@@ -287,7 +287,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('Equivalente simulado', { exact: true })).toBeVisible();
 
     await page.goto('/projet.html?lang=es#alpha-fermee');
-    await expect(page.getByRole('heading', { name: 'Prueba alfa cerrada en Google Play' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What’s Left ya está en Google Play' })).toBeVisible();
     await expect(page.locator('[data-alpha-privacy]')).toHaveAttribute('href', '/privacy.html#en-alpha');
     let submitted;
     await page.route('**/alpha-solicitud-recibida', async route => {
@@ -328,3 +328,20 @@ test('French What’s Left copy keeps attribution and waitlist form values intac
   await page.goto('/whats-left/privacy/index.html?lang=fr');
   await expect(page.getByRole('heading', { name: 'Confidentialité de la liste d’attente' })).toBeVisible();
 });
+
+for (const [lang, button] of [['fr', 'Installer sur Google Play'], ['en', 'Get it on Google Play'], ['es', 'Descargar en Google Play']]) {
+  test(`public Google Play link on both pages (${lang})`, async ({ page }) => {
+    const play = 'https://play.google.com/store/apps/details?id=fr.pecloud.travelbudget';
+    await page.goto('/whats-left/index.html?lang=' + lang);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    const cta = page.locator('.hero').getByRole('link', { name: button });
+    await expect(cta).toHaveAttribute('href', play);
+    await expect(cta).toBeInViewport();
+    await expect(page.locator('form[name="whats-left-waitlist"]')).toHaveAttribute('data-netlify', 'true');
+    await page.locator('[data-project-link]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('.hero').getByRole('link', { name: button })).toHaveAttribute('href', play);
+    await expect(page.locator('#alpha-fermee').getByRole('link', { name: button })).toHaveAttribute('href', play);
+    await expect(page.locator('a[href*="apps/testing"]')).toHaveCount(0);
+  });
+}
