@@ -127,6 +127,17 @@ function getKpiScope() {
   // Category filter (same philosophy as expense pie chart)
   const CASHFLOW_CATS_KEY = "travelbudget_cashflow_excluded_categories_v1";
   let excludedCats = new Set();
+  const internalCategoryNames = new Set([
+    "mouvement interne", "mouvements internes", "transfert interne", "transferts internes",
+    "internal transfer", "internal transfers", "internal movement", "internal movements",
+    "movimiento interno", "movimientos internos", "transferencia interna", "transferencias internas",
+  ]);
+  function isInternalCategory(category) {
+    return internalCategoryNames.has(String(category || "").trim().toLowerCase().replace(/\s+/g, " "));
+  }
+  function isExcludedCategory(category) {
+    return isInternalCategory(category) || excludedCats.has(category);
+  }
 
   function loadExcludedCats() {
     try {
@@ -273,7 +284,7 @@ function getKpiScope() {
         if (type !== 'expense') continue;
 
         const cat = (t.category !== undefined && t.category !== null) ? String(t.category) : '';
-        if (cat && excludedCats.has(cat)) continue;
+        if (cat && isExcludedCategory(cat)) continue;
 
         const affectsBudget = (t.affectsBudget ?? t.affects_budget) !== false;
         if (!affectsBudget) continue;
@@ -802,7 +813,7 @@ function getKpiScope() {
 
     // Categories filter only the budget comparison, never posted cash
     const allCats = getAllCategories();
-    const includedCatsCount = allCats.filter((c) => !excludedCats.has(c)).length;
+    const includedCatsCount = allCats.filter((c) => !isExcludedCategory(c)).length;
     const catsDetails = allCats.length
       ? `
           <details class="cashflow-cats">
@@ -814,10 +825,10 @@ function getKpiScope() {
               </div>
               ${allCats
                 .map((c) => {
-                  const checked = !excludedCats.has(c);
+                  const checked = !isExcludedCategory(c);
                   return `
                     <label style="display:flex; align-items:center; gap:8px; padding:4px 0;">
-                      <input type="checkbox" class="cashflowCatCb" data-cat="${encodeURIComponent(c)}" ${checked ? "checked" : ""}/>
+                      <input type="checkbox" class="cashflowCatCb" data-cat="${encodeURIComponent(c)}" ${checked ? "checked" : ""} ${isInternalCategory(c) ? "disabled" : ""}/>
                       <span>${escapeHTML(c)}</span>
                     </label>`;
                 })
@@ -1076,6 +1087,7 @@ function getKpiScope() {
         let cat = cb.getAttribute("data-cat") || "";
         try { cat = decodeURIComponent(cat); } catch (_) {}
         if (!cat) return;
+        if (isInternalCategory(cat)) { cb.checked = false; return; }
         if (cb.checked) excludedCats.delete(cat);
         else excludedCats.add(cat);
         saveExcludedCats();

@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `74fabcc2316d7b1b22614134c56b31921ff51704`
-> Empreinte du snapshot : `cf3f68680d919269b4205b083129fba00a21b3cb53b8896ec26ca26c79d493f1`
-> Généré le : `2026-12-12T18:29:04.427Z`
+> Commit analysé : `1002ca0463c10b04a933fc13e3e0d5dcbd20ce46`
+> Empreinte du snapshot : `d53a43f3c0137308ea81be50ac6e4c655aa9046de3eb14b24f93d2ceb31cd9fd`
+> Généré le : `2026-12-12T19:48:44.703Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,8 +17,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 77 |
-| Fichiers de tests | 271 |
-| Migrations Supabase | 193 |
+| Fichiers de tests | 272 |
+| Migrations Supabase | 194 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -428,6 +428,7 @@ Modules :
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
@@ -554,6 +555,7 @@ Modules :
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
@@ -942,6 +944,7 @@ Modules :
 - `supabase/migrations/20261206061500_trip_own_display_name.sql`
 - `supabase/migrations/20261208210000_budget_period_auto_renewal.sql`
 - `supabase/migrations/20261212065100_trip_expected_settlement_date.sql`
+- `supabase/migrations/20261212194742_member_plus_daily_modules.sql`
 
 ## Android et budgets de modules
 
@@ -1018,6 +1021,7 @@ Modules :
 - `docs/assistant-ai-evaluation.md`
 - `docs/audit/f2-f7/README.md`
 - `docs/deployment_settings_checklist.md`
+- `docs/member-plus-daily.md`
 
 ## Matrice d'impact déclarée
 

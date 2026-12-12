@@ -171,6 +171,7 @@ async function adminRefreshUsers() {
     const listed = Array.isArray(data?.users) ? data.users : [];
     let actorId = "";
     let verified = new Map();
+    let plus = new Map();
     try {
       const identity = await window.sb?.auth?.getUser?.();
       const id = identity?.data?.user?.id;
@@ -180,12 +181,16 @@ async function adminRefreshUsers() {
           const { data: roles, error } = await sb.rpc("admin_read_member_roles", { p_targets: ids.slice(i, i + 500) });
           if (error || !Array.isArray(roles)) throw new Error("member_roles_unavailable");
           for (const row of roles) verified.set(row.user_id, row.role);
+          const access = await sb.rpc("admin_read_member_plus", { p_targets: ids.slice(i, i + 500) });
+          if (!access.error && Array.isArray(access.data)) {
+            for (const row of access.data) plus.set(row.user_id, row.member_plus === true);
+          }
         }
         if (id === window.sbUser?.id) actorId = id;
       }
     } catch (_) { verified = new Map(); }
     __membersCache.actorId = actorId;
-    __membersCache.users = listed.map(u => ({ ...u, verifiedRole: actorId ? verified.get(u.id) : null }));
+    __membersCache.users = listed.map(u => ({ ...u, verifiedRole: actorId ? verified.get(u.id) : null, memberPlus: actorId ? plus.get(u.id) : undefined }));
     renderUsers();
     _setStatus(`✅ Loaded ${__membersCache.users.length} user(s)`);
   });
@@ -209,18 +214,40 @@ function renderUsers() {
           <div><b>${_escapeHtml(u.email || "(no email)")}</b></div>
           <div style="font-size:12px;opacity:.6;">ID: ${_escapeHtml(u.id)}</div>
           <div style="font-size:12px;opacity:.6;">Created: ${_escapeHtml(u.created_at || "")}</div>
-          <div>Rôle : ${_escapeHtml(({ user: "Membre", test: "Testeur", admin: "Administrateur" })[u.verifiedRole] || "Non vérifié")}</div>
+          <div>Rôle : ${_escapeHtml(({ user: u.memberPlus ? "Membre Plus" : "Membre", test: "Testeur", admin: "Administrateur" })[u.verifiedRole] || "Non vérifié")}</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           ${__membersCache.actorId && u.id !== __membersCache.actorId && ["user", "admin"].includes(u.verifiedRole) ? `<button type="button" class="btn" data-member-role="${_escapeHtml(u.id)}">${u.verifiedRole === "admin" ? "Passer en membre" : "Passer en admin"}</button>` : ""}
+          ${__membersCache.actorId && u.id !== __membersCache.actorId && u.verifiedRole === "user" && typeof u.memberPlus === "boolean" ? `<button type="button" class="btn" data-member-plus="${_escapeHtml(u.id)}">${u.memberPlus ? "Retirer l’accès Plus" : "Passer en Membre Plus"}</button>` : ""}
           <button class="btn danger" onclick="adminWipeUser('${_escapeHtml(u.id)}','${_escapeHtml(u.email || "")}')">Vider compte</button>
         </div>
       </div>
     </div>
   `).join("");
+  container.querySelectorAll("[data-member-plus]").forEach(button => {
+    button.addEventListener("click", () => { void changeMemberPlus(button); });
+  });
   container.querySelectorAll("[data-member-role]").forEach(button => {
     button.addEventListener("click", () => { void changeMemberRole(button); });
   });
+}
+
+async function changeMemberPlus(button) {
+  const id = button.dataset.memberPlus;
+  const row = __membersCache.users.find(user => user.id === id);
+  const actor = __membersCache.actorId;
+  if (!actor || actor !== window.sbUser?.id || actor === id || row?.verifiedRole !== "user" || typeof row.memberPlus !== "boolean") return;
+  const enabled = !row.memberPlus;
+  const action = enabled ? "Activer l’accès Plus" : "Retirer l’accès Plus";
+  if (!confirm(`${action} pour ${row.email || id} ? Les données ne seront pas supprimées.`) || actor !== window.sbUser?.id) return;
+  button.disabled = true;
+  try {
+    const { data, error } = await sb.rpc("admin_set_member_plus", { p_target: id, p_expected: row.memberPlus, p_enabled: enabled });
+    if (actor !== window.sbUser?.id) return;
+    await adminRefreshUsers();
+    _setStatus(!error && data === enabled ? "Accès Plus mis à jour." : "Changement non confirmé. Vérifie la liste avant de réessayer.");
+  } catch (_) { _setStatus("Changement non confirmé. Vérifie la liste avant de réessayer."); }
+  finally { button.disabled = false; }
 }
 
 async function changeMemberRole(button) {

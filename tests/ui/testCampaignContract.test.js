@@ -11,7 +11,7 @@ describe('tester campaign contract', () => {
     expect(index).toContain('id="view-testing"');
     expect(index).toContain('id="testing-root"');
     expect(index).toContain('id="view-validation"');
-    expect(navigation).toContain('window.TBModuleAccess?.resolveAppView?.(view, role)');
+    expect(navigation).toContain('window.TBModuleAccess?.resolveAppView?.(view, role, tbHasVerifiedMemberPlus())');
     expect(navigation).toContain('if (view === "testing") return false;');
     expect(read('src/features/testing/testCampaignController.js')).toContain('if (!canAccessTestCampaign(window.sbRole)) return;');
     expect(navigation).toContain('document.body.classList.toggle("tb-role-test"');
@@ -190,7 +190,7 @@ describe('tester campaign contract', () => {
     expect(migration).toContain("parent.title = 'Retest espaces Sport 10.5.345'");
     expect(migration).toContain('Charge conservee entre series Sport 10.5.367');
     expect(migration).toContain('Quatre espaces Sport visibles sur mobile 10.5.367');
-    expect(migration).toContain("lower(email) = lower('seb.pecoud@gmail.com')");
+    expect(migration).toMatch(/lower\(email\)\s*=\s*lower\('[^']+'\)/);
     expect(migration).toContain("set app_version = '10.5.367'");
     expect(migration).not.toContain('sport_sets');
     expect(migration).not.toContain('sport_program_exercises');

@@ -15,7 +15,7 @@ function harness(transactions) {
   context.window.tbShouldHideFromBudgetViews = (t) => !!t.is_internal || !!t.hidden;
   context.window.tbIsTripBudgetShare = isTripBudgetShare;
   vm.createContext(context);
-  vm.runInContext(source.slice(source.indexOf('  function prepareBudgetExpenses('), source.indexOf('    function txCashDateRange(')) + source.slice(source.indexOf('  function txBudgetDateRange('), source.indexOf('  function txMatchesActiveTravel(')), context);
+  vm.runInContext(source.slice(source.indexOf('  const internalCategoryNames'), source.indexOf('  function loadExcludedCats(')) + source.slice(source.indexOf('  function prepareBudgetExpenses('), source.indexOf('    function txCashDateRange(')) + source.slice(source.indexOf('  function txBudgetDateRange('), source.indexOf('  function txMatchesActiveTravel(')), context);
   const calculate = () => {
     const rows = context.prepareBudgetExpenses();
     return (date) => context.budgetSpentForDateInRenderCurrency(date, 'EUR', rows);
@@ -35,7 +35,7 @@ describe('cashflow budget preparation', () => {
     expect(spent('2026-12-04')).toBe(0);
   });
   it('preserves exclusions, unpaid cash expenses and budget-only Trip shares', () => {
-    const excluded = [{ hidden: true }, { travelId: 'other' }, { is_internal: true }, { type: 'income' }, { category: 'excluded' }, { affectsBudget: false }, { outOfBudget: true }, { out_of_budget: true }, { pay_now: false }, { pay_now: false, label: '[Trip] Avance - group purchase', affects_budget: false, out_of_budget: true }];
+    const excluded = [{ hidden: true }, { travelId: 'other' }, { is_internal: true }, { type: 'income' }, { category: 'excluded' }, { category: ' Mouvement  interne ' }, { category: 'Internal transfer' }, { category: 'Transferencia interna' }, { affectsBudget: false }, { outOfBudget: true }, { out_of_budget: true }, { pay_now: false }, { pay_now: false, label: '[Trip] Avance - group purchase', affects_budget: false, out_of_budget: true }];
     const { calculate } = harness([...excluded.map((flags) => ({ ...expense, ...flags })), { ...expense, pay_now: false, label: '[Trip] quote-part' }, { ...expense, pay_now: false, affectsCash: false }]);
     expect(calculate()('2026-12-02')).toBe(40);
   });

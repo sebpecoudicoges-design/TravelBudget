@@ -38,6 +38,11 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   ledger.warnings.forEach(w => warnings.add(w));
   const positions = positionLedger(advanceSettings(settings), transactions, links, today);
   positions.errors.forEach(w => warnings.add(w));
+  const fullyLinkedCapital = new Set([...ledger.fundingTransactions, ...positions.claimed]);
+  for (const tx of transactions) {
+    const id = String(tx.id), principal = ledger.principalByTransaction.get(id);
+    if (principal && cents(tx.amount) === cents(principal)) fullyLinkedCapital.add(id);
+  }
   const selected = row => mode !== 'native' || currencyOf(row) === currency;
   const missingFx = new Set();
   const convert = (value, from, at) => {
@@ -108,6 +113,7 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     else if (depositIds.has(String(tx.id))) reason = 'Caution suivie au compte 275000, hors résultat';
     else if (positions.claimed.has(String(tx.id))) reason = 'Capital rattaché à une avance, hors résultat';
     else if (ledger.fundingTransactions.has(String(tx.id))) reason = 'Emprunt reçu affecté à une dette, hors revenus';
+    else if (principal && fullyLinkedCapital.has(String(tx.id))) reason = 'Remboursement de capital affecté à une dette, hors charges';
     else if (isDeposit(tx) && hasTripPaymentOrigin(tx)) reason = 'Caution suivie dans Trip, hors résultat';
     else if (!window) { reason = 'Dates budgétaires invalides'; warnings.add('Des dates budgétaires sont invalides : résultat et bilan à vérifier.'); }
     else if (tx.amount == null || String(tx.amount).trim() === '' || !Number.isFinite(amount)) { reason = 'Montant invalide'; warnings.add('Des montants sources sont invalides.'); }
@@ -119,7 +125,6 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
     else if (!['income', 'expense'].includes(tx.type)) reason = 'Type non pris en charge';
     else if (mappedAccount(tx, settings) === '471000') { reason = 'Affectation patrimoniale à rapprocher'; warnings.add('Des affectations patrimoniales restent à rapprocher.'); }
     if (!reason && !['income','expense'].includes(accountInfo(mappedAccount(tx, settings))?.kind || (/^512/.test(mappedAccount(tx, settings)) ? 'asset' : tx.type))) { reason = 'Affectation au bilan : hors revenus et charges, valeur issue des comptes, biens ou dettes suivies'; if (!/^512/.test(mappedAccount(tx, settings))) warnings.add('Des opérations affectées au bilan restent à rapprocher avec leurs biens ou dettes sources.'); }
-    if (!reason && principal && amount === 0) reason = 'Remboursement de capital affecté à une dette, hors charges';
     if (reason) { addExcluded(tx, reason); continue; }
     if (field(tx, 'payNow', 'pay_now') !== false && !validDate(cashDate)) warnings.add('Date de trésorerie manquante pour une opération indiquée réglée : contrepartie à confirmer.');
     const resolved = resolveAccount(tx, settings), kind = accountInfo(resolved.account)?.kind || tx.type;
@@ -262,5 +267,5 @@ export function buildAccountingReport(data, { start, end, currency, travelId, to
   if (reviewCount) warnings.add(`${reviewCount} mouvement(s) à classer ou à confirmer dans le paramétrage.`);
   const indicators = financialIndicators({ entries, income, expenses, depreciation, cash, totalAssets, liabilities, confirmedEquity, netAssets, availableCash, result, periodDays });
   const balanceStatus = balanceGap === null ? 'incomplete' : balanceGap !== 0 ? 'unbalanced' : warnings.size || data.partial ? 'review' : equityMode === 'calculated' ? 'calculated' : 'balanced';
-  return { disposedDepreciation, positionRows, depositsNet, investmentRows, investments, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
+  return { fullyLinkedCapital, disposedDepreciation, positionRows, depositsNet, investmentRows, investments, equityMode, tripRows, tripDebt, tripReceivable, accountLabels: Object.fromEntries(wallets.map(w => [walletAccount(w.id, settings), w.name || 'Compte bancaire'])), debtRows, trackedDebt, knownAssets, knownFunding, indicators, balanceGap, balanceStatus, confirmedEquity, declaredDebt, declaredReceivable, accrualRows, accrualAssets, accrualLiabilities, entries: entries.sort((a, b) => a.account.localeCompare(b.account, 'fr', { numeric: true }) || a.category.localeCompare(b.category, 'fr', { numeric: true }) || (a.subcategory || '').localeCompare(b.subcategory || '', 'fr', { numeric: true }) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), excluded, assetRows, walletRows, warnings: [...warnings], income, expenses, depreciation, result, cash, debt, receivable, netAssets, netWorth, declarationCurrencies, unconfirmed, availableCash, overdraft, totalAssets, liabilities, totalFunding, autonomyMonths, debtRatio, cashExpenses, mode, savingRate: income > 0 && expenses !== null && depreciation !== null ? round((income - (expenses - depreciation)) / income * 100) : null, currency, start, end, today };
 }

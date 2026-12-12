@@ -1,3 +1,4 @@
+import { DAILY_KPI_IDS } from '../../core/moduleAccessRules.js';
 import { kpiLayoutLabels } from './kpiLayoutLabels.js';
 export { kpiLayoutLabels } from './kpiLayoutLabels.js';
 
@@ -5,6 +6,8 @@ const keyPrefix = 'travelbudget_kpi_layout_v1';
 const scopes = new WeakMap();
 const layouts = new WeakMap();
 const steeringIds = ['steering-decision','steering-budget','steering-balance','steering-break','steering-days'];
+const defaultOverviewOrder = ['wallet', 'projection', 'available', 'sport', 'work', 'fx-rate', 'health', 'converter'];
+const hiddenByDefault = ['available', 'sport', 'work', 'health', ...steeringIds, 'cash'];
 function approvedSequence(saved, defaults) {
   return [...new Set([...(Array.isArray(saved) ? saved.filter(id => defaults.includes(id)) : []), ...defaults])];
 }
@@ -12,9 +15,12 @@ function approvedSequence(saved, defaults) {
 export function normalizeKpiLayout(raw, groups) {
   const all = Object.values(groups).flat();
   return {
-    order: Object.fromEntries(Object.entries(groups).map(([name, ids]) => [name, approvedSequence(raw?.order?.[name], ids)])),
+    order: Object.fromEntries(Object.entries(groups).map(([name, ids]) => {
+      const initial = name === 'overview' ? approvedSequence(defaultOverviewOrder, ids) : ids;
+      return [name, approvedSequence(raw?.order?.[name], initial)];
+    })),
     aboveBudget: Array.isArray(raw?.aboveBudget) ? [...new Set(raw.aboveBudget.filter(id => [...(groups.overview || []), ...(groups.cash || [])].includes(id) && id !== 'health'))] : [],
-    hidden: Array.isArray(raw?.hidden) ? [...new Set(raw.hidden.filter(id => all.includes(id)))] : [],
+    hidden: [...new Set((Array.isArray(raw?.hidden) ? raw.hidden : hiddenByDefault).filter(id => all.includes(id)))],
   };
 }
 
@@ -50,7 +56,25 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
   const settings = editor.querySelector('[data-kpi-settings]');
   const priorityHost = root.querySelector('[data-tb-kpi-mobile-priority]');
   const mobile = doc.defaultView?.matchMedia?.('(max-width: 720px)');
-  const save = () => { try { storage?.setItem(key, JSON.stringify(prefs)); } catch {} };
+  function save() {
+    // A downgrade removes controls, not the user's saved Daily layout.
+    const unavailable = new Set(DAILY_KPI_IDS.filter(id => !cards.has(id)));
+    const merge = (visible, previous) => {
+      let index = 0;
+      const remaining = new Set(visible);
+      const result = (Array.isArray(previous) ? previous : [])
+        .flatMap(id => unavailable.has(id) ? [id] : index < visible.length ? [visible[index++]] : []);
+      for (const id of result) remaining.delete(id);
+      return [...new Set([...result, ...remaining])];
+    };
+    const next = {
+      order: Object.fromEntries(Object.entries(prefs.order).map(([group, ids]) =>
+        [group, merge(ids, raw?.order?.[group] ?? (group === "overview" ? defaultOverviewOrder : []))])),
+      hidden: merge(prefs.hidden, raw?.hidden ?? hiddenByDefault),
+      aboveBudget: merge(prefs.aboveBudget, raw?.aboveBudget),
+    };
+    try { storage?.setItem(key, JSON.stringify(next)); raw = next; } catch {}
+  }
   function apply() {
     const mobileOrder = mobile?.matches && priorityHost ? prefs.aboveBudget : [];
     const hidden = new Set(prefs.hidden);

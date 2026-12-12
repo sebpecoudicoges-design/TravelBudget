@@ -627,7 +627,14 @@ async function _tbEnsureBootstrapImpl(opts = {}) {
     .order("start_date", { ascending: false })
     .limit(1);
 
-  const [schemaRes, profRes, settingsRes, periodsRes] = await Promise.all([schemaP, profP, settingsP, periodsP]);
+  // The capability is server-owned and fail-closed. An older backend does not block finance.
+  const plusP = Promise.resolve().then(() => {
+    const query = sb.rpc("member_plus_status");
+    return typeof window.AbortSignal?.timeout === "function" && query?.abortSignal
+      ? query.abortSignal(window.AbortSignal.timeout(2500)) : query;
+  })
+    .then(result => !result?.error && result?.data === true, () => false);
+  const [schemaRes, profRes, settingsRes, periodsRes, memberPlus] = await Promise.all([schemaP, profP, settingsP, periodsP, plusP]);
   if (sbUser?.id !== bootstrapUid) return;
 
   if (schemaRes?.error) {
@@ -657,6 +664,7 @@ async function _tbEnsureBootstrapImpl(opts = {}) {
 
   // 1) Ensure profile row exists. The server owns the role default and clients cannot set it.
   // expose role globally for navigation/admin UI
+  window.__tbMemberPlusUid = prof && memberPlus ? bootstrapUid : null;
   window.sbRole = (prof && prof.role) ? String(prof.role).trim().toLowerCase() : 'user';
   try {
     if (typeof syncTabsForRole === "function") syncTabsForRole();

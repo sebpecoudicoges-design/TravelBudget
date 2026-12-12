@@ -76,6 +76,7 @@ export function renderKpiMiniCard({
 
 export function renderKpiCards({
   cards = [],
+  showHealth = true,
   healthToday = {},
   healthActions = [],
   translateHealth,
@@ -87,7 +88,7 @@ export function renderKpiCards({
   const safe = typeof esc === 'function' ? esc : defaultEsc;
   const list = Array.isArray(cards) ? cards : [];
   const renderedCards = list.map((card) => renderKpiMiniCard({ esc: safe, ...card })).join('');
-  const healthCard = renderKpiHealthCard({ healthToday, healthActions, translate: translateHealth, id: 'health', layoutLabel: healthLabel, esc: safe });
+  const healthCard = !showHealth ? "" : renderKpiHealthCard({ healthToday, healthActions, translate: translateHealth, id: 'health', layoutLabel: healthLabel, esc: safe });
   const pendingCard = pendingToggle?.card
     ? renderKpiMiniCard({
         esc: safe,

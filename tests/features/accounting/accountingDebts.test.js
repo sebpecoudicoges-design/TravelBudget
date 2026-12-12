@@ -60,3 +60,39 @@ it('searches combined labels, categories, amounts and payment or budget dates',(
  for(const query of ['pret famille','4 000,50','4000.50 03/10/2026','financement 2026-10','01/10/2026','']) expect(matchesOperationSearch(text,query)).toBe(true);
  expect(matchesOperationSearch(text,'4001')).toBe(false);
 });
+
+it('keeps verified borrowing outside revenue when later repayments require reconciliation', () => {
+ const funding=tx('fund',4000,{type:'income',date_start:'2026-01-01',category:'Emprunt'});
+ const d=loan({originTransactionId:'fund',repayments:[{transactionId:'missing',principal:100}]});
+ const r=report([funding],[d],{wallets:[{id:'w',currency:'EUR'}],walletBalances:[{walletId:'w',effectiveBalance:4000}]});
+ expect(r).toMatchObject({income:0,trackedDebt:null,cash:4000});
+ expect(r.fullyLinkedCapital).toEqual(new Set(['fund']));
+ expect(r.warnings.join(' ')).toContain('remboursement à rapprocher');
+ expect(r.excluded.find(e=>e.sourceId==='fund')?.reason).toMatch(/Emprunt reçu/);
+ const invalid=report([{...funding,amount:3900}],[d]);
+ expect(invalid.fullyLinkedCapital.size).toBe(0);
+ expect(invalid.entries.find(e=>e.sourceId==='fund')?.account).toBe('758900');
+});
+
+it('identifies only full principal and verified receivable links as exempt from category classification', () => {
+ const reimbursement = {type:'income',category:'Remboursement',subcategory:'Pharmacie'};
+ const transactions = [
+   tx('fund',4000,{type:'income',date_start:'2026-01-01',category:'Emprunt'}),
+   tx('only-principal',100,{category:'Remboursement prêt'}),
+   tx('principal-and-interest',110),
+   tx('advance-paid',80,{date_start:'2026-01-14',category:'Avance'}),
+   tx('advance-reimbursed',30,{type:'income',category:'Remboursement avance'}),
+   tx('actual-refund',12,reimbursement),
+   tx('unmatched',20,{type:'income',category:'Emprunt'}),
+ ];
+ const debts=[loan({originTransactionId:'fund',repayments:[{transactionId:'only-principal',principal:100},{transactionId:'principal-and-interest',principal:100}]})];
+ const settings={debts,positions:[{id:'claim',name:'Avance fictive',account:'467100',currency:'EUR',transactionIds:['advance-paid','advance-reimbursed']}]};
+ const r=buildAccountingReport({transactions,wallets:[{id:'w',currency:'EUR'}],walletBalances:[{walletId:'w',effectiveBalance:3772}]},{...options,settings});
+ expect(r.fullyLinkedCapital).toEqual(new Set(['fund','only-principal','advance-paid','advance-reimbursed']));
+ expect(r.entries).toEqual(expect.arrayContaining([
+   expect.objectContaining({sourceId:'principal-and-interest',account:'661100',kind:'expense',amount:10}),
+   expect.objectContaining({sourceId:'actual-refund',kind:'expense',amount:-12}),
+   expect.objectContaining({sourceId:'unmatched',account:'758900',kind:'income',amount:20}),
+ ]));
+ expect(r).toMatchObject({income:20,expenses:-2,cash:3772,trackedDebt:3800,receivable:50});
+});

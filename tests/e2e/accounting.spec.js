@@ -757,3 +757,46 @@ test('monthly view changes the accounting period, not the current cash or net wo
   await expect(page.locator('[name="start"]')).toHaveValue('2025-12-01');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('classification only omits proven capital, with normal refunds and interest still editable', async ({page}) => {
+  await setup(page);
+  const balances = await page.evaluate(async () => {
+    const template = window.fixture.transactions.find(t => t.id === 'food');
+    window.fixture.transactions.push(
+      {...template,id:'borrowing',type:'income',category:'Emprunt familial',label:'Financement fictif',amount:4000},
+      {...template,id:'loan-principal',category:'Remboursement de capital',label:'Capital seul',amount:100,date_start:'2026-01-07'},
+      {...template,id:'loan-partial',category:'Intérêts emprunt',label:'Capital et intérêts',amount:110,date_start:'2026-01-07'},
+      {...template,id:'unmatched',type:'income',category:'Capital à vérifier',label:'Opération non liée',amount:20,date_start:'2026-01-07'},
+      {...template,id:'actual-refund',type:'income',category:'Remboursement',subcategory:'Pharmacie',label:'Vrai avoir',amount:10,date_start:'2026-01-07'},
+    );
+    await window.renderAccounting();
+    return JSON.stringify(window.fixture.wallets);
+  });
+  const tab = view => page.locator('.tb-accounting-tabs [data-ac-tab="'+view+'"]');
+  const mapping = name => page.locator('.tb-accounting-mapping').filter({hasText:name});
+  await tab('settings').click();
+  await expect(mapping('Emprunt familial')).toBeVisible();
+  await tab('balance').click();
+  await page.getByRole('button',{name:'Ajouter une dette',exact:true}).click();
+  const form = page.locator('#tb-accounting-debts');
+  await form.getByLabel('Nom de la dette / créancier').fill('Prêt fictif');
+  await form.getByLabel('Capital dû à la date de départ').fill('4000');
+  await form.getByLabel('Date de départ du suivi').fill('2026-01-05');
+  await form.locator('[name="originTransactionId"]').selectOption('borrowing');
+  await form.getByRole('button',{name:'Ajouter la dette'}).click();
+  const debt = page.locator('[data-ac-debt-id]');
+  await expect(debt).toContainText('4\u202f000,00 EUR');
+  for (const id of ['loan-principal','loan-partial']) {
+    await debt.getByRole('button',{name:'Rembourser',exact:true}).click();
+    await debt.locator('[data-ac-repayment] select').selectOption(id);
+    await debt.getByLabel('Capital remboursé (EUR)').fill('100');
+    await debt.getByRole('button',{name:'Rattacher le remboursement'}).click();
+    await expect(debt.locator('[data-ac-repayment]')).toBeHidden();
+  }
+  await expect(debt).toContainText('3\u202f800,00 EUR');
+  await tab('settings').click();
+  await expect(mapping('Emprunt familial')).toHaveCount(0);
+  await expect(mapping('Remboursement de capital')).toHaveCount(0);
+  for (const category of ['Capital à vérifier','Remboursement → Pharmacie','Intérêts emprunt']) await expect(mapping(category)).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(window.fixture.wallets))).toBe(balances);
+});

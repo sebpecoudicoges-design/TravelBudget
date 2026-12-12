@@ -31,7 +31,7 @@ function model({ transactions = [], balance = 100, pending = true, snapshot, wal
     includePendingExpenses: pending,
     includePendingIncomes: pending,
   });
-  vm.runInContext(code.slice(code.indexOf('  function _toISODate('), code.indexOf('  let chart'))
+  vm.runInContext(code.slice(code.indexOf('  const internalCategoryNames'), code.indexOf('  function loadExcludedCats(')) + code.slice(code.indexOf('  function _toISODate('), code.indexOf('  let chart'))
     + code.slice(code.indexOf('  function round2('), code.indexOf('  function buildSeries(')), context);
   const modelDate = day => parse(datePrefix + String(day).padStart(2, '0'));
   const result = context.buildTreasury(modelDate(start), modelDate(end), modelDate(today), 'EUR');

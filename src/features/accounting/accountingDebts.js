@@ -29,6 +29,8 @@ export function debtLedger(settings, transactions, today, links = []) {
     let invalid = !d.id || !String(d.name || '').trim() || !/^[A-Z]{3}$/.test(d.currency || '') || !validDay(d.openingDate) || d.openingDate > today || !Number.isFinite(Number(d.openingAmount)) || Number(d.openingAmount) <= 0;
     const origin = d.originTransactionId ? transactions.find(t => String(t.id) === String(d.originTransactionId)) : null;
     if (d.originTransactionId && (!origin || usage.get(String(d.originTransactionId)) !== 1 || !debtOriginEligible(origin, d, today, links))) invalid = true;
+    // The proven borrowing stays capital even if a later reimbursement cannot be reconciled.
+    if (!invalid && origin?.type === 'income') fundingTransactions.add(String(origin.id));
     let paid = 0;
     const repayments = (d.repayments || []).map(p => {
       const tx = transactions.find(t => String(t.id) === String(p.transactionId));
@@ -48,7 +50,6 @@ export function debtLedger(settings, transactions, today, links = []) {
     if (invalid) warnings.push(`Dette « ${d.name || 'sans nom'} » : source ou remboursement à rapprocher ; solde non calculable.`);
     else {
       for (const p of repayments) principalByTransaction.set(String(p.transactionId), Number(p.principal));
-      if (origin?.type === 'income') fundingTransactions.add(String(origin.id));
     }
     return { ...d, repayments, history, adjusted: invalid ? null : adjusted, paid: invalid ? null : paid / 100, remaining: invalid ? null : balance / 100 };
   });

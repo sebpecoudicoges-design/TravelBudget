@@ -5,6 +5,7 @@ test.use({ serviceWorkers: 'block' });
 for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
   test(`customizes the actual dashboard KPIs at ${width}px in ${theme} mode`, async ({ page }) => {
     await page.setViewportSize({ width, height: 920 });
+    await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
     await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
     await page.goto('/?freeze=1');
     await page.waitForFunction(() => window.__tbBootReady && window.__TB_BOOT_COMPLETED__);
@@ -48,6 +49,19 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(p('month')).toHaveAttribute('data-budget-tone', 'healthy');
     await expect(p('today').locator('.tb-kpi-available')).toContainText('16,7');
     const available = root.locator('[data-tb-kpi-id=available]');
+    await expect(available).toBeHidden();
+    await expect(root.locator('[data-kpi-steering]')).toBeHidden();
+    await root.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+    const overview = root.locator('[data-kpi-settings] fieldset').first();
+    expect(await overview.locator('[data-kpi-setting] input:checked').evaluateAll(inputs =>
+      inputs.map(input => input.closest('[data-kpi-setting]').dataset.kpiSetting))).toEqual(['wallet', 'projection', 'fx-rate', 'converter']);
+    await overview.locator('[data-kpi-setting=available] input').check();
+    const defaultSteeringSettings = root.getByRole('group', {name:'Pilotage',exact:true});
+    for (const checkbox of await defaultSteeringSettings.getByRole('checkbox').all()) {
+      await expect(checkbox).not.toBeChecked();
+      await checkbox.check();
+    }
+    await root.getByRole('button', { name: 'Terminer', exact: true }).click();
     await expect(available.locator('.kpi-mini-title')).toHaveText('Budget dispo');
     await expect(available).toHaveAttribute('data-budget-tone', 'low');
     expect(await available.evaluate(el => getComputedStyle(el).boxShadow)).toMatch(/inset/);
@@ -130,7 +144,8 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await root.getByRole('button', { name: 'Terminer', exact: true }).click();
     expect(await visible()).toEqual(['Aujourd’hui', 'Cette semaine', 'Ce mois-ci']);
     await expect(root.locator('[data-tb-kpi-id=wallet]')).toBeVisible();
-    await expect(steering).toBeVisible();
+    await expect(steering).toBeHidden();
+    await expect(available).toBeHidden();
     await expect(root.locator('#kpiLayoutEditor')).toBeHidden();
   });
 }

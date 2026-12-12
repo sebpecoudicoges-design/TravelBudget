@@ -31,6 +31,7 @@ export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixt
   if (target.pathname === '/auth/v1/user' && method === 'GET') return { ...account, aud: 'authenticated', role: 'authenticated' };
   if (target.pathname === '/auth/v1/health' && method === 'GET') return { name: 'synthetic-auth' };
   if (target.pathname === '/functions/v1/fx-latest' && method === 'POST') return { base: 'EUR', date: '2026-10-24', rates: { EUR: 1, AUD: 1.6, USD: 1.1 } };
+  if (target.pathname === '/rest/v1/rpc/member_plus_status' && method === 'POST') return false;
   const table = target.pathname.match(/^\/rest\/v1\/([a-z_]+)$/)?.[1];
   if (!table || !Object.hasOwn(tables, table) || !['GET', 'HEAD'].includes(method)) throw new Error(`Unconfigured fixture request: ${method} ${target.pathname}`);
   let rows = tables[table];

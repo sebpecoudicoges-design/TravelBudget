@@ -39,3 +39,37 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     expect(fixture.failures).toEqual([]);
   });
 }
+
+
+test('internal movement remains unchecked after selecting all and reloading; posted cash is not filtered', async ({page, baseURL}) => {
+  await page.setViewportSize({width:390,height:850});
+  const tables = {...fixtureTables, transactions:[
+    ...fixtureTables.transactions.slice(0,5),
+    { ...fixtureTables.transactions[6], category:'Mouvement interne', label:'Transfer fixture', is_internal:true },
+  ], inbox_items:[]};
+  await page.addInitScript(() => localStorage.setItem('travelbudget_cashflow_excluded_categories_v1', JSON.stringify(['Food'])));
+  await installConnectedFixture(page, baseURL, {tables});
+  await page.routeWebSocket(url => url.origin === baseURL.replace(/^http/, 'ws'), ws => ws.connectToServer());
+  const open = async () => {
+    await page.waitForFunction(() => window.__TB_BOOT_COMPLETED__ && window.__cashflowChart && window.state?.transactions?.length === 6);
+    await page.locator('.tb-treasury-filters > summary').click();
+    await page.locator('.cashflow-cats > summary').click();
+  };
+  await page.goto('/?freeze=1');
+  await open();
+  const movement = page.locator('.cashflowCatCb[data-cat="Mouvement%20interne"]');
+  const food = page.locator('.cashflowCatCb[data-cat="Food"]');
+  const actual = () => page.evaluate(() => window.__cashflowChart.w.config.series[0].data.map(point => point.y));
+  await expect(movement).toBeDisabled();
+  await expect(movement).not.toBeChecked();
+  await expect(food).not.toBeChecked();
+  const before = await actual();
+  await page.locator('#cashflowCatsAll').click();
+  await expect(food).toBeChecked();
+  await expect(movement).not.toBeChecked();
+  expect(await actual()).toEqual(before);
+  await page.reload();
+  await open();
+  await expect(movement).not.toBeChecked();
+  await expect(movement).toBeDisabled();
+});

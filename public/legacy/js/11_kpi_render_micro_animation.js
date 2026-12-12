@@ -812,10 +812,11 @@ function renderKPI() {
 
   if (!kpi) return;
 
+  const showDaily = window.tbCanUseDailyModules?.() === true;
   const today = toLocalISODate(new Date());
   // Display date can later be driven by UI (state.uiDateISO). If absent, it defaults to today.
   const displayDateISO = (typeof window.getDisplayDateISO === "function") ? window.getDisplayDateISO() : today;
-  try {
+  if (showDaily) try {
     const hasActivity = window.state?.activityDataLoaded === true
       && Array.isArray(window.state?.sportSessions)
       && Array.isArray(window.state?.workDays);
@@ -831,7 +832,7 @@ function renderKPI() {
         .catch(() => { if (window.__TB_KPI_ACTIVITY_LOADING__ === pending) window.__TB_KPI_ACTIVITY_LOADING__ = false; });
     }
   } catch (_) {}
-  try {
+  if (showDaily) try {
     const hasNutrition = window.state?.nutritionKpiDataLoaded === true
       && Array.isArray(window.state?.nutritionMeals)
       && Array.isArray(window.state?.nutritionMealItems);
@@ -1106,9 +1107,9 @@ const criticalDays = runway ? runway.daysLeft : Infinity;
 const driver = _lang === "en" ? "Expenses" : "Dépenses";
 
   const todayDetailsHTML = _renderTodayDetailsHTML(displayDateISO);
-  const activityToday = _kpiActivitySummaryForDate(displayDateISO);
-  const healthToday = _kpiHealthSummaryForDate(displayDateISO, activityToday);
-  const healthActions = _kpiHealthActionRows(healthToday);
+  const activityToday = showDaily ? _kpiActivitySummaryForDate(displayDateISO) : {};
+  const healthToday = showDaily ? _kpiHealthSummaryForDate(displayDateISO, activityToday) : {};
+  const healthActions = showDaily ? _kpiHealthActionRows(healthToday) : [];
   const view = window.TBKpiView;
   const kpiAccount = String(window.sbUser?.id || "");
   const kpiEditorOpen = view?.kpiEditorWasOpen?.(kpi, kpiAccount) || false;
@@ -1167,7 +1168,8 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
       { id: "sport", title: _lang === "en" ? "Sport logged" : "Sport fait", valueHtml: `${Math.round(activityToday.sportKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.sportCount)} ${_lang === "en" ? "workout(s)" : "séance(s)"}` },
       { id: "work", title: _lang === "en" ? "Work logged" : "Travail fait", valueHtml: `${Math.round(activityToday.workKcal)} <span class="muted kpi-mini-unit">kcal</span>`, footerHtml: `${Math.round(activityToday.workMinutes / 60 * 10) / 10}h · ${Math.round(activityToday.workCount)} ${_lang === "en" ? "day(s)" : "journée(s)"}` },
       { id: "fx-rate", title: _lang === "en" ? "Period / account FX" : "FX période / compte", valueHtml: escapeHTML(fxRateText), footerHtml: `${escapeHTML(base)} vs ${escapeHTML(displayCurPivot)}`, compact: true },
-    ],
+    ].filter(card => showDaily || !["sport", "work"].includes(card.id)),
+    showHealth: showDaily,
     healthToday,
     healthActions,
     healthLabel: _lang === "en" ? "Daily health" : _lang === "es" ? "Salud del día" : "Suivi du jour",

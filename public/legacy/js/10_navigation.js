@@ -1,7 +1,16 @@
 /* =========================
    Navigation
    ========================= */
+function tbHasVerifiedMemberPlus() {
+  const uid = window.sbUser?.id;
+  return Boolean(uid && window.__tbMemberPlusUid === uid);
+}
+function tbCanUseDailyModules() {
+  if (!window.sbUser?.id) return false;
+  return window.TBModuleAccess?.canAccessDailyModules?.(window.sbRole, tbHasVerifiedMemberPlus()) === true;
+}
 function setActiveTab(view) {
+  if (["sport", "nutrition", "work", "health"].includes(view) && !tbCanUseDailyModules()) view = "dashboard";
   if ((view === "testing" || view === "support") && !tbCanNavigateTo(view, window.sbRole)) view = "validation";
   try {
     document.body.dataset.tbView = String(view || "dashboard");
@@ -42,6 +51,7 @@ function setActiveTab(view) {
   }
 }
 function tbCanNavigateTo(view, role) {
+  if (["sport", "nutrition", "work", "health"].includes(view)) return tbCanUseDailyModules();
   if (window.TBModuleAccess?.canAccessAppView) return window.TBModuleAccess.canAccessAppView(view, role);
   if (view === "members" || view === "notifications" || view === "support") return role === "admin";
   if (view === "testing") return false;
@@ -52,7 +62,8 @@ function showView(view, options) {
   try { if (typeof window.tbApplyUiModeToDocument === "function") window.tbApplyUiModeToDocument(); } catch (_) {}
   if (view === "health") view = "nutrition";
   const role = String(window.sbRole || "").trim().toLowerCase();
-  view = window.TBModuleAccess?.resolveAppView?.(view, role) || (tbCanNavigateTo(view, role) ? view : "validation");
+  if (["sport", "nutrition", "work"].includes(view) && !tbCanUseDailyModules()) view = "dashboard";
+  view = window.TBModuleAccess?.resolveAppView?.(view, role, tbHasVerifiedMemberPlus()) || (tbCanNavigateTo(view, role) ? view : "validation");
   activeView = view;
   try { if (typeof window !== "undefined") window.activeView = view; } catch (_) {}
   try { if (window.tbBus && typeof window.tbBus.emit === "function") window.tbBus.emit("view:changed", { view }); } catch (_) {}
@@ -292,10 +303,13 @@ function syncTabsForRole() {
     document.body.classList.toggle("tb-role-admin", roleState.isAdmin);
     document.body.classList.toggle("tb-role-test", roleState.isTester);
     document.body.dataset.tbRole = roleState.role;
+    document.body.classList.toggle("tb-allow-daily", tbCanUseDailyModules());
   } catch (_) {}
   for (const name of guarded) {
     const tab = document.getElementById(`tab-${name}`);
     if (tab) tab.style.display = tbCanNavigateTo(name, role) ? 'flex' : 'none';
   }
-  if (typeof activeView !== 'undefined' && !tbCanNavigateTo(activeView, role)) showView('validation');
+  if (typeof activeView !== 'undefined' && !tbCanNavigateTo(activeView, role)) {
+    showView(['sport', 'nutrition', 'work', 'health'].includes(activeView) ? 'dashboard' : 'validation');
+  }
 }

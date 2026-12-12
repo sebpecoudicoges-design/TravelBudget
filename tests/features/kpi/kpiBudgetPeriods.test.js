@@ -132,6 +132,26 @@ describe('KPI budget periods', () => {
     expect(renderKpiHeader()).toContain('⚙');
   });
 
+  it('uses the agreed dashboard defaults only before customization or on reset', () => {
+    const groups = {
+      overview: ['available', 'wallet', 'sport', 'work', 'fx-rate', 'health', 'projection', 'converter'],
+      periods: ['today', 'week', 'month'],
+      steering: ['steering-decision', 'steering-budget', 'steering-balance', 'steering-break', 'steering-days'],
+      cash: ['cash'], charts: ['cashflow'],
+    };
+    const initial = normalizeKpiLayout(null, groups);
+    expect(initial.order.overview).toEqual(['wallet', 'projection', 'available', 'sport', 'work', 'fx-rate', 'health', 'converter']);
+    expect(initial.order.periods).toEqual(['today', 'week', 'month']);
+    expect(Object.values(initial.order).flat().filter(id => !initial.hidden.includes(id))).toEqual(
+      ['wallet', 'projection', 'fx-rate', 'converter', 'today', 'week', 'month', 'cashflow'],
+    );
+    expect(initial.aboveBudget).toEqual([]);
+    const old = normalizeKpiLayout({hidden: [], order: {overview: ['available', 'wallet']}, aboveBudget: ['cash']}, groups);
+    expect(old.hidden).toEqual([]);
+    expect(old.order.overview.slice(0, 2)).toEqual(['available', 'wallet']);
+    expect(old.aboveBudget).toEqual(['cash']);
+  });
+
   it('normalizes old settings without silently hiding new cards or mixing groups', () => {
     expect(normalizeKpiLayout({
       order: { periods: ['month', 'projection', 'month'], overview: ['projection'] },
