@@ -15,6 +15,11 @@
   <script>
     window.TB_VERSION = window.__TB_BUILD = "10.5.408";
     window.TB_BUILD_LABEL = "V" + window.TB_VERSION;
+    window.tbBootVersionLabel = function () {
+      const rev = document.querySelector('meta[name="tb-web-release"]')?.content || "";
+      if (/^[0-9a-f]{7}$/.test(rev) && !window.Capacitor?.isNativePlatform?.()) return "Version web · " + rev;
+      return "Version TB " + (window.TB_VERSION || "dev");
+    };
     console.warn("TB BUILD/TB VERSION " + window.TB_VERSION);
   </script>
 
@@ -3437,7 +3442,8 @@
         <img class="tb-boot-mark" src="/pwa-icon.svg" width="46" height="46" alt="" />
         <div class="tb-boot-copy">
           <div class="tb-boot-title">Préparation de votre espace</div>
-          <div id="tb-boot-version" class="tb-boot-version">Version TB <script>document.write(window.TB_VERSION || window.__TB_BUILD || "dev")</script></div>
+          <div id="tb-boot-version" class="tb-boot-version"></div>
+          <script>document.getElementById("tb-boot-version").textContent = window.tbBootVersionLabel();</script>
         </div>
         <div id="tb-boot-percent" class="tb-boot-percent">0%</div>
       </div>

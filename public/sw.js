@@ -76,7 +76,8 @@ async function networkFirstNavigation(request) {
     }
     return response;
   } catch (_) {
-    return (await caches.match("/index.html")) || (await caches.match("/offline.html"));
+    return (await caches.match("/index.html", { cacheName: TB_RUNTIME_CACHE }))
+      || (await caches.match("/index.html")) || (await caches.match("/offline.html"));
   }
 }
 

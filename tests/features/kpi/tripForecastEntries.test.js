@@ -6,6 +6,8 @@ const inputs = [
   { trip_id:'outgoing', trip_name:'Amsterdam', expected_settlement_date:'2026-12-31', net:-25, currency:'EUR' },
   { trip_id:'unknown', trip_name:'No date', net:90, currency:'EUR' },
   { trip_id:'outside', expected_settlement_date:'2027-01-01', net:1000, currency:'EUR' },
+  { tripId:'frozen', expectedSettlementDate:'2026-12-25', closedAt:'2026-12-20T14:00:00Z', net:100, currency:'EUR' },
+  { trip_id:'closed-no-date', closed_at:'2026-12-20T14:00:00Z', net:-200, currency:'EUR' },
   { trip_id:'settled', expected_settlement_date:'2026-12-25', net:0, currency:'EUR' },
   { trip_id:'overdue', expected_settlement_date:'2026-12-20', net:5, currency:'EUR' },
   { trip_id:'bad-date', expected_settlement_date:'2026-12-33', net:3, currency:'EUR' },

@@ -183,8 +183,8 @@ export function renderKpiTodayDetails({
 
 export function renderTripSettlementForecast({ trip, canEdit, t, escapeHTML = defaultEsc }) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(trip?.expected_settlement_date || '') ? trip.expected_settlement_date : '';
-  return !trip ? '' : canEdit && Object.hasOwn(trip, 'expected_settlement_date')
-              ? `<form id="trip-settlement-forecast-form" class="row tb-trip-settlement-forecast">
+  return !trip || trip.closed_at ? '' : canEdit && Object.hasOwn(trip, 'expected_settlement_date')
+              ? `<form id="trip-settlement-forecast-form" data-trip-id="${escapeHTML(trip.id)}" class="row tb-trip-settlement-forecast">
                   <div class="field"><label for="trip-settlement-forecast-date">${escapeHTML(t('trip.settlement_forecast_label'))}</label>
                     <input type="date" id="trip-settlement-forecast-date" value="${escapeHTML(date)}" max="9999-12-31" aria-describedby="trip-forecast-hint">
                     <small id="trip-forecast-hint" class="muted">${escapeHTML(t('trip.settlement_forecast_hint'))}</small></div>

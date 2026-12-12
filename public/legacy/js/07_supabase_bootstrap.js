@@ -1213,13 +1213,14 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
         const tripIds = Array.from(new Set(out.map((x) => String(x?.trip_id || "")).filter(Boolean)));
         if (tripIds.length) {
           const meta = (columns) => sb.from(TB_CONST.TABLES.trip_groups).select(columns).in("id", tripIds);
-          let { data: groupRows, error: groupErr } = await meta("id,period_id,expected_settlement_date");
-          if (groupErr?.code === "42703") ({ data: groupRows, error: groupErr } = await meta("id,period_id"));
+          let { data: groupRows, error: groupErr } = await meta("id,period_id,closed_at,expected_settlement_date");
+          if (groupErr?.code === "42703") ({ data: groupRows, error: groupErr } = await meta("id,period_id,closed_at"));
           if (groupErr) throw groupErr;
           const byTrip = new Map((groupRows || []).map((group) => [String(group.id), group]));
           for (const row of out) {
             const group = byTrip.get(String(row.trip_id));
             row.period_id = group?.period_id || null;
+            row.closed_at = group?.closed_at || null;
             row.expected_settlement_date = group?.expected_settlement_date || null;
           }
         }
@@ -1468,6 +1469,7 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
         tripId: x.trip_id || null,
         tripName: x.trip_name || "",
         periodId: x.period_id || null,
+        closedAt: x.closed_at || null,
         expectedSettlementDate: x.expected_settlement_date || null,
         currency: String(x.currency || state?.period?.baseCurrency || "EUR").toUpperCase(),
         paid: Number(x.paid || 0),

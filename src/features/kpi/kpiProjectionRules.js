@@ -118,6 +118,7 @@ export function tripForecastEntries({ rows = [], asOfISO = '', startISO = '', en
   const firstFutureDay = addDaysISO(normalizeTripSettlementDate(asOfISO), 1);
   if (!firstFutureDay) return [];
   return (Array.isArray(rows) ? rows : []).flatMap(row => {
+    if (row?.closedAt || row?.closed_at) return [];
     const value = Number(row?.net);
     if (!Number.isFinite(value) || Math.abs(value) < .000001) return [];
     const dueDate = normalizeTripSettlementDate(row.expectedSettlementDate ?? row.expected_settlement_date);

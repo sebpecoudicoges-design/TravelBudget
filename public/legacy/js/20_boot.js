@@ -38,13 +38,14 @@ window.addEventListener("focus",()=>void window.tbRefreshTripPilotNotices());
 window.setInterval(()=>{if (!window.tbRefreshTripInviteNotifications) void window.tbRefreshTripPilotNotices();},120000);
 
 function tbEnsureBootOverlay() {
+  const label = window.tbBootVersionLabel?.() || `Version TB ${window.TB_VERSION || "dev"}`;
   let el = document.getElementById("tb-boot-overlay");
   if (el) {
     try {
       el.style.opacity = '1';
       el.style.pointerEvents = 'auto';
       const version = document.getElementById("tb-boot-version");
-      if (version) version.textContent = `Version TB ${window.TB_VERSION || window.__TB_BUILD || "dev"}`;
+      if (version) version.textContent = label;
     } catch (_) {}
     return el;
   }
@@ -72,7 +73,7 @@ function tbEnsureBootOverlay() {
           <img class="tb-boot-mark" src="/pwa-icon.svg" width="46" height="46" alt="" />
           <div class="tb-boot-copy">
             <div class="tb-boot-title">Préparation de votre espace</div>
-            <div id="tb-boot-version" class="tb-boot-version">Version TB ${window.TB_VERSION || window.__TB_BUILD || "dev"}</div>
+            <div id="tb-boot-version" class="tb-boot-version">${escapeHTML(label)}</div>
           </div>
           <div id="tb-boot-percent" class="tb-boot-percent">0%</div>
         </div>

@@ -1487,6 +1487,7 @@ async function _linkCreatedShareTransaction({ tx, expenseId, memberId, date, tar
       tripState.globalNetRows = (netRows || []).map(row => ({
         ...row,
         period_id: groupById.get(String(row.trip_id))?.period_id || null,
+        closed_at: groupById.get(String(row.trip_id))?.closed_at || null,
         expected_settlement_date: groupById.get(String(row.trip_id))?.expected_settlement_date || null,
       }));
     } catch (e) {
@@ -4288,7 +4289,7 @@ return `
       const dueDate = _el("trip-settlement-forecast-date").value || null;
       const button = forecastForm.querySelector("button");
       const uid = sbUser?.id;
-      if (button.disabled || !uid || trip?.user_id !== uid) return;
+      if (button.disabled || !uid || trip?.user_id !== uid || trip.closed_at || tripState.activeTripId !== trip.id) return;
       if (dueDate && !window.TBKpiProjectionRules?.normalizeTripSettlementDate(dueDate)) return;
       button.disabled = true;
       try {
@@ -4346,7 +4347,8 @@ toastOk("Trip supprimé.");
             })
             .eq("id", tripState.activeTripId);
           if (error) throw error;
-          if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
+          await refresh();
+          window.tbRequestCashflowCurveRender?.();
           toastOk("Trip clos et snapshot figé.");
         } catch (e) {
           toastWarn(e?.message || String(e));
@@ -4365,7 +4367,8 @@ toastOk("Trip supprimé.");
           .update({ closed_at: null, closed_by: null, close_snapshot: null })
           .eq("id", tripState.activeTripId);
         if (error) throw error;
-        if (typeof window.__tripRefresh === "function") await window.__tripRefresh({ activeOnly: true });
+        await refresh();
+        window.tbRequestCashflowCurveRender?.();
         toastOk("Trip réouvert.");
       } catch (e) {
         toastWarn(e?.message || String(e));
