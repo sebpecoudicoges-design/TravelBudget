@@ -58,7 +58,12 @@ describe('public project page visual contract', () => {
     const page = read('public/projet.html');
     const styles = read('public/project-enhancements.css');
 
-    expect(page).toContain('Sache ce qu’il te reste.');
+    expect(page).toContain('<h1 data-i18n="landing.title">Combien peux-tu encore dépenser ?</h1>');
+    expect(page).not.toContain('Sache ce qu’il te reste.');
+    expect(page).toMatch(/<section id="a-propos"[^>]*aria-labelledby="about-title">/);
+    expect(page).toContain('<h2 id="about-title" data-i18n="landing.about.title">À propos de What’s Left</h2>');
+    expect(page).toContain('"landing.about.title": "About What’s Left"');
+    expect(page).toContain('"landing.about.title": "Sobre What’s Left"');
     expect(page).toContain('Know what you have left.');
     expect(page).toContain('Descubre cuánto te queda.');
     expect(page).not.toContain('Garde le cap sur ton budget de voyage.');
@@ -80,6 +85,21 @@ describe('public project page visual contract', () => {
     expect(styles).toContain('.hero-status {');
     expect(styles).toContain('.nav-actions > .btn { display: none; }');
     expect(page).not.toContain('floating-lang');
+  });
+
+  it('keeps the social landing labels separate from the decorative dots and the closed picker text-free', () => {
+    const page = read('public/whats-left/index.html');
+    const css = read('public/whats-left/style.css');
+    expect(page.match(/class="eyebrow-dot" aria-hidden="true"/g)).toHaveLength(5);
+    expect(css).toMatch(/\.eyebrow \.eyebrow-dot\s*\{/);
+    expect(css).not.toMatch(/\.eyebrow span\s*\{/);
+    const trigger = page.match(/<summary class="language-trigger"[^>]*>([\s\S]*?)<\/summary>/)?.[1];
+    expect(trigger).toContain('class="language-flag"');
+    expect(trigger?.replace(/<[^>]+>/g, '').trim()).toBe('');
+    for (const [locale, label] of [['en', 'English'], ['fr', 'Français'], ['es', 'Español']]) {
+      expect(page).toContain(`data-language="${locale}" lang="${locale}"><img src="/flag-${locale}.svg" width="20" height="14" alt="">${label}</button>`);
+    }
+    expect(page).toContain('name="whats-left-waitlist" method="POST" action="/whats-left/thanks/" data-netlify="true" netlify-honeypot="bot-field"');
   });
 
   it('opens one focused Project page retest for 10.5.359', () => {

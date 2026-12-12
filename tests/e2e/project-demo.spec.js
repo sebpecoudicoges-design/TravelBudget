@@ -308,6 +308,21 @@ test('French What’s Left copy keeps attribution and waitlist form values intac
   await page.goto('/whats-left/index.html?lang=fr&utm_source=tiktok');
   await expect(page.getByRole('heading', { name: /Combien peux-tu encore dépenser/ })).toBeVisible();
   await expect(page.locator('input[name=source]')).toHaveValue('tiktok');
+  const picker = page.locator('#wl-language');
+  const trigger = picker.locator('summary');
+  await expect(trigger).toHaveAccessibleName('Langue de la page: Français');
+  await expect(trigger.locator('img')).toHaveAttribute('src', '/flag-fr.svg');
+  await expect(trigger).toHaveText('');
+  await expect(picker.getByRole('button', { name: 'Français' })).toBeHidden();
+  await trigger.press('Enter');
+  for (const label of ['Français', 'English', 'Español']) {
+    await expect(picker.getByRole('button', { name: label })).toBeVisible();
+  }
+  await picker.getByRole('button', { name: 'Español' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(trigger.locator('img')).toHaveAttribute('src', '/flag-es.svg');
+  await expect(picker.getByRole('button', { name: 'Español' })).toBeHidden();
+  await expect(page.locator('input[name=source]')).toHaveValue('tiktok');
   await expect(page.locator('form[name=whats-left-waitlist]')).toHaveAttribute('action','/whats-left/thanks/');
   expect(await page.locator('select[name=preference] option').evaluateAll(options => options.map(option => option.value))).toEqual(['','beta','launch','both']);
   await page.goto('/whats-left/privacy/index.html?lang=fr');
