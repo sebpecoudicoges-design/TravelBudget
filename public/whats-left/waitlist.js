@@ -339,6 +339,9 @@
     try { localStorage.setItem(key, value); } catch {}
   }
   const picker = document.getElementById('wl-language');
+  const trigger = picker?.querySelector('summary');
+  const flag = picker?.querySelector('.language-flag');
+  const choices = [...(picker?.querySelectorAll('button[data-language]') ?? [])];
   const localLinks = [...document.querySelectorAll('a[href]')].map(link => [link, link.getAttribute('href')])
     .filter(([,href]) => href.startsWith('.') && href.endsWith('/'));
   function render(language) {
@@ -352,7 +355,13 @@
         else node.textContent = value;
       });
     }
-    if (picker) { picker.value = language; picker.hidden = false; }
+    if (picker && trigger && flag) {
+      const active = choices.find(button => button.dataset.language === language);
+      flag.src = '/flag-' + language + '.svg';
+      trigger.setAttribute('aria-label', copy[64][column] + ': ' + active.textContent.trim());
+      choices.forEach(button => button.setAttribute('aria-pressed', String(button === active)));
+      picker.hidden = false;
+    }
     localLinks.forEach(([link, href]) => {
       const target = new URL(href, location.href);
       target.searchParams.set('lang', language);
@@ -366,14 +375,26 @@
   const language = [explicit, preferred, detected, 'en'].find(value => supported.includes(value));
   if (explicit === language) remember(language);
   render(language);
-  if (picker) picker.addEventListener('change', () => {
-    const value = picker.value;
+  choices.forEach(button => button.addEventListener('click', () => {
+    const value = button.dataset.language;
     if (!supported.includes(value)) return;
     remember(value);
     const url = new URL(location.href);
     url.searchParams.set('lang', value);
     history.replaceState(null, '', url);
     render(value);
+    picker.open = false;
+    trigger.focus();
+  }));
+  picker?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && picker.open) {
+      event.preventDefault();
+      picker.open = false;
+      trigger.focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (picker?.open && !picker.contains(event.target)) picker.open = false;
   });
   // Keep the Netlify form name, action and stored values identical in every language.
   const source = params.get('utm_source') ?? params.get('src');
