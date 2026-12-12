@@ -168,6 +168,24 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     const cards = library.locator('.tb-doc-card');
     await expect(cards).toHaveCount(2);
     await expect(library).toHaveAttribute('data-doc-layout','list');
+    const [row1,row2] = await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
+    const [results,thumb] = await Promise.all([library.locator('#tb-doc-results').boundingBox(),cards.nth(0).locator('.tb-doc-thumb').boundingBox()]);
+    expect(row1.x).toBe(row2.x);
+    expect(row2.y).toBeGreaterThan(row1.y + row1.height - 1);
+    expect(row1.width).toBeGreaterThan(results.width-3);
+    expect(thumb.height).toBeLessThanOrEqual(44);
+    if(width === 1440) expect(row1.height).toBeLessThanOrEqual(96);
+    const filters = library.locator('#tb-doc-filters');
+    const filterToggle = library.getByRole('button', {name:'Filtres (0)'});
+    if(width === 390) {
+      await expect(filters).toBeHidden();
+      await filterToggle.click();
+    }
+    await expect(filters).toBeVisible();
+    await filterToggle.click();
+    await expect(filters).toBeHidden();
+    await filterToggle.click();
+
     const layout = library.getByRole('combobox', { name:'Affichage des documents' });
     await layout.selectOption('grid');
     await expect(library).toHaveAttribute('data-doc-layout','grid');
@@ -197,6 +215,12 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(info.getByRole('button',{name:'Retirer le tag Facture'})).toBeVisible();
     await info.getByRole('button',{name:'Retirer le tag Facture'}).click();
     await expect(info.locator('#tb-doc-info-tags')).toHaveValue('');
+    const tag = info.getByRole('textbox',{name:'Tags'});
+    await expect(tag).toHaveValue('');
+    await tag.fill('Justificatif');
+    await tag.press('Enter');
+    await expect(info.getByRole('button',{name:'Retirer le tag Justificatif'})).toBeVisible();
+
     const notes = info.locator('#tb-doc-info-notes');
     await notes.fill('Première ligne\nDeuxième ligne');
     page.once('dialog', dial => dial.dismiss());
@@ -207,10 +231,12 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(notes).toHaveValue('Première ligne\nDeuxième ligne');
     expect(request.notes).toBe('Première ligne\nDeuxième ligne');
     expect(request.expires_at).toBeNull();
+    expect(request.tags).toContain('Justificatif');
     expect(await info.evaluate(el => [...el.querySelectorAll('input,select,textarea')].every(field => field.getBoundingClientRect().right <= el.getBoundingClientRect().right))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     page.once('dialog', dial => dial.accept());
     await page.keyboard.press('Escape');
     await expect(info).toBeHidden();
+    if(process.env.WL_DOC_SHOT) await page.screenshot({path:process.env.WL_DOC_SHOT+'/'+width+'.png'});
   });
 }

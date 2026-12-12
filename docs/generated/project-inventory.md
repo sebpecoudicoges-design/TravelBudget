@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `0f35c79103b65fd631d6837e4f4e7dbfcada74a5`
-> Empreinte du snapshot : `4ff6f51da72a21ffa53fe0c21c99e17e0555983c4e8850ca4d41dd34695e3579`
-> Généré le : `2026-12-12T04:14:38.364Z`
+> Commit analysé : `c99ecb4297aec095b7cb54e3fdbb0dd10f93d4fd`
+> Empreinte du snapshot : `f3f1942c719c41c82ee73228766fa02cee513cfbb12b85d28806fa1665ae9a74`
+> Généré le : `2026-12-12T04:30:11.142Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 77 |
-| Fichiers de tests | 265 |
+| Fichiers de tests | 267 |
 | Migrations Supabase | 192 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -405,6 +405,7 @@ Modules :
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/cashflow-treasury.spec.js`
 - `tests/e2e/cashflow-visibility.spec.js`
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
@@ -459,6 +460,7 @@ Modules :
 - `tests/core/canonicalRecords.test.js`
 - `tests/core/cashflowBudgetPreparation.test.js`
 - `tests/core/cashflowRenderQueue.test.js`
+- `tests/core/cashflowTreasurySeries.test.js`
 - `tests/core/dailyBudgetRules.test.js`
 - `tests/core/detachedTripPayment.test.js`
 - `tests/core/documentRules.test.js`
@@ -527,6 +529,7 @@ Modules :
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/cashflow-treasury.spec.js`
 - `tests/e2e/cashflow-visibility.spec.js`
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`

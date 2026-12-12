@@ -1530,6 +1530,7 @@ state.wallets = (w || []).map((x) => ({
   archived_at: x.archived_at || null,
   balance_snapshot_at: x.balance_snapshot_at || null,
   balanceSnapshotAt: x.balance_snapshot_at || null,
+  createdAt: x.created_at || null,
 }));
 
   state.transactions = (tx || []).map((x) => ({

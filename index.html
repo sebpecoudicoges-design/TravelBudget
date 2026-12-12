@@ -2185,8 +2185,7 @@
     }
     .analysis-card-kicker,
     .dashboard-card-kicker,
-    .tb-asset-kicker,
-    .tb-doc-kicker{
+    .tb-asset-kicker{
       color:var(--bp-muted) !important;
       letter-spacing:.10em !important;
       font-weight:950 !important;
@@ -2199,7 +2198,6 @@
       gap:16px;
     }
     .tb-assets-head,
-    .tb-doc-hero,
     .tb-inbox-head{
       border-radius:24px !important;
       border:1px solid var(--bp-line) !important;
@@ -2210,14 +2208,12 @@
       padding:20px !important;
     }
     .tb-assets-head h2,
-    .tb-doc-hero h2,
     .tb-inbox-head h2{
       color:#fff !important;
       font-size:28px !important;
       letter-spacing:-.04em !important;
     }
     .tb-assets-head p,
-    .tb-doc-hero p,
     .tb-inbox-head p{
       color:rgba(248,250,252,.78) !important;
     }
@@ -2234,13 +2230,7 @@
     }
     .tb-assets-summary-card,
     .tb-asset-card,
-    .tb-doc-card,
-    .tb-inbox-card,
-    .tb-doc-sidebar,
-    .tb-doc-main,
-    .tb-doc-toolbar,
-    .tb-doc-batchbar,
-    .tb-doc-filters{
+    .tb-inbox-card{
       border-radius:22px !important;
       border:1px solid var(--bp-line) !important;
       background:linear-gradient(180deg, rgba(255,255,255,.96), rgba(248,250,252,.90)) !important;
@@ -2248,13 +2238,7 @@
     }
     body.theme-dark .tb-assets-summary-card,
     body.theme-dark .tb-asset-card,
-    body.theme-dark .tb-doc-card,
-    body.theme-dark .tb-inbox-card,
-    body.theme-dark .tb-doc-sidebar,
-    body.theme-dark .tb-doc-main,
-    body.theme-dark .tb-doc-toolbar,
-    body.theme-dark .tb-doc-batchbar,
-    body.theme-dark .tb-doc-filters{
+    body.theme-dark .tb-inbox-card{
       background:linear-gradient(180deg, rgba(17,24,39,.96), rgba(15,23,42,.90)) !important;
     }
     .tb-assets-summary-card.primary{
@@ -2262,7 +2246,6 @@
       color:#fff !important;
     }
     .tb-assets-grid,
-    .tb-doc-grid,
     .tb-inbox-list{
       gap:14px !important;
     }
@@ -2270,7 +2253,6 @@
       padding:18px !important;
     }
     .tb-asset-top h3,
-    .tb-doc-name,
     .tb-inbox-title{
       font-weight:950 !important;
       letter-spacing:-.025em !important;
@@ -2283,7 +2265,6 @@
     .tb-asset-facts span,
     .tb-asset-owners span,
     .tb-asset-events span,
-    .tb-doc-tag,
     .tb-inbox-chip{
       border-color:var(--bp-line) !important;
       background:rgba(8,145,178,.07) !important;
@@ -2293,7 +2274,6 @@
     .tb-assets-actions button,
     .tb-asset-add-btn,
     .tb-doc-actions button,
-    .tb-doc-card-actions button,
     .tb-inbox-actions button,
     .tb-inbox-buttons button{
       border-radius:13px !important;
@@ -2317,214 +2297,48 @@
       background:rgba(225,29,72,.08) !important;
       border-color:rgba(225,29,72,.24) !important;
     }
-    .tb-doc-layout{
-      gap:16px !important;
-      grid-template-columns:minmax(250px, 280px) minmax(0,1fr) !important;
-    }
-    .tb-doc-sidebar{
-      padding:16px 14px !important;
-      overflow:hidden;
-      background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.94)) !important;
-    }
-    body.theme-dark .tb-doc-sidebar{
-      background:linear-gradient(180deg, rgba(17,24,39,.98), rgba(15,23,42,.94)) !important;
-    }
-    .tb-doc-sidebar-head{
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:8px;
-      margin-bottom:14px;
-    }
-    .tb-doc-sidebar-head .btn{
-      min-height:34px;
-      padding:7px 10px;
-      white-space:nowrap;
-      border-radius:999px !important;
-    }
-    .tb-doc-folder{
-      min-width:0;
-      min-height:34px;
-      padding:8px 10px !important;
-      border-radius:999px !important;
-      color:var(--bp-ink);
-    }
-    .tb-doc-folder span{
-      min-width:0;
-      overflow:hidden;
-      text-overflow:ellipsis;
-      white-space:nowrap;
-    }
-    .tb-doc-folder small{
-      min-width:24px;
-      height:22px;
-      display:inline-grid;
-      place-items:center;
-      border-radius:999px;
-      background:rgba(15,23,42,.06);
-      font-size:11px;
-      opacity:1 !important;
-    }
-    body.theme-dark .tb-doc-folder small{ background:rgba(255,255,255,.08); }
-    .tb-doc-folder.active{
-      background:linear-gradient(135deg, rgba(37,99,235,.14), rgba(8,145,178,.10)) !important;
-      box-shadow:inset 0 0 0 1px rgba(37,99,235,.18) !important;
-    }
-    .tb-doc-folder-row{
-      margin-bottom:6px !important;
-    }
-    .tb-doc-folder-row.sub{
-      margin-left:10px !important;
-      opacity:.92;
-    }
-    .tb-doc-folder-tools{
-      padding-left:8px;
-      background:linear-gradient(90deg, rgba(255,255,255,0), var(--bp-surface) 26%);
-    }
-    body.theme-dark .tb-doc-folder-tools{
-      background:linear-gradient(90deg, rgba(15,23,42,0), var(--bp-surface-soft) 26%);
-    }
-    .tb-doc-folder-icon{
-      box-shadow:none !important;
-      width:26px !important;
-      height:26px !important;
-      border-radius:999px !important;
-      font-size:9px !important;
-      padding:0 !important;
-    }
-    .tb-doc-card{
-      position:relative;
-      overflow:hidden;
-      padding:20px !important;
-      min-height:0 !important;
-      transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
-      border-radius:26px !important;
-      background:
-        radial-gradient(circle at 92% 0%, rgba(14,165,233,.10), transparent 34%),
-        linear-gradient(180deg, #ffffff, #f8fafc) !important;
-    }
-    .tb-doc-card::before{
-      content:"";
-      position:absolute;
-      left:20px;
-      right:20px;
-      top:0;
-      height:3px;
-      border-radius:0 0 999px 999px;
-      background:linear-gradient(90deg, #2563eb, #0891b2);
-      opacity:.72;
-    }
-    body.theme-dark .tb-doc-card{
-      background:
-        radial-gradient(circle at 92% 0%, rgba(34,211,238,.14), transparent 34%),
-        linear-gradient(180deg, rgba(17,24,39,.98), rgba(15,23,42,.94)) !important;
-    }
-    .tb-doc-top{
-      align-items:stretch !important;
-    }
-    .tb-doc-select{
-      width:28px;
-      height:28px;
-      display:grid !important;
-      place-items:center;
-      border:1px solid var(--bp-line);
-      border-radius:10px;
-      background:rgba(255,255,255,.76);
-    }
-    body.theme-dark .tb-doc-select{ background:rgba(30,41,59,.76); }
-    .tb-doc-fav{
-      width:auto !important;
-      min-width:58px;
-      height:30px;
-      padding:0 11px !important;
-      border-radius:999px !important;
-      background:rgba(15,23,42,.78) !important;
-      color:#fff !important;
-      font-size:11px !important;
-      font-weight:900 !important;
-      backdrop-filter:blur(10px);
-      box-shadow:0 10px 24px rgba(15,23,42,.18);
-    }
-    .tb-doc-name{
-      font-size:16px;
-      line-height:1.2 !important;
-      margin-top:2px;
-    }
-    .tb-doc-thumb{
-      height:112px !important;
-      border-radius:20px !important;
-      font-size:18px !important;
-      font-weight:950;
-      color:rgba(15,23,42,.50);
-      background:linear-gradient(135deg, #eef6ff, #f8fafc) !important;
-    }
-    body.theme-dark .tb-doc-thumb{
-      color:rgba(248,250,252,.62);
-      background:linear-gradient(135deg, rgba(8,145,178,.16), rgba(37,99,235,.10)) !important;
-    }
-    .tb-doc-link-badge{
-      border-color:rgba(8,145,178,.16) !important;
-      background:rgba(8,145,178,.08) !important;
-      color:var(--bp-ink) !important;
-    }
-    .tb-doc-tags{
-      gap:6px !important;
-      max-height:24px;
-      overflow:hidden;
-    }
-    .tb-doc-tag{
-      border:0 !important;
-      background:rgba(15,23,42,.06) !important;
-      color:var(--bp-muted) !important;
-      font-size:10px !important;
-      padding:5px 8px !important;
-    }
-    .tb-doc-card:has(.tb-doc-select input:checked){
-      border-color:rgba(8,145,178,.42) !important;
-      box-shadow:0 0 0 4px rgba(8,145,178,.10), var(--bp-shadow-card) !important;
-    }
-    .tb-doc-card-actions{
-      grid-template-columns:1fr 1fr !important;
-      gap:10px !important;
-      margin-top:4px !important;
-    }
-    .tb-doc-card-actions > .btn{
-      min-height:40px;
-      border-radius:14px !important;
-    }
-    .tb-doc-more{
-      grid-column:1/-1;
-      background:transparent !important;
-      border:0 !important;
-      padding:0 !important;
-    }
-    .tb-doc-more summary{
-      width:max-content;
-      min-height:28px;
-      color:var(--bp-muted);
-      font-size:12px;
-      font-weight:850;
-      padding:4px 2px;
-    }
-    .tb-doc-more > div{
-      grid-template-columns:1fr 1fr !important;
-    }
-    .tb-doc-more .btn{
-      min-height:38px;
-      white-space:normal;
-    }
-    .tb-doc-grid{
-      grid-template-columns:repeat(auto-fill,minmax(320px,1fr)) !important;
-      gap:22px !important;
-    }
-    .tb-doc-card:hover,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     .tb-inbox-card:hover,
     .tb-asset-card:hover{
       transform:translateY(-1px);
       border-color:rgba(8,145,178,.22) !important;
       box-shadow:0 20px 54px rgba(15,23,42,.11) !important;
     }
-    .tb-doc-thumb,
     .tb-inbox-preview{
       border-radius:16px !important;
       background:linear-gradient(135deg, rgba(8,145,178,.10), rgba(37,99,235,.08)) !important;
@@ -2607,7 +2421,7 @@
         grid-column:span 1;
       }
       .tb-assets-summary{ grid-template-columns:1fr 1fr; }
-      .tb-doc-layout{ grid-template-columns:1fr !important; }
+
     }
     @media (max-width: 620px){
       .tx-filters-card .row{ grid-template-columns:1fr; }
@@ -2620,13 +2434,11 @@
       }
       .tb-assets-summary{ grid-template-columns:1fr; }
       .tb-assets-head,
-      .tb-doc-hero,
       .tb-inbox-head{ padding:16px !important; }
       .tb-assets-head h2,
-      .tb-doc-hero h2,
       .tb-inbox-head h2{ font-size:24px !important; }
-      .tb-doc-grid{ grid-template-columns:1fr !important; }
-      .tb-doc-more > div{ grid-template-columns:1fr !important; }
+
+
     }
 
     /* =========================
@@ -2784,9 +2596,6 @@
     .tb-settings-card,
     .tb-period-card,
     .tb-recurring-item,
-    .tb-doc-sidebar,
-    .tb-doc-main,
-    .tb-doc-card,
     .tb-inbox-card,
     .tb-assets-summary-card,
     .tb-asset-card,
@@ -2808,9 +2617,6 @@
     body.theme-dark .tb-settings-card,
     body.theme-dark .tb-period-card,
     body.theme-dark .tb-recurring-item,
-    body.theme-dark .tb-doc-sidebar,
-    body.theme-dark .tb-doc-main,
-    body.theme-dark .tb-doc-card,
     body.theme-dark .tb-inbox-card,
     body.theme-dark .tb-assets-summary-card,
     body.theme-dark .tb-asset-card,
@@ -2825,7 +2631,6 @@
     .card:hover,
     .wallet:hover,
     .tx:hover,
-    .tb-doc-card:hover,
     .tb-asset-card:hover,
     .tb-inbox-card:hover{
       transform:translateY(-2px);
@@ -2857,8 +2662,6 @@
     }
     .pill,
     .tag,
-    .tb-doc-tag,
-    .tb-doc-link-badge,
     .tb-inbox-chip,
     .tb-inbox-badge,
     .tb-asset-facts span,
@@ -2883,7 +2686,6 @@
         linear-gradient(135deg, rgba(15,23,42,.97), rgba(37,99,235,.93) 54%, rgba(8,145,178,.88)) !important;
       box-shadow:0 30px 90px rgba(15,23,42,.20) !important;
     }
-    .tb-doc-hero,
     .tb-assets-head,
     .tb-inbox-head{
       border-radius:30px !important;
@@ -2893,7 +2695,6 @@
         rgba(255,255,255,.74) !important;
       box-shadow:0 20px 58px rgba(15,23,42,.09) !important;
     }
-    body.theme-dark .tb-doc-hero,
     body.theme-dark .tb-assets-head,
     body.theme-dark .tb-inbox-head{
       background:
@@ -2901,32 +2702,26 @@
         radial-gradient(circle at 90% 12%, rgba(16,185,129,.18), transparent 30%),
         rgba(15,23,42,.82) !important;
     }
-    .tb-doc-hero,
     .tb-assets-head,
     .tb-inbox-head{
       color:var(--text) !important;
     }
-    .tb-doc-hero h2,
     .tb-assets-head h2,
     .tb-inbox-head h2{
       color:var(--text) !important;
       text-shadow:none !important;
     }
-    .tb-doc-hero p,
     .tb-assets-head p,
     .tb-inbox-head p{
       color:var(--muted) !important;
       opacity:1 !important;
     }
-    body.theme-dark .tb-doc-hero,
     body.theme-dark .tb-assets-head,
     body.theme-dark .tb-inbox-head,
-    body.theme-dark .tb-doc-hero h2,
     body.theme-dark .tb-assets-head h2,
     body.theme-dark .tb-inbox-head h2{
       color:#f8fafc !important;
     }
-    body.theme-dark .tb-doc-hero p,
     body.theme-dark .tb-assets-head p,
     body.theme-dark .tb-inbox-head p{
       color:rgba(226,232,240,.78) !important;
@@ -3629,7 +3424,7 @@
 <link rel="stylesheet" href="/language-flags.css">
 <link rel="stylesheet" href="./wallet-create.css">
 <link rel="stylesheet" href="./transaction-quick.css">
-<link rel="stylesheet" href="./documents-layout.css">
+<link rel="stylesheet" href="./documents-layout.css?v=pdf-20261212">
 <link rel="stylesheet" href="./categories-layout.css">
 <link rel="stylesheet" href="./brand-forms.css">
 </head>

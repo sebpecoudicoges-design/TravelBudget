@@ -6,6 +6,7 @@
   const UNCLASSIFIED = '@unclassified';
   const layoutKey = 'travelbudget_documents_layout_v1';
   let folderPanelOpen = false;
+  let filtersOpen = window.matchMedia?.('(min-width:821px)').matches ?? true;
   let layout = 'list';
   try { if(localStorage.getItem(layoutKey) === 'grid') layout = 'grid'; } catch(_) {}
   let CACHE = {
@@ -644,7 +645,6 @@ function setSelectedSort(v){
   const tagFilter = selectedTagFilter();
   return docView('renderDocumentMain', {
     ...documentResults(sort),
-    folderName: folder ? folderLabel(folder) : CACHE.selectedFolderId === UNCLASSIFIED ? tr('documents.folder.unclassified') : '',
     sort,
     search: CACHE.search || '',
     tags: tags.map(t => ({ value: t, key: tagKey(t) })),
@@ -675,6 +675,7 @@ function setSelectedSort(v){
     const display = el.querySelector('.tb-doc-display');
     if(display) display.value = layout;
     el.querySelector('.tb-doc-folder-toggle')?.setAttribute('aria-expanded', String(folderPanelOpen));
+    setFilterPanel(el);
     setTimeout(hydrateImageThumbs, 0);
   }
 
@@ -993,6 +994,7 @@ function openInfoModal(doc){
   const input = wrap.querySelector('#tb-doc-info-tags');
   if(!input) return;
   const chips = wrap.querySelector('#tb-doc-info-chips');
+  const editor = wrap.querySelector('#tb-doc-tag-editor');
   const fields = [...wrap.querySelectorAll('input,select,textarea')];
   const initial = fields.map(el => el.value);
   const opener = document.activeElement;
@@ -1012,25 +1014,32 @@ function openInfoModal(doc){
       button.onclick = () => {
         input.value = normalizeTags(input.value).filter(value => tagKey(value) !== tagKey(tag)).join(', ');
         renderTags();
-        input.focus();
+        editor.focus();
       };
       return button;
     }));
   };
   input.addEventListener('input', renderTags);
+  editor.addEventListener('keydown', event => {
+    if(event.isComposing || !['Enter', ','].includes(event.key)) return;
+    event.preventDefault();
+    input.value = normalizeTags([input.value, editor.value].join(', ')).join(', ');
+    editor.value = '';
+    renderTags();
+  });
   wrap.onclick = event => { if(event.target === wrap) close(); };
   wrap.querySelector('[data-doc-info-cancel]').onclick = close;
   wrap.onkeydown = event => {
     if(event.key === 'Escape'){ event.preventDefault(); close(); }
     if(event.key !== 'Tab') return;
-    const controls = [...wrap.querySelectorAll('button:not(:disabled), input, select, textarea')];
+    const controls = [...wrap.querySelectorAll('button:not(:disabled), input:not([type=hidden]), select, textarea')];
     const first = controls[0], last = controls.at(-1);
     if(event.shiftKey && document.activeElement === first){ event.preventDefault(); last?.focus(); }
     else if(!event.shiftKey && document.activeElement === last){ event.preventDefault(); first?.focus(); }
   };
   renderTags();
   document.body.appendChild(wrap);
-  input.focus();
+  editor.focus();
 }
 
 async function editMeta(id){
@@ -1053,7 +1062,7 @@ async function saveInfo(id){
   status.textContent = '';
   try{
     const { error } = await c.from(table('documents','documents')).update({
-      tags: normalizeTagsForFolderId(value('tags'), folderId),
+      tags: normalizeTagsForFolderId([value('tags'), modal.querySelector('#tb-doc-tag-editor').value].join(', '), folderId),
       folder_id: folderId || null,
       expires_at: value('expiry') || null,
       notes: notes.trim() ? notes : null,
@@ -1662,6 +1671,16 @@ async function openDocumentAssetsModal(docId, message){
     root()?.classList.toggle('tb-doc-folders-open', folderPanelOpen);
     button.setAttribute('aria-expanded', String(folderPanelOpen));
   };
+  function setFilterPanel(el){
+    const panel = el?.querySelector('#tb-doc-filters');
+    if(!panel) return;
+    panel.hidden = !filtersOpen;
+    el.querySelector('.tb-doc-filter-toggle')?.setAttribute('aria-expanded', String(filtersOpen));
+  }
+  window.tbDocumentsToggleFilterPanel = function(){
+    filtersOpen = !filtersOpen;
+    setFilterPanel(root());
+  };
   window.tbDocumentsSetDisplay = function(value){
     layout = value === 'grid' ? 'grid' : 'list';
     const el = root();
@@ -1699,7 +1718,7 @@ window.tbDocumentsToggleSuggestedTag = function(tag){
   else tags.push(String(tag || '').trim());
   input.value = normalizeTags(tags.join(', ')).join(', ');
   input.dispatchEvent(new Event('input'));
-  input.focus();
+  document.getElementById('tb-doc-tag-editor')?.focus();
 };
 
 window.tbDocumentsToggleFavoritesFilter = function(){

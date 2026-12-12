@@ -28,6 +28,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     const visibility = controls.getByRole('checkbox', { name: 'Évolution de la trésorerie' });
     await expect(chart.locator('#cashflowCurve svg').first()).toBeVisible();
     await expect(chart.getByRole('heading', { name: 'Évolution de la trésorerie' })).toBeVisible();
+    await chart.getByText('Filtres', { exact: true }).click();
     await chart.locator('#cf-pending-exp').uncheck();
     await expect(chart.locator('#cf-pending-exp')).not.toBeChecked();
     await page.evaluate(() => window.renderCashflowChart());

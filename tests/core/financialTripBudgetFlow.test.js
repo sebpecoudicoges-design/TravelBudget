@@ -10,7 +10,7 @@ import { buildTripAdvanceTransactionArgs, buildTripPersonalShareTransactionArgs,
 const readLegacy = (name) => fs.readFileSync(new URL(`../../public/legacy/js/${name}.js`, import.meta.url), 'utf8');
 const first = '2026-10-20';
 const last = '2026-10-23';
-const wallet = { id: 'wallet-fixture', currency: 'EUR', balance: 500 };
+const wallet = { id: 'wallet-fixture', currency: 'EUR', balance: 500, created_at: '2026-10-19T12:00:00' };
 const tripInput = {
   walletId: wallet.id, currency: wallet.currency, category: 'Food', label: 'Avance dégustation',
   date: first, budgetDateStart: '2026-10-21', budgetDateEnd: last,
@@ -40,6 +40,7 @@ function runLegacy(finances, rangeStart = first, rangeEnd = last) {
     state, Date: FixtureDate, Map, addEventListener() {}, setTimeout() {}, localStorage: { getItem() { return null; } },
     document: { getElementById: (id) => filters[id] ? { value: filters[id] } : null, addEventListener() {}, readyState: 'loading' },
     periodContains: (date) => date >= first && date <= last,
+    getBudgetSegmentForDate: (date) => date >= first && date <= last ? state.period : null,
     amountToBase: (amount) => amount,
   });
   // Match the legacy runtime: globals are window properties.
@@ -77,11 +78,11 @@ it('separates the Trip group cost, wallet debit and allocated personal net budge
   expect([first, '2026-10-21', '2026-10-22', last].map(used)).toEqual([0, 10, 10, 10]);
   expect(analysis).toMatchObject({ expenseReal: 120, incomeReal: 15, deltaReal: -105, spent: 30, credits: 15, velocity: [0, 10, 10, 10] });
 
-  expect(curve.ok).toBe(true);
-  expect(curve.actual.map(point => point.y)).toEqual([380, 380, 395, 395]);
-  expect(curve.forecast.at(-1).y).toBe(395);
-  // The dashboard expense bars show committed expense share, independently of cash timing.
-  expect(curve.budgetUsedVal.map(point => point.y)).toEqual([0, 15, 15, 15]);
+  expect(curve.points.map(point => point.real)).toEqual([380, 380, 395, 395]);
+  expect(curve.forecast).toBe(395);
+  // The budget line adds back the allocated expense share, not the full cash advance.
+  expect(curve.points.map(point => point.budget)).toEqual([330, 295, 275, 240]);
+  expect(curve.delta).toBe(155);
 });
 
 it('filters Analyse cash by operation date, and budget by allocation date', () => {

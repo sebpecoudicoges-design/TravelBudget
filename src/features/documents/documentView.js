@@ -64,7 +64,7 @@ ${thumb}
 
 </div>
 
-<div class="tb-doc-row-copy"><div class="tb-doc-name">${esc(name)}</div>
+<div class="tb-doc-row-copy"><div class="tb-doc-name" title="${esc(name)}">${esc(name)}</div>
 
 <div class="tb-doc-meta">
 <span>${esc(fmtDate(doc.created_at))}</span>
@@ -83,7 +83,7 @@ ${notePreview ? `<div class="tb-doc-note">${esc(notePreview.length > 90 ? `${not
 <div class="tb-doc-card-actions">
 <button class="btn primary" type="button" onclick="window.tbDocumentsPreview('${esc(doc.id)}')">${esc(tr('documents.action.open'))}</button>
 <button class="btn" type="button" onclick="window.tbDocumentsEditMeta('${esc(doc.id)}')">${esc(tr('documents.action.info'))}</button>
-<details class="tb-doc-more">
+<details class="tb-doc-more" name="tb-doc-row-actions">
 <summary aria-label="${esc(tr('documents.action.more'))}">⋯</summary>
 <div>
 <button class="btn"
@@ -121,52 +121,26 @@ export function renderDocumentFolders({
   tr = defaultText,
 }) {
   const selected = String(selectedFolderId || '');
-  const folderRows = folders.map((folder) => {
-    const children = Array.isArray(folder.children) ? folder.children : [];
-    const collapsed = !!folder.collapsed;
-    const childRows = collapsed ? '' : children.map((child) => `
-<div class="tb-doc-folder-row sub">
-<span class="tb-doc-folder-icon-placeholder"></span>
-<button class="tb-doc-folder${String(child.id) === selected ? ' active' : ''}"
-            type="button"
-            onclick="window.tbDocumentsSelectFolder('${esc(child.id)}')">
-<span class="tb-doc-folder-label"><span class="tb-doc-folder-glyph" aria-hidden="true">›</span><span>${esc(child.name)}</span></span>
-<small>${esc(child.count || 0)}</small>
-</button>
-<div class="tb-doc-folder-tools">
-<button class="tb-doc-folder-icon" type="button" aria-label="${esc(tr('documents.folder.rename'))}" title="${esc(tr('documents.folder.rename'))}" onclick="window.tbDocumentsRenameFolder('${esc(child.id)}')">✎</button>
-<button class="tb-doc-folder-icon danger" type="button" aria-label="${esc(tr('documents.folder.delete'))}" title="${esc(tr('documents.folder.delete'))}" onclick="window.tbDocumentsDeleteFolder('${esc(child.id)}')">×</button>
-</div>
-</div>
-      `).join('');
-
-    return `
-<div class="tb-doc-folder-row">
-${children.length ? `<button class="tb-doc-folder-icon" type="button" title="${esc(collapsed ? tr('documents.folder.expand') : tr('documents.folder.collapse'))}" onclick="window.tbDocumentsToggleFolderCollapsed('${esc(folder.id)}')">${collapsed ? '+' : '-'}</button>` : `<span class="tb-doc-folder-icon-placeholder"></span>`}
-<button class="tb-doc-folder${String(folder.id) === selected ? ' active' : ''}"
-          type="button"
-          onclick="window.tbDocumentsSelectFolder('${esc(folder.id)}')">
-<span class="tb-doc-folder-label"><span class="tb-doc-folder-glyph" aria-hidden="true">◆</span><span>${esc(folder.name)}</span></span>
-<small>${esc(folder.count || 0)}</small>
-</button>
-<div class="tb-doc-folder-tools">
-<button class="tb-doc-folder-icon" type="button" aria-label="${esc(tr('documents.folder.subfolder'))}" title="${esc(tr('documents.folder.subfolder'))}" onclick="window.tbDocumentsCreateSubFolder('${esc(folder.id)}')">+</button>
-<button class="tb-doc-folder-icon" type="button" aria-label="${esc(tr('documents.folder.rename'))}" title="${esc(tr('documents.folder.rename'))}" onclick="window.tbDocumentsRenameFolder('${esc(folder.id)}')">✎</button>
-<button class="tb-doc-folder-icon danger" type="button" aria-label="${esc(tr('documents.folder.delete'))}" title="${esc(tr('documents.folder.delete'))}" onclick="window.tbDocumentsDeleteFolder('${esc(folder.id)}')">×</button>
-</div>
-</div>
-${childRows}
-    `;
-  }).join('');
+  const tool = (id, label, fn, cls = '') => `<button class="btn ${cls}" type="button" onclick="window.${fn}('${esc(id)}')">${esc(tr(label))}</button>`;
+  const row = (folder, child = false) => {
+    const { id, name, count = 0, children = [], collapsed } = folder;
+    const select = `<button class="tb-doc-folder${String(id) === selected ? ' active' : ''}" type="button" onclick="window.tbDocumentsSelectFolder('${esc(id)}')"><span>${esc(name)}</span><small>${esc(count)}</small></button>`;
+    const expand = children.length
+      ? `<button class="tb-doc-folder-icon" type="button" aria-expanded="${!collapsed}" aria-label="${esc(tr(collapsed ? 'documents.folder.expand' : 'documents.folder.collapse'))} · ${esc(name)}" onclick="window.tbDocumentsToggleFolderCollapsed('${esc(id)}')">${collapsed ? '+' : '−'}</button>`
+      : '<span class="tb-doc-folder-icon-placeholder"></span>';
+    const menu = `<details class="tb-doc-folder-tools" name="tb-doc-row-actions"><summary aria-label="${esc(tr('documents.action.more'))} · ${esc(name)}">⋯</summary><div>${child ? '' : tool(id,'documents.folder.subfolder','tbDocumentsCreateSubFolder')}${tool(id,'documents.folder.rename','tbDocumentsRenameFolder')}${tool(id,'documents.folder.delete','tbDocumentsDeleteFolder','danger')}</div></details>`;
+    return `<div class="tb-doc-folder-row${child ? ' sub' : ''}">${expand}${select}${menu}</div>${collapsed ? '' : children.map(value => row(value,true)).join('')}`;
+  };
+  const folderRows = folders.map(folder => row(folder)).join('');
 
   return `<aside id="tb-doc-folders" class="tb-doc-sidebar" aria-label="${esc(tr('documents.folders'))}">
 <div class="tb-doc-sidebar-head">
-<div class="tb-doc-sidebar-title"><span class="tb-doc-sidebar-mark" aria-hidden="true">▤</span><span><small>${esc(tr('documents.kicker'))}</small><strong>${esc(tr('documents.folders'))}</strong></span></div>
+<strong>${esc(tr('documents.folders'))}</strong>
 <button class="btn" type="button" onclick="window.tbDocumentsCreateFolder()">${esc(tr('documents.folder.create'))}</button>
 </div>
 
 <button class="tb-doc-folder${selected ? '' : ' active'}" type="button" onclick="window.tbDocumentsSelectFolder('')">
-<span class="tb-doc-folder-label"><span class="tb-doc-folder-glyph" aria-hidden="true">●</span><span>${esc(tr('documents.folder.all'))}</span></span>
+<span>${esc(tr('documents.folder.all'))}</span>
 <small>${esc(allCount)}</small>
 </button>
 
@@ -178,7 +152,6 @@ ${childRows}
 }
 
 export function renderDocumentMain({
-  folderName = '',
   documentCount = 0,
   sort = 'date_desc',
   search = '',
@@ -195,9 +168,7 @@ export function renderDocumentMain({
   dropTargetLabel = '',
   esc = defaultEsc,
   tr = defaultText,
-  atxt = (fr, en) => fr || en || '',
 }) {
-  const title = folderName || tr('documents.folder.all');
   const sortedTags = Array.isArray(tags) ? tags : [];
   const activeTagKey = String(tagFilterKey || tagFilter || '').toLowerCase();
 
@@ -206,13 +177,7 @@ export function renderDocumentMain({
     ondrop="event.preventDefault(); window.tbDocumentsHandleDrop(event)">
 
 <div class="tb-doc-toolbar">
-<div>
-<strong>${esc(title)}</strong>
-<div class="muted" style="font-size:12px;">
-<span id="tb-doc-result-count">${esc(documentCount)}</span> document(s)
-</div>
-</div>
-
+<label for="tb-doc-search">${esc(tr('documents.search.label'))}</label>
 <div class="tb-doc-searchbar">
 <select class="input" aria-label="${esc(tr('documents.sort.label'))}"
           onchange="window.tbDocumentsSetSort(this.value)">
@@ -235,6 +200,8 @@ ${esc(tr('documents.sort.size_desc'))}
           placeholder="${esc(tr('documents.search.placeholder'))}"
           oninput="window.tbDocumentsSetSearch(this.value)"
         />
+<button class="btn tb-doc-filter-toggle" type="button" aria-controls="tb-doc-filters" aria-expanded="true" onclick="window.tbDocumentsToggleFilterPanel(this)">${esc(tr('documents.filter.panel',{ count:Number(!!tagFilter)+Number(onlyFavorites)+Number(onlyExpiring) }))}</button>
+
 </div>
 </div>
 
@@ -247,11 +214,11 @@ ${esc(tr('documents.sort.size_desc'))}
 <button class="btn primary" type="button" onclick="event.stopPropagation(); document.getElementById('tb-doc-file-input')?.click()">${esc(tr('documents.drop.add'))}</button>
 </div>
 
-<div class="tb-doc-filters">
+<div class="tb-doc-controls">
 <select class="input tb-doc-display" aria-label="${esc(tr('documents.display.label'))}" onchange="window.tbDocumentsSetDisplay(this.value)">
 <option value="list">${esc(tr('documents.display.list'))}</option>
 <option value="grid">${esc(tr('documents.display.grid'))}</option>
-</select>
+</select><div class="tb-doc-filters" id="tb-doc-filters">
 <select class="input" onchange="window.tbDocumentsSetTagFilter(this.value)" title="${esc(tr('documents.filter.tag_title'))}">
 <option value="" ${!tagFilter ? 'selected' : ''}>${esc(tr('documents.filter.all_tags'))}</option>
 ${sortedTags.map((item) => {
@@ -266,8 +233,8 @@ ${esc(tr('documents.filter.favorites'))}
 <button class="btn ${onlyExpiring ? 'primary' : ''}" type="button" onclick="window.tbDocumentsToggleExpiringFilter()">
 ${esc(tr('documents.filter.expiring'))}
 </button>
-${tagFilter ? `<button class="btn" type="button" onclick="window.tbDocumentsSetTagFilter('')">Tag: ${esc(tagFilter)} x</button>` : ''}
-</div>
+${tagFilter ? `<button class="btn" type="button" onclick="window.tbDocumentsSetTagFilter('')">Tag: ${esc(tagFilter)} ×</button>` : ''}
+</div></div>
 
 ${selectedCount ? `
 <div class="tb-doc-batchbar">
@@ -283,8 +250,9 @@ ${selectedCount ? `
 </div>
     ` : ''}
 
-${uploading ? `<div class="tb-doc-uploading">${esc(uploading)}</div>` : ''}
-<div id="tb-doc-results">${renderDocumentResults({ loading, error, documentCount, documentCards, esc, tr, atxt })}</div>
+${uploading ? `<div class="tb-doc-uploading" role="status">${esc(uploading)}</div>` : ''}
+<span id="tb-doc-result-count" class="tb-doc-visually-hidden" aria-live="polite">${esc(documentCount)}</span>
+<div id="tb-doc-results">${renderDocumentResults({ loading, error, documentCount, documentCards, esc, tr })}</div>
 </div>`;
 }
 
@@ -295,20 +263,13 @@ export function renderDocumentResults({
   documentCards = '',
   esc = defaultEsc,
   tr = defaultText,
-  atxt = (fr, en) => fr || en || '',
 }) {
   return `
 ${loading ? `<div class="tb-doc-empty">${esc(tr('documents.loading'))}</div>` : ''}
 
 ${error ? `
 <div class="tb-doc-empty">
-<strong>${esc(atxt('Module Documents non initialise.', 'Documents module not initialized.'))}</strong>
-<br><br>
-${esc(error)}
-<br><br>
-<span>
-${esc(atxt('Applique d abord le patch SQL V9.6.5, puis recharge l application.', 'Apply the SQL V9.6.5 patch first, then reload the app.'))}
-</span>
+<strong>${esc(tr('documents.load_failed'))}</strong><p>${esc(error)}</p>
 </div>
     ` : ''}
 
@@ -376,9 +337,9 @@ export function renderDocumentInfoModal({
 
 <div class="tb-doc-form">
 <div>
-<label for="tb-doc-info-tags">${esc(tr('documents.modal.tags'))}</label>
+<label for="tb-doc-tag-editor">${esc(tr('documents.modal.tags'))}</label>
 <div id="tb-doc-info-chips" class="tb-doc-tags"></div>
-<input id="tb-doc-info-tags" class="input" type="text" value="${esc(currentTags)}" placeholder="${esc(tr('documents.modal.add_tag_hint'))}" />
+<input id="tb-doc-info-tags" type="hidden" value="${esc(currentTags)}"><input id="tb-doc-tag-editor" class="input" placeholder="${esc(tr('documents.modal.add_tag_hint'))}">
 ${suggestions.length ? `
 <div class="tb-doc-tags" style="margin-top:8px;">
 ${suggestions.map((tag) => `<button class="btn" type="button" data-tag="${esc(tag)}" onclick="window.tbDocumentsToggleSuggestedTag(this.dataset.tag)">${esc(tag)}</button>`).join('')}

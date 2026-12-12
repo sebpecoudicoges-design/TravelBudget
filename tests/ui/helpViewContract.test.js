@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 const help = fs.readFileSync('public/legacy/js/31_help_faq.js', 'utf8');
 const support = fs.readFileSync('public/__forms.html', 'utf8');
 const receipt = fs.readFileSync('public/support-received.html', 'utf8');
+const documentsLayout = fs.readFileSync('public/documents-layout.css', 'utf8');
 const theme = fs.readFileSync('src/ui/premium-theme.css', 'utf8');
 
 describe('Help view contract', () => {
@@ -45,8 +46,8 @@ describe('Help view contract', () => {
   it('uses premium responsive styles for the treated Help and Documents surfaces', () => {
     expect(theme).toContain('.tb-help-setup-card');
     expect(theme).toContain('.tb-help-diag-help');
-    expect(theme).toContain('.tb-doc-sidebar-mark');
-    expect(theme).toContain('.tb-doc-folder.active');
-    expect(theme).toContain('@media (hover: none), (pointer: coarse)');
+    expect(documentsLayout).toContain('.tb-doc-sidebar-head');
+    expect(documentsLayout).toContain('.tb-doc-folder.active');
+    expect(documentsLayout).toContain('@media(max-width:820px)');
   });
 });

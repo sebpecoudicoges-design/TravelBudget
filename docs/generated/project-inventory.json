@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "0f35c79103b65fd631d6837e4f4e7dbfcada74a5",
-  "snapshotFingerprint": "4ff6f51da72a21ffa53fe0c21c99e17e0555983c4e8850ca4d41dd34695e3579",
-  "generatedAt": "2026-12-12T04:14:38.364Z",
+  "commit": "c99ecb4297aec095b7cb54e3fdbb0dd10f93d4fd",
+  "snapshotFingerprint": "f3f1942c719c41c82ee73228766fa02cee513cfbb12b85d28806fa1665ae9a74",
+  "generatedAt": "2026-12-12T04:30:11.142Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -310,6 +310,7 @@
     "tests/core/canonicalRecords.test.js",
     "tests/core/cashflowBudgetPreparation.test.js",
     "tests/core/cashflowRenderQueue.test.js",
+    "tests/core/cashflowTreasurySeries.test.js",
     "tests/core/dailyBudgetRules.test.js",
     "tests/core/detachedTripPayment.test.js",
     "tests/core/documentRules.test.js",
@@ -378,6 +379,7 @@
     "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
+    "tests/e2e/cashflow-treasury.spec.js",
     "tests/e2e/cashflow-visibility.spec.js",
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",
@@ -640,6 +642,7 @@
     "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
+    "tests/e2e/cashflow-treasury.spec.js",
     "tests/e2e/cashflow-visibility.spec.js",
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",

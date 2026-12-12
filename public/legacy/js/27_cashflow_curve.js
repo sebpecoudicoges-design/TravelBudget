@@ -1,14 +1,4 @@
-/* =========================
-   Cashflow curve (réel + prévision) — ApexCharts
-   - Réel: solde jour par jour (wallets + transactions payées, réparties sur dateStart/dateEnd)
-   - Prévision: réel + (-budget/jour) + impayés (dépenses à payer / rentrées à recevoir) selon toggles
-   - Dépensé/jour: barres sur les jours passés (expenses payées, affects_budget=true, hors out_of_budget & internal)
-   - Seuils: 500€ et 0
-   - Robustesse: jamais de NaN, message "pas de données" si besoin
-   - Globals: window.renderCashflowChart, window.__cashflowChart
-   ========================= */
-
-
+/* Treasury: reconstructed wallet balance, budget reference and forecast. */
 (function () {
 
   // --- local fallbacks (avoid hard dependency on other helpers) ---
@@ -132,15 +122,6 @@ function getKpiScope() {
     return s.mode === "segment" ? getTodaySegment() : null;
   }
 
-  function segLabel(seg) {
-    if (!seg) return "";
-    const s = String(seg.start || seg.start_date || seg.startDate || "").slice(0, 10);
-    const e = String(seg.end || seg.end_date || seg.endDate || "").slice(0, 10);
-    const c = String(seg.baseCurrency || seg.base_currency || seg.base || "").toUpperCase();
-    const range = (s && e) ? `${s} → ${e}` : (s || e || "");
-    return `${range}${c ? ` (${c})` : ""}`.trim();
-  }
-
   // Category filter (same philosophy as expense pie chart)
   const CASHFLOW_CATS_KEY = "travelbudget_cashflow_excluded_categories_v1";
   let excludedCats = new Set();
@@ -205,26 +186,6 @@ function getKpiScope() {
     }
   }
 
-  function _scopeHasMultipleSegmentCurrencies(scopeObj) {
-    try {
-      const s = scopeObj || getKpiScope();
-      const startStr = String(s?.start || state?.period?.start || "").slice(0, 10);
-      const endStr = String(s?.end || state?.period?.end || "").slice(0, 10);
-      const start = window.parseISODateOrNull?.(startStr);
-      const end = window.parseISODateOrNull?.(endStr);
-      if (!start || !end) return false;
-      const seen = new Set();
-      (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(start, end, (d) => {
-        const ds = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-        const cur = _segmentBaseForDate(ds);
-        if (cur) seen.add(cur);
-      });
-      return seen.size > 1;
-    } catch (_) {
-      return false;
-    }
-  }
-
   function _scopeSpansMultipleSegments(scopeObj) {
     try {
       const s = scopeObj || getKpiScope();
@@ -262,29 +223,7 @@ function getKpiScope() {
     const anchor = String(scope?.start || todayStr()).slice(0, 10);
     const segBase = _segmentBaseForDate(anchor);
     if (segBase) return segBase;
-    return base(scope);
-  }
-
-  function base(scopeObj) {
-    const scope = scopeObj || getKpiScope();
-    const selSeg = getSelectedSegment(scope);
-    if (selSeg && (selSeg.baseCurrency || selSeg.base_currency)) {
-      return String(selSeg.baseCurrency || selSeg.base_currency || "").toUpperCase();
-    }
-
-    const multiSegCurrency = _scopeHasMultipleSegmentCurrencies(scope);
-    if (multiSegCurrency) {
-      const acct = accountBase();
-      if (acct) return acct;
-    }
-
-    const anchor = String(scope?.start || todayStr()).slice(0, 10);
-    const segBase = _segmentBaseForDate(anchor);
-    if (segBase) return segBase;
-
-    const d = todayStr();
-    if (typeof window.getDisplayCurrency === "function") return String(window.getDisplayCurrency(d) || "").toUpperCase();
-    return String(window.state?.period?.baseCurrency || "").toUpperCase();
+    return String(window.getDisplayCurrency?.(todayStr()) || window.state?.period?.baseCurrency || "").toUpperCase();
   }
 
   function accountBase() {
@@ -305,46 +244,21 @@ function getKpiScope() {
     return Number.isFinite(n) ? n : 0;
   }
 
-  function toRenderForDate(amount, cur, dateStr, renderCurrency) {
-    const target = String(renderCurrency || base() || '').toUpperCase();
-    const a = safeNum(amount);
+  function toRenderForDate(amount, cur, dateStr, target) {
     const source = String(cur || target).toUpperCase();
-    if (!target) return a;
-    if (source === target) return a;
-
-    try {
-      const seg = (typeof window.getBudgetSegmentForDate === 'function') ? window.getBudgetSegmentForDate(dateStr) : null;
-      if (seg && typeof window.fxConvert === 'function') {
-        const rates = (typeof window.fxRatesForSegment === 'function')
-          ? window.fxRatesForSegment(seg)
-          : (typeof window.fxGetEurRates === 'function' ? window.fxGetEurRates() : {});
-        const out = (typeof window.tbFxConvertForDateCached === 'function') ? window.tbFxConvertForDateCached(a, source, target, dateStr) : window.fxConvert(a, source, target, rates);
-        if (out !== null && Number.isFinite(out)) return out;
-      }
-    } catch (_) {}
-
-    if (typeof window.safeFxConvert === 'function') {
-      const out = window.safeFxConvert(a, source, target, null);
-      if (out !== null && Number.isFinite(out)) return out;
-    }
-    if (typeof window.fxConvert === 'function') {
-      const out = (typeof window.tbFxConvertForDateCached === 'function') ? window.tbFxConvertForDateCached(a, source, target, dateStr) : window.fxConvert(a, source, target);
-      if (out !== null && Number.isFinite(out)) return out;
-    }
-    return source === target ? a : 0;
+    if (!Number.isFinite(amount)) return null;
+    if (!amount || source === target) return amount;
+    const seg = window.getBudgetSegmentForDate?.(dateStr);
+    const rates = seg ? window.fxRatesForSegment?.(seg) : undefined;
+    const value = window.fxConvert?.(amount, source, target, rates);
+    return Number.isFinite(value) ? value : null;
   }
 
-  function getDailyBudgetInRenderCurrency(dateStr, renderCurrency) {
-    try {
-      const info = (typeof window.getDailyBudgetInfoForDate === 'function')
-        ? window.getDailyBudgetInfoForDate(dateStr)
-        : null;
-      const daily = safeNum(info?.daily ?? info?.dailyBudget ?? 0);
-      const sourceCur = String(info?.baseCurrency || _segmentBaseForDate(dateStr) || renderCurrency || '').toUpperCase();
-      return toRenderForDate(daily, sourceCur, dateStr, renderCurrency);
-    } catch (_) {
-      return 0;
-    }
+  function getDailyBudgetInRenderCurrency(dateStr, target) {
+    const seg = window.getBudgetSegmentForDate?.(dateStr);
+    if (!seg || seg.dailyBudgetBase == null || seg.dailyBudgetBase === '') return null;
+    const daily = Number(seg.dailyBudgetBase);
+    return daily >= 0 ? toRenderForDate(daily, seg.baseCurrency, dateStr, target) : null;
   }
 
   function prepareBudgetExpenses() {
@@ -352,7 +266,7 @@ function getKpiScope() {
       const txs = Array.isArray(window.state?.transactions) ? window.state.transactions : [];
       const rows = [];
       for (const t of txs) {
-        if (shouldHideFromBudgetViews(t)) continue;
+        if (!txMatchesActiveTravel(t) || shouldHideFromBudgetViews(t)) continue;
         const type = String(t?.type || '').toLowerCase();
         if (type !== 'expense') continue;
 
@@ -395,74 +309,14 @@ function getKpiScope() {
       let sum = 0;
       for (const row of rows) {
         if (dateStr < row.start || dateStr > row.end) continue;
-        sum += toRenderForDate(row.perDay, row.currency || renderCurrency, dateStr, renderCurrency);
+        const value = toRenderForDate(row.perDay, row.currency, dateStr, renderCurrency);
+        if (value === null) return null;
+        sum += value;
       }
       return sum;
     } catch (_) {
-      return 0;
+      return null;
     }
-  }
-
-  function toBase(amount, cur, scopeObj) {
-    const b = base(scopeObj);
-    const a = safeNum(amount);
-    const c = String(cur || b).toUpperCase();
-
-    if (!b) return a;
-
-    // If a specific segment is selected, convert using that segment's FX overrides
-    // without relying on the global display-currency mechanism.
-    const selSeg = getSelectedSegment(scopeObj);
-    if (selSeg && typeof window.fxConvert === "function") {
-      const rates = (typeof window.fxRatesForSegment === "function")
-        ? window.fxRatesForSegment(selSeg)
-        : (typeof window.fxGetEurRates === "function" ? window.fxGetEurRates() : {});
-      const v = window.fxConvert(a, c, b, rates);
-      return (v === null || !Number.isFinite(v)) ? 0 : v;
-    }
-
-    if (typeof window.amountToDisplayForDate === "function") {
-      const v = window.amountToDisplayForDate(a, c, todayStr());
-      return Number.isFinite(v) ? v : 0;
-    }
-    if (typeof window.amountToBase === "function") {
-      const v = window.amountToBase(a, c);
-      return Number.isFinite(v) ? v : 0;
-    }
-    if (typeof window.safeFxConvert === "function") {
-      return window.safeFxConvert(a, c, b, 0);
-    }
-    if (typeof window.fxConvert === "function") {
-      const v = window.fxConvert(a, c, b);
-      return (v === null || !Number.isFinite(v)) ? 0 : v;
-    }
-    return (c === b) ? a : 0;
-  }
-
-  function sumWalletsBase(scopeObj) {
-    const b = base(scopeObj);
-    if (!b) return 0;
-    let total = 0;
-    for (const w of (window.state?.wallets || [])) {
-      const eff = (typeof window.tbGetWalletEffectiveBalance === "function")
-        ? (window.tbGetWalletEffectiveBalance(w?.id) || 0)
-        : (w?.balance || 0);
-      total += toBase(eff || 0, w?.currency || b, scopeObj);
-    }
-    return round2(total);
-  }
-
-  function sumWalletsInCurrency(scopeObj, renderCurrency) {
-    const target = String(renderCurrency || curveCurrency(scopeObj) || base(scopeObj) || "").toUpperCase();
-    if (!target) return 0;
-    let total = 0;
-    for (const w of (window.state?.wallets || [])) {
-      const eff = (typeof window.tbGetWalletEffectiveBalance === "function")
-        ? (window.tbGetWalletEffectiveBalance(w?.id) || 0)
-        : (w?.balance || 0);
-      total += toRenderForDate(eff || 0, w?.currency || target, todayStr(), target);
-    }
-    return round2(total);
   }
 
     function txCashDateRange(tx) {
@@ -502,7 +356,7 @@ function getKpiScope() {
 
   function shouldHideFromBudgetViews(tx) {
     if (typeof window.tbShouldHideFromBudgetViews === 'function') return window.tbShouldHideFromBudgetViews(tx);
-    return true;
+    return !!(tx?.isInternal ?? tx?.is_internal);
   }
 
   function daysInclusive(d1, d2) {
@@ -512,368 +366,139 @@ function getKpiScope() {
     return Math.max(0, n) + 1;
   }
 
-  function addDistributed(map, start, end, delta) {
-    const n = daysInclusive(start, end);
-    if (!n) return;
-    const perDay = delta / n;
-
-    (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(start, end, (d) => {
-      const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-      map[k] = (map[k] || 0) + perDay;
-    });
-  }
-
   function txMatchesActiveTravel(tx) {
-    const activeTravelId = String(window.state?.activeTravelId || state?.activeTravelId || '');
+    const activeTravelId = String(window.state?.activeTravelId || '');
     if (!activeTravelId) return true;
     const txTravelId = String(tx?.travelId || tx?.travel_id || '');
     return !txTravelId || txTravelId === activeTravelId;
   }
 
-  function buildMaps(periodStart, periodEnd, renderCurrency) {
-  const paidSpentAll = {};         // paid expense only (positive), ALL expenses (for "Dépensé/jour")
-  const paidSpentBudget = {};      // paid expense only (positive), affects budget and not out_of_budget (gross budget series, before refunds)
-  const pendingNetExp = {};        // pending expense only (negative already)
-  const pendingNetInc = {};        // pending income only (positive)
-
-  const txs = window.state?.transactions || [];
-  const b = String(renderCurrency || base() || '').toUpperCase();
-
-  for (const t of txs) {
-    if (!t) continue;
-    if (!txMatchesActiveTravel(t)) continue;
-    if (typeof window.tbIsInternalMovement === 'function' ? window.tbIsInternalMovement(t) : !!t.isInternal) continue;
-
-    const cat = (t.category !== undefined && t.category !== null) ? String(t.category) : "";
-    const catExcluded = cat && excludedCats.has(cat);
-
-    const cashRng = txCashDateRange(t);
-    if (!cashRng) continue;
-
-    const budgetRng = txBudgetDateRange(t) || cashRng;
-
-    const cashS = (cashRng.start < periodStart) ? periodStart : cashRng.start;
-    const cashE = (cashRng.end > periodEnd) ? periodEnd : cashRng.end;
-
-    const budgetS = (budgetRng.start < periodStart) ? periodStart : budgetRng.start;
-    const budgetE = (budgetRng.end > periodEnd) ? periodEnd : budgetRng.end;
-
-    const cashInRange = !(cashE < periodStart || cashS > periodEnd);
-    const budgetInRange = !(budgetE < periodStart || budgetS > periodEnd);
-
-    if (!cashInRange && !budgetInRange) continue;
-
-    const p = (t.payNow ?? t.pay_now);
-    const isPaid = (p === undefined) ? true : !!p;
-
-    const type = String(t.type || "").toLowerCase();
-    if (type !== "expense" && type !== "income") continue;
-
-    const amount = safeNum(t.amount || 0);
-    if (!Number.isFinite(amount) || amount === 0) continue;
-
-    const affectsBudget = (t.affectsBudget ?? t.affects_budget) !== false;
-    const outOfBudget = !!t.outOfBudget || !!t.out_of_budget;
-
-    const totalCashDays = daysInclusive(cashRng.start, cashRng.end);
-    if (!totalCashDays) continue;
-    const perDayCashRaw = amount / totalCashDays;
-
-    const totalBudgetDays = daysInclusive(budgetRng.start, budgetRng.end);
-    const perDayBudgetRaw = totalBudgetDays ? (amount / totalBudgetDays) : perDayCashRaw;
-
-    if (isPaid) {
-      if (cashInRange) {
-        (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(cashS, cashE, (d) => {
-          const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-          const perDayRender = toRenderForDate(perDayCashRaw, t.currency || b, k, b);
-          if (!Number.isFinite(perDayRender)) return;
-
-          if (type === "expense") {
-            if (!catExcluded) paidSpentAll[k] = safeNum(paidSpentAll[k]) + perDayRender;
-          }
-        });
-      }
-
-      if (budgetInRange) {
-        (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(budgetS, budgetE, (d) => {
-          const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-          const perDayRender = toRenderForDate(perDayBudgetRaw, t.currency || b, k, b);
-          if (!Number.isFinite(perDayRender)) return;
-
-          if (type === "expense") {
-            if (!catExcluded && affectsBudget && !outOfBudget) {
-              paidSpentBudget[k] = safeNum(paidSpentBudget[k]) + perDayRender;
-            }
-          }
-        });
-      }
-    } else {
-      const affectsCash = t.affectsCash ?? !isTripBudgetOnlyTx(t);
-      const isBudgetOnly = affectsBudget && !affectsCash;
-
-      if (isBudgetOnly) {
-        if (budgetInRange) {
-          (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(budgetS, budgetE, (d) => {
-            const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-            const perDayRender = toRenderForDate(perDayBudgetRaw, t.currency || b, k, b);
-            if (!Number.isFinite(perDayRender)) return;
-
-            if (!outOfBudget && !catExcluded && type === "expense") {
-              paidSpentBudget[k] = safeNum(paidSpentBudget[k]) + perDayRender;
-            }
-          });
-        }
-      } else {
-        if (cashInRange) {
-          (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(cashS, cashE, (d) => {
-            const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-            const perDayRender = toRenderForDate(perDayCashRaw, t.currency || b, k, b);
-            if (!Number.isFinite(perDayRender)) return;
-
-            if (type === "expense") pendingNetExp[k] = safeNum(pendingNetExp[k]) - perDayRender;
-            else pendingNetInc[k] = safeNum(pendingNetInc[k]) + perDayRender;
-          });
-        }
-      }
+  function buildTreasury(start, end, today, target) {
+    const state = window.state;
+    const wallets = new Map((state.wallets || []).map(w => [String(w.id), w]));
+    const txs = (state.transactions || []).filter(t => t && txMatchesActiveTravel(t));
+    const actualByDay = new Map(), pendingByDay = new Map();
+    const iso = window.toLocalISODate || _toISODate;
+    const each = window.forEachDateInclusive || _forEachDateInclusive;
+    const todayISO = iso(today), tomorrow = _addDays(today, 1);
+    let current = wallets.size ? 0 : null, reliableFrom = '';
+    const stamp = v => typeof v === 'number' ? v : Date.parse(v);
+    for (const [id, w] of wallets) {
+      const value = toRenderForDate(Number(window.tbGetWalletEffectiveBalance?.(id) ?? w.balance), w.currency, todayISO, target);
+      current = current === null || value === null ? null : current + value;
+      const floor = [w.createdAt ?? w.created_at, w.balanceSnapshotAt ?? w.balance_snapshot_at].map(stamp)
+        .filter(Number.isFinite).map(t => iso(new Date(t))).sort().at(-1) || todayISO;
+      if (floor > reliableFrom) reliableFrom = floor;
     }
-  }
-
-  return { paidSpentAll, paidSpentBudget, pendingNetExp, pendingNetInc };
-}
-
-  function walletEventDateStr(tx) {
-    const raw = tx?.dateStart || tx?.date_start || tx?.date || tx?.at || tx?.created_at;
-    const parse = (window.parseISODateOrNull ? window.parseISODateOrNull : _parseISODate);
-    const d = parse(raw);
-    if (!d) return "";
-    return (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-  }
-
-  function txWalletEffectAmount(tx, targetCurrency, dateStr) {
-    const amt = safeNum(tx?.amount || 0);
-    if (!Number.isFinite(amt) || amt === 0) return 0;
-    const type = String(tx?.type || "").toLowerCase();
-    if (type !== "expense" && type !== "income") return 0;
-    const converted = toRenderForDate(amt, tx?.currency || targetCurrency, dateStr || todayStr(), targetCurrency);
-    if (!Number.isFinite(converted) || converted === 0) return 0;
-    return type === "income" ? converted : -converted;
-  }
-
-  function buildPaidWalletEffectMap(periodStart, periodEnd, renderCurrency) {
-    const out = {};
-    const target = String(renderCurrency || curveCurrency() || "").toUpperCase();
-    const txs = Array.isArray(window.state?.transactions) ? window.state.transactions : [];
+    function add(map, k, value) {
+      const total = map.has(k) ? map.get(k) : 0;
+      map.set(k, total === null || value === null ? null : total + value);
+    }
     for (const t of txs) {
-      if (!t) continue;
-      if (!txMatchesActiveTravel(t)) continue;
-      const walletId = String(t?.walletId ?? t?.wallet_id ?? "");
-      if (!walletId) continue;
-      const p = (t.payNow ?? t.pay_now);
-      const isPaid = (p === undefined) ? true : !!p;
-      if (!isPaid) continue;
-      if (shouldHideFromBudgetViews(t)) continue;
-      const ds = walletEventDateStr(t);
-      if (!ds) continue;
-      const d = (window.parseISODateOrNull ? window.parseISODateOrNull : _parseISODate)(ds);
-      if (!d) continue;
-      if (d < periodStart || d > periodEnd) continue;
-      const signed = txWalletEffectAmount(t, target, ds);
-      if (!Number.isFinite(signed) || signed === 0) continue;
-      out[ds] = safeNum(out[ds]) + signed;
-    }
-    return out;
-  }
-    function sumPaidWalletEffectsBetween(fromDateStr, toDateStr, renderCurrency) {
-    const parse = (window.parseISODateOrNull ? window.parseISODateOrNull : _parseISODate);
-    const from = parse(fromDateStr);
-    const to = parse(toDateStr);
-    const target = String(renderCurrency || curveCurrency() || base() || "").toUpperCase();
-
-    if (!from || !to || !target || to < from) return 0;
-
-    const txs = Array.isArray(window.state?.transactions) ? window.state.transactions : [];
-    let total = 0;
-
-    for (const tx of txs) {
-      if (!tx) continue;
-      if (!txMatchesActiveTravel(tx)) continue;
-      if (shouldHideFromBudgetViews(tx)) continue;
-
-      const walletId = tx.wallet_id || tx.walletId || tx.wallet?.id || null;
-      if (!walletId) continue;
-
-      const p = (tx.payNow ?? tx.pay_now);
-      const isPaid = (p === undefined) ? true : !!p;
-      if (!isPaid) continue;
-
-      const dStr = walletEventDateStr(tx);
-      if (!dStr) continue;
-
-      const d = parse(dStr);
-      if (!d || d < from || d > to) continue;
-
-      total += txWalletEffectAmount(tx, target, dStr);
-    }
-
-    return round2(total);
-  }
-function buildSeries() {
-    const period = window.state?.period;
-    if (!period?.start || !period?.end) return { ok:false, reason:"Aucune période définie." };
-
-    // Date range depends on the selected segment filter.
-    // Note: we keep all computations in the chart "base" currency (selected segment currency or display currency).
-    const scope = getKpiScope();
-    const selSeg = getSelectedSegment(scope);
-    const rangeStartStr = (scope && scope.start) ? String(scope.start).slice(0, 10) : String(period.start).slice(0, 10);
-    const rangeEndStr   = (scope && scope.end)   ? String(scope.end).slice(0, 10)   : String(period.end).slice(0, 10);
-
-    const start = window.parseISODateOrNull?.(rangeStartStr);
-    const end = window.parseISODateOrNull?.(rangeEndStr);
-    if (!start || !end) return { ok:false, reason:"Dates de période invalides." };
-
-    const lineCurrency = curveCurrency(scope);
-    const barCurrency = base(scope);
-    if (!lineCurrency || !barCurrency) return { ok:false, reason:"Devise de base manquante." };
-
-    const tStr = todayStr();
-    const tDate = window.parseISODateOrNull?.(tStr);
-
-    const rangeHasMultiSegmentCurrency = _scopeHasMultipleSegmentCurrencies(scope);
-    const dailyBudgetLabel = rangeHasMultiSegmentCurrency ? null : safeNum(getDailyBudgetInRenderCurrency(tStr, lineCurrency));
-
-    const currentBalance = sumWalletsInCurrency(scope, lineCurrency);
-
-    const lineMaps = buildMaps(start, end, lineCurrency);
-    const barMaps = (lineCurrency === barCurrency) ? lineMaps : buildMaps(start, end, barCurrency);
-    const { pendingNetExp, pendingNetInc } = lineMaps;
-    const { paidSpentAll, paidSpentBudget } = barMaps;
-    const paidWalletNet = buildPaidWalletEffectMap(start, end, lineCurrency);
-
-    const startStr = (window.toLocalISODate ? window.toLocalISODate(start) : _toISODate(start));
-    const anchorEndStr = tDate
-      ? (window.toLocalISODate ? window.toLocalISODate(tDate) : _toISODate(tDate))
-      : todayStr();
-
-    const rollbackSinceStart = sumPaidWalletEffectsBetween(startStr, anchorEndStr, lineCurrency);
-    const startBalance = round2(currentBalance - rollbackSinceStart);
-
-    const actual = [];
-    const forecast = [];
-    const spentBars = [];
-    const budgetUsedVal = [];
-    // Rebuild per series: account, categories and transaction edits cannot leave a stale cache.
-    const budgetExpenses = prepareBudgetExpenses();
-
-    let bal = startBalance;
-    let forecastBal = startBalance;
-
-    (window.forEachDateInclusive ? window.forEachDateInclusive : _forEachDateInclusive)(start, end, (d) => {
-      const k = (window.toLocalISODate ? window.toLocalISODate(d) : _toISODate(d));
-
-      const used = safeNum(budgetSpentForDateInRenderCurrency(k, barCurrency, budgetExpenses) || paidSpentBudget[k] || 0);
-
-      if (tDate && d <= tDate) {
-        const paidNet = safeNum(paidWalletNet[k] || 0);
-        bal += paidNet;
-        forecastBal += paidNet;
-        if (includePendingExpenses) forecastBal += safeNum(pendingNetExp[k] || 0);
-        if (includePendingIncomes) forecastBal += safeNum(pendingNetInc[k] || 0);
-        actual.push({ x: k, y: round2(bal) });
-        forecast.push({ x: k, y: (tDate && d.getTime() === tDate.getTime()) ? round2(forecastBal) : null });
-
-        const spent = safeNum(paidSpentAll[k] || 0);
-        spentBars.push({ x: k, y: round2(spent) });
-        budgetUsedVal.push({ x: k, y: round2(used) });
-      } else {
-        // forecast starts from last actual balance
-        forecastBal -= window.Core.dailyBudgetRules.remainingCashBudgetForDate({
-          transactions: window.state?.transactions || [], dateISO: k,
-          dailyBudget: getDailyBudgetInRenderCurrency(k, lineCurrency),
-          convertAmount: (amount, currency) => toRenderForDate(amount, currency, k, lineCurrency),
+      const type = String(t.type || '').toLowerCase();
+      if ((type !== 'expense' && type !== 'income') || shouldHideFromBudgetViews(t)) continue;
+      const range = txCashDateRange(t);
+      if (!range) continue;
+      const amount = safeNum(t.amount) * (type === 'expense' ? -1 : 1);
+      if ((t.payNow ?? t.pay_now) !== false) {
+        const w = wallets.get(String(t.walletId ?? t.wallet_id ?? ''));
+        if (!w) continue;
+        const snapshot = stamp(w.balanceSnapshotAt ?? w.balance_snapshot_at);
+        const paidAt = stamp(t.paidAt ?? t.paid_at ?? t.createdAt ?? t.created_at);
+        if (Number.isFinite(snapshot) && !(paidAt >= snapshot)) continue;
+        const day = iso(range.start);
+        if (day <= todayISO) add(actualByDay, day, toRenderForDate(amount, t.currency, day, target));
+      } else if ((t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
+                 (type === 'expense' ? includePendingExpenses : includePendingIncomes)) {
+        const first = range.start < start && start <= today ? start : range.start;
+        const last = range.end > end ? end : range.end;
+        each(first, last, d => {
+          const k = iso(d < tomorrow ? tomorrow : d);
+          add(pendingByDay, k, toRenderForDate(amount / daysInclusive(range.start, range.end), t.currency, k, target));
         });
-
-        if (includePendingExpenses) forecastBal += safeNum(pendingNetExp[k] || 0);
-        if (includePendingIncomes)  forecastBal += safeNum(pendingNetInc[k] || 0);
-
-        actual.push({ x: k, y: null });
-        forecast.push({ x: k, y: round2(forecastBal) });
-        spentBars.push({ x: k, y: null });
-        budgetUsedVal.push({ x: k, y: round2(used) });
       }
+    }
+    const past = new Map();
+    let actual = current;
+    for (let d = today; d >= start && actual !== null; d = _addDays(d, -1)) {
+      const k = iso(d);
+      if (k < reliableFrom) break;
+      past.set(k, round2(actual));
+      const change = actualByDay.get(k);
+      actual = change === null ? null : actual - (change || 0);
+    }
+    const budgetExpenses = prepareBudgetExpenses();
+    const points = [];
+    let budgetDelta = 0, projected = current;
+    each(start < today ? start : today, end, d => {
+      const k = iso(d);
+      const daily = getDailyBudgetInRenderCurrency(k, target);
+      let real = null, budget = null, forecast = null;
+      if (d <= today) {
+        real = past.get(k) ?? null;
+        const spent = budgetSpentForDateInRenderCurrency(k, target, budgetExpenses);
+        budgetDelta = daily === null || spent === null || budgetDelta === null ? null : budgetDelta + spent - daily;
+        if (budgetDelta !== null && real !== null) budget = round2(real + budgetDelta);
+        if (k === todayISO) forecast = real;
+      } else if (projected !== null) {
+        const pending = pendingByDay.get(k);
+        let ratesKnown = true;
+        const remaining = window.Core.dailyBudgetRules.remainingCashBudgetForDate({
+          transactions: txs, dateISO: k, dailyBudget: daily,
+          convertAmount: (amount, currency) => {
+            const value = toRenderForDate(amount, currency, k, target);
+            if (value === null) ratesKnown = false;
+            return value;
+          },
+        });
+        projected = daily === null || pending === null || !ratesKnown ? null : projected - remaining + (pending || 0);
+        if (projected !== null) forecast = round2(projected);
+      }
+      if (d >= start) points.push({ x: Date.parse(k), real, budget, forecast });
     });
+    return { points, current, gap: points.some(p => p.x <= Date.parse(todayISO) ? p.budget === null : p.forecast === null) };
+  }
 
-    // thresholds
-    // - Stored as EUR reference (so when account base currency changes, the displayed base threshold changes automatically)
-    // - The curve y-axis stays in period currency `b`.
-    // - We plot the threshold line converted into `b`, but label it in account base currency.
-    let thrEur = 500;
-    try {
-      const THR_KEY = (window.TB_CONST?.LS_KEYS?.cashflow_threshold_eur || "travelbudget_cashflow_threshold_eur_v1");
-      const raw = localStorage.getItem(THR_KEY);
-      const n = Number(raw);
-      if (Number.isFinite(n) && n > 0) thrEur = n;
-    } catch (_) {}
+  // Straight strokes share the exact intersection of adjacent days, not a whole day of the wrong color.
+  function splitTreasuryCrossings(points) {
+    const result = [];
+    let previous;
+    for (const point of points) {
+      const delta = point.real === null || point.budget === null ? null : round2(point.real - point.budget);
+      if (delta !== null && previous?.delta != null && delta * previous.delta < 0) {
+        const weight = previous.delta / (previous.delta - delta);
+        const x = previous.x + weight * (point.x - previous.x);
+        const y = previous.real + weight * (point.real - previous.real);
+        result.push({ x, real: y, budget: y, forecast: null, delta: 0 });
+      }
+      previous = { ...point, delta };
+      result.push(previous);
+    }
+    return result;
+  }
 
-    const uBase = accountBase();
-
-    // 1) Convert EUR ref -> account base (for label)
-    const thrBase = (uBase && typeof window.safeFxConvert === "function")
-      ? window.safeFxConvert(thrEur, "EUR", uBase, null)
-      : (uBase && typeof window.fxConvert === "function" ? window.fxConvert(thrEur, "EUR", uBase) : null);
-    const thrBaseVal = (thrBase === null || !Number.isFinite(thrBase)) ? null : round2(thrBase);
-
-    // 2) Convert account base -> curve currency (for the plotted line)
-    const thrLine = (thrBaseVal !== null && typeof window.safeFxConvert === "function")
-      ? window.safeFxConvert(thrBaseVal, uBase || "EUR", lineCurrency, null)
-      : (thrBaseVal !== null && typeof window.fxConvert === "function" ? window.fxConvert(thrBaseVal, uBase || "EUR", lineCurrency) : null);
-    const thr500 = (thrLine === null || !Number.isFinite(thrLine)) ? null : round2(thrLine);
-
-    // validate: no NaN in series
-    const allY = []
-      .concat(actual.map(p => p.y), forecast.map(p => p.y), spentBars.map(p => p.y), budgetUsedVal.map(p => p.y))
-      .filter(v => v !== null);
-    if (allY.some(v => Number.isNaN(v))) return { ok:false, reason:"Séries invalides (NaN)." };
-
-    const thrLabel = (thrBaseVal !== null && uBase) ? `${thrBaseVal} ${uBase}` : null;
-    return { ok:true, b: lineCurrency, lineCurrency, barCurrency, start, end, tStr, dailyBudget: dailyBudgetLabel, currentBalance, startBalance, actual, forecast, spentBars, budgetUsedVal, thr500, thrLabel, segFilter: scope, segLabel: selSeg ? segLabel(selSeg) : (scope.mode === "week" || scope.mode === "month") ? `${rangeStartStr} → ${rangeEndStr}` : "Période complète" };
+  function buildSeries() {
+    const scope = getKpiScope(), period = window.state?.period;
+    const startISO = String(scope?.start || period?.start || '').slice(0, 10);
+    const endISO = String(scope?.end || period?.end || '').slice(0, 10);
+    const start = _parseISODate(startISO), end = _parseISODate(endISO);
+    const currency = curveCurrency(scope), todayISO = todayStr(), today = _parseISODate(todayISO);
+    if (!start || !end || end < start || !currency || !today) return null;
+    const { points, current, gap } = buildTreasury(start, end, today, currency);
+    const unsignedThreshold = Number(localStorage.getItem(window.TB_CONST?.LS_KEYS?.cashflow_threshold_eur || 'travelbudget_cashflow_threshold_eur_v1'));
+    const threshold = window.fxConvert?.(unsignedThreshold > 0 ? unsignedThreshold : 500, 'EUR', currency);
+    const lastActual = points.findLast(p => p.real !== null);
+    return {
+      points: splitTreasuryCrossings(points), current, currency, gap,
+      threshold: Number.isFinite(threshold) ? threshold : null,
+      delta: lastActual?.budget != null ? round2(lastActual.real - lastActual.budget) : null,
+      lastActual, forecast: points.at(-1)?.forecast ?? null,
+      today: Date.parse(todayISO), start: Date.parse(startISO), end: Date.parse(endISO),
+    };
   }
 
   async function renderCashflowChart() {
-    const T = window.tbT || ((k, vars) => {
-      const map = {
-        "cashflow.title": "Évolution de la trésorerie",
-        "cashflow.apex_missing": "ApexCharts non charge.",
-        "cashflow.error": "Erreur cashflow:",
-        "cashflow.no_data": "Pas de donnees :",
-        "cashflow.categories_count": "Categories ({included}/{total})",
-        "common.all_m": "Tous",
-        "transactions.option.none_f": "Aucune",
-        "cashflow.scope.whole_period": "Toute la periode",
-        "analysis.filter.range": "Date a date",
-        "cashflow.scope.selected_period": "Periode selectionnee",
-        "cashflow.scope.current_segment": "Segment courant",
-        "analysis.filter.scope": "Scope",
-        "cashflow.subtitle": "Projection basee sur ton budget journalier.",
-        "cashflow.pending_expenses": "Depenses a payer",
-        "cashflow.pending_income": "Rentrees a recevoir",
-        "cashflow.range": "Plage",
-        "cashflow.line_currency": "Devise courbe",
-        "cashflow.bar_currency": "Devise colonnes",
-        "cashflow.daily_budget": "Budget/jour",
-        "cashflow.variable_by_period": "Variable selon periode",
-        "cashflow.current_wallet_balance": "Solde actuel (wallets)",
-        "cashflow.series.actual": "Solde reel",
-        "cashflow.series.forecast": "Prevision",
-        "cashflow.series.spent_per_day": "Depense/jour",
-        "cashflow.series.budget_spent_per_day": "Dépenses avant avoirs/jour",
-        "common.today": "Aujourd'hui"
-      };
-      let s = map[k] || k;
-      if (vars && typeof s === "string") Object.keys(vars).forEach((name) => { s = s.replaceAll(`{${name}}`, String(vars[name])); });
-      return s;
-    });
+    const T = window.tbT;
     // keep in sync with existing navigation
     if (typeof window.activeView !== "undefined" && window.activeView !== "dashboard") return;
     // Load category filter from localStorage (idempotent)
@@ -909,23 +534,23 @@ function buildSeries() {
 
     if (window.TB_PERF && TB_PERF.enabled) TB_PERF.end("cashflow:render");
 
-    if (!built.ok) {
+    if (!built) {
       container.innerHTML = `
         <div class="card">
           <h2>${escapeHTML(T("cashflow.title"))}</h2>
-          <div class="muted" style="margin-top:6px;">${escapeHTML(T("cashflow.no_data"))} ${escapeHTML(built.reason || "—")}</div>
+          <div class="muted" style="margin-top:6px;">${escapeHTML(T("cashflow.no_data"))} —</div>
         </div>`;
       return;
     }
 
-    // Categories UI (filters only the daily columns)
+    // Categories filter only the budget comparison, never posted cash
     const allCats = getAllCategories();
     const includedCatsCount = allCats.filter((c) => !excludedCats.has(c)).length;
     const catsDetails = allCats.length
       ? `
-          <details class="cashflow-cats" style="margin-left:6px;">
-            <summary style="cursor:pointer; user-select:none;">${escapeHTML(T("cashflow.categories_count", { included: includedCatsCount, total: allCats.length }))}</summary>
-            <div style="margin-top:8px; max-height:180px; overflow:auto; border:1px solid rgba(0,0,0,.12); border-radius:12px; padding:10px; background:#fff; min-width:220px;">
+          <details class="cashflow-cats">
+            <summary>${escapeHTML(T("cashflow.categories_count", { included: includedCatsCount, total: allCats.length }))}</summary>
+            <div class="tb-treasury-categories">
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                 <button type="button" class="btn" id="cashflowCatsAll" style="padding:4px 8px;">${escapeHTML(T("common.all_m"))}</button>
                 <button type="button" class="btn" id="cashflowCatsNone" style="padding:4px 8px;">${escapeHTML(T("transactions.option.none_f"))}</button>
@@ -945,7 +570,6 @@ function buildSeries() {
       : "";
 
     // Segment filter UI (range)
-    const segs = getSegments();
     const __sc = getKpiScope();
     const calendarLabel = window.TBKpiProjectionRules?.kpiCalendarPeriodLabel?.(__sc?.mode, window.tbGetLang?.());
     const scopeLabel = calendarLabel || ((__sc && __sc.mode === "period") ? T("cashflow.scope.whole_period")
@@ -953,179 +577,121 @@ function buildSeries() {
       : (__sc && __sc.mode === "seg") ? T("cashflow.scope.selected_period")
       : T("cashflow.scope.current_segment"));
 
-    // UI
+    const lang = window.tbGetLang?.() || 'fr';
+    const amountStyle = { style: 'currency', currency: built.currency, minimumFractionDigits: 0, maximumFractionDigits: 2 };
+    const money = new Intl.NumberFormat(lang, amountStyle);
+    const signedMoney = new Intl.NumberFormat(lang, { ...amountStyle, signDisplay: 'exceptZero' });
+    const fullDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const format = v => v == null ? '—' : money.format(v);
+    const status = built.delta === null ? '' : built.delta > 0 ? 'ahead' : built.delta < 0 ? 'behind' : 'even';
+    const labels = ['actual', 'budget', 'forecast', 'threshold'].map(k => T('cashflow.series.' + k));
+    const focused = container.contains(document.activeElement) ? document.activeElement : null;
+    const chartTheme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    const dark = chartTheme === 'dark';
+    const colors = dark ? ['#B5ECE9', '#84ACFF', '#75DFA6', '#8CEB9B', '#FF7490'] : ['#04343D', '#2563EB', '#16834F', '#8CEB9B', '#DC2626'];
+    const danger = dark ? '#FF899A' : '#DC2626';
+    const controlsOpen = container.querySelector('.tb-treasury-filters')?.open;
+    const categoriesOpen = container.querySelector('.cashflow-cats')?.open;
     container.innerHTML = `
-      <div class="card">
+      <section class="card tb-treasury" aria-labelledby="cf-heading">
         <div class="tb-cashflow-toolbar">
           <div>
-            <h2>${escapeHTML(T("cashflow.title"))}</h2>
-            <div class="muted" style="margin-top:4px;">
-              ${escapeHTML(T("cashflow.subtitle"))}
+            <h2 id="cf-heading">${escapeHTML(T("cashflow.title"))}</h2>
+            <div class="muted">${escapeHTML(fullDate.formatRange(built.start, built.end))} · ${escapeHTML(built.currency)}</div>
+          </div>
+          <details class="tb-treasury-filters" ${controlsOpen ? 'open' : ''}>
+            <summary>${escapeHTML(T("cashflow.filters"))}</summary>
+            <div class="tb-cashflow-actions">
+              <span class="muted" data-cf-scope>${escapeHTML(scopeLabel)}</span>
+              <label><input type="checkbox" id="cf-pending-exp" ${includePendingExpenses ? 'checked' : ''}> ${escapeHTML(T("cashflow.pending_expenses"))}</label>
+              <label><input type="checkbox" id="cf-pending-inc" ${includePendingIncomes ? 'checked' : ''}> ${escapeHTML(T("cashflow.pending_income"))}</label>
+              ${catsDetails}
+              <button type="button" class="btn" id="cf-reset-zoom">${escapeHTML(T("dashboard.chart.reset_zoom"))}</button>
             </div>
-          </div>
-
-          <div class="tb-cashflow-actions">
-            <span class="muted" data-cf-scope style="padding:6px 8px;border:1px solid rgba(0,0,0,0.10);border-radius:10px; font-size:12px;">${escapeHTML(T("analysis.filter.scope"))}: ${escapeHTML(scopeLabel)}</span>
-                        <label class="muted" style="display:flex; gap:6px; align-items:center;">
-              <input type="checkbox" id="cf-pending-exp" ${includePendingExpenses ? "checked" : ""}/>
-              ${escapeHTML(T("cashflow.pending_expenses"))}
-            </label>
-            <label class="muted" style="display:flex; gap:6px; align-items:center;">
-              <input type="checkbox" id="cf-pending-inc" ${includePendingIncomes ? "checked" : ""}/>
-              ${escapeHTML(T("cashflow.pending_income"))}
-            </label>
-            ${catsDetails}
-            <button class="btn" id="cf-reset-zoom">${window.tbGetLang?.() === "es" ? window.tbT("dashboard.chart.reset_zoom") : window.tbGetLang?.() === "en" ? "Reset zoom" : "Réinitialiser le zoom"}</button>
-          </div>
+          </details>
         </div>
 
-        <div id="cashflowCurve" style="margin-top:12px;"></div>
-
-        <div class="muted" style="margin-top:10px; display:flex; gap:12px; flex-wrap:wrap;">
-          <span>${escapeHTML(T("cashflow.range"))}: <b>${escapeHTML(built.segLabel || "—")}</b></span>
-          <span>${escapeHTML(T("cashflow.line_currency"))}: <b>${built.lineCurrency}</b></span>
-          <span>${escapeHTML(T("cashflow.bar_currency"))}: <b>${built.barCurrency}</b></span>
-          <span>${escapeHTML(T("cashflow.daily_budget"))}: <b>${built.dailyBudget === null ? escapeHTML(T("cashflow.variable_by_period")) : (round2(built.dailyBudget) + ' ' + built.lineCurrency)}</b></span>
-          <span>${escapeHTML(T("cashflow.current_wallet_balance"))}: <b>${round2(built.currentBalance)} ${built.lineCurrency}</b></span>
+        <dl class="tb-treasury-kpis">
+          <div><dt>${escapeHTML(T("cashflow.current_wallet_balance"))}</dt><dd>${escapeHTML(format(built.current))}</dd></div>
+          <div><dt>${escapeHTML(labels[2])} · ${escapeHTML(shortDate.format(built.end))}</dt><dd>${escapeHTML(format(built.forecast))}</dd></div>
+        </dl>
+        <div id="cashflowCurve" aria-label="${escapeHTML(T("cashflow.title"))}"></div>
+        <div class="tb-treasury-footer">
+          <ul class="tb-treasury-legend">
+            ${labels.map((label, i) => `<li style="--cf-key:${i === 3 ? danger : colors[i]}">${escapeHTML(label)}</li>`).join('')}
+          </ul>
+          <div class="tb-treasury-status" data-state="${status}" aria-live="polite">
+            ${status ? `<strong>${escapeHTML(T('cashflow.status.' + status))}</strong><span>${escapeHTML(signedMoney.format(built.delta))} · ${escapeHTML(shortDate.format(built.lastActual.x))}</span>` : ''}
+            ${built.gap ? `<p class="muted">${escapeHTML(T('cashflow.history_gap'))}</p>` : ''}
+          </div>
         </div>
-      </div>
+      </section>
     `;
+    if (categoriesOpen) container.querySelector('.cashflow-cats')?.setAttribute('open', '');
+    if (focused?.id) document.getElementById(focused.id)?.focus({ preventScroll: true });
+    else if (focused?.dataset.cat) container.querySelector(`[data-cat="${CSS.escape(focused.dataset.cat)}"]`)?.focus({ preventScroll: true });
 
-    const series = [
-      { name: `${T("cashflow.series.actual")} (${built.lineCurrency})`, data: built.actual, type: "line" },
-      { name: `${T("cashflow.series.forecast")} (${built.lineCurrency})`, data: built.forecast, type: "line" },
-      { name: `${T("cashflow.series.spent_per_day")} (${built.barCurrency})`, data: built.spentBars, type: "column" },
-      { name: `${T("cashflow.series.budget_spent_per_day")} (${built.barCurrency})`, data: built.budgetUsedVal, type: "column" }
-    ];
-
-    
-    // ---- Axis ranges (keep cash lines on same scale, bars on same scale) ----
-    const _extractY = (p) => {
-      if (p === null || p === undefined) return null;
-      if (typeof p === "number") return p;
-      if (typeof p === "object") {
-        if ("y" in p) return p.y;
-        if (Array.isArray(p) && p.length > 1) return p[1];
-      }
-      return null;
-    };
-    const _minMaxFor = (pred) => {
-      let min = Infinity, max = -Infinity;
-      series.forEach((s) => {
-        if (!pred(s)) return;
-        (s.data || []).forEach((p) => {
-          const y = Number(_extractY(p));
-          if (!Number.isFinite(y)) return;
-          if (y < min) min = y;
-          if (y > max) max = y;
-        });
+    const mobile = container.clientWidth < 600;
+    const series = ['real', 'budget', 'forecast'].map((k, i) => ({
+      name: labels[i], type: 'line', data: built.points.map(p => ({ x: p.x, y: p[k] })),
+    }));
+    for (const sign of [1, -1]) {
+      series.push({
+        name: '', type: 'rangeArea',
+        data: built.points.map(p => ({
+          x: p.x,
+          y: p.delta !== null && p.delta * sign >= 0 ? [Math.min(p.real, p.budget), Math.max(p.real, p.budget)] : [null, null],
+        })),
       });
-      if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: undefined, max: undefined };
-      if (min === max) {
-        // give Apex some breathing room
-        const pad = Math.max(1, Math.abs(min) * 0.05);
-        return { min: min - pad, max: max + pad };
-      }
-      const pad = (max - min) * 0.05;
-      return { min: min - pad, max: max + pad };
-    };
-
-    const cashRange = _minMaxFor((s) => s.type !== "column"); // real + forecast + thresholds
-    const barsRange = _minMaxFor((s) => s.type === "column"); // daily bars
-const yaxis = (() => {
-      // 2 axes visibles: gauche = trésorerie (lines), droite = barres quotidiennes (columns)
-      let rightShown = false;
-      return series.map((s, i) => {
-        const isBar = s.type === "column";
-        const showAxis = (!isBar && i === 0) || (isBar && !rightShown);
-        if (isBar && !rightShown) rightShown = true;
-
-        return {
-          opposite: isBar,
-          show: showAxis,
-          min: isBar ? barsRange.min : cashRange.min,
-          max: isBar ? barsRange.max : cashRange.max,
-          labels: {
-            show: showAxis,
-            formatter: (v) => {
-              if (v === null || v === undefined) return "—";
-              const n = Number(v);
-              if (!Number.isFinite(n)) return "—";
-              return Math.round(n).toLocaleString();
-            }
-          }
-        };
-      });
-    })();
-
-    const chartTheme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    }
+    const values = built.points.flatMap(p => [p.real, p.budget, p.forecast]).concat(built.threshold).filter(Number.isFinite);
+    const lo = values.reduce((a, v) => Math.min(a, v), Infinity), hi = values.reduce((a, v) => Math.max(a, v), -Infinity);
+    const pad = lo === hi ? Math.max(1, Math.abs(lo) * 0.05) : (hi - lo) * 0.07;
+    const axis = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 });
+    const text = dark ? '#DCEDEF' : '#04343D';
+    const todayInRange = built.today >= built.start && built.today <= built.end;
+    const notice = (text, color) => ({ text, style: { color, background: dark ? '#15272F' : '#F5F8F7' } });
     const options = {
       chart: {
-        type: "line",
-        height: 320,
-        background: "transparent",
-        foreColor: window.cssVar?.("--text", chartTheme === "dark" ? "#f1f5f9" : "#0f172a") || (chartTheme === "dark" ? "#f1f5f9" : "#0f172a"),
-        toolbar: { show: true },
-        zoom: { enabled: true }
+        type: 'line', height: mobile ? 260 : 380, width: '100%', foreColor: text,
+        background: 'transparent', toolbar: { show: true },
+        zoom: { enabled: true }, animations: { enabled: false },
       },
-      series,
-      xaxis: {
-        type: "datetime",
-        labels: { datetimeUTC: false }
+      series, colors,
+      xaxis: { type: 'datetime', tickAmount: mobile ? 3 : 6, labels: { formatter: (_, ts) => Number.isFinite(ts) ? shortDate.format(ts) : '' } },
+      yaxis: {
+        min: Number.isFinite(lo) ? lo - pad : undefined,
+        max: Number.isFinite(hi) ? hi + pad : undefined,
+        tickAmount: 4, labels: { formatter: v => axis.format(v) },
       },
-      yaxis,
-      stroke: {
-        width: series.map(s => (s.type === "column" ? 0 : 3)),
-        curve: "smooth"
-      },
+      stroke: { width: [3, 2, 3, 0, 0], dashArray: [0, 6, 7, 0, 0], curve: 'straight' },
+      fill: { opacity: [1, 1, 1, 0.3, 0.18] },
       markers: { size: 0, hover: { sizeOffset: 3 } },
-fill: { opacity: series.map(s => (s.type === "column" ? 0.85 : 1)) },
-plotOptions: { bar: { columnWidth: "45%", borderRadius: 2 } },
-legend: { position: "bottom", horizontalAlign: "center" },
-dataLabels: { enabled: false },
+      legend: { show: false },
+      dataLabels: { enabled: false },
       tooltip: {
-        theme: chartTheme,
-        shared: true,
-        intersect: false,
-        y: {
-          formatter: (v, opts) => {
-            if (v === null || v === undefined) return "—";
-            const cur = (opts && opts.w && opts.w.config && opts.w.config.series && opts.w.config.series[opts.seriesIndex] && opts.w.config.series[opts.seriesIndex].type === 'column') ? built.barCurrency : built.lineCurrency;
-            return `${round2(v)} ${cur}`;
-          }
-        }
+        theme: chartTheme, shared: true, intersect: false, enabledOnSeries: [0, 1, 2],
+        x: { formatter: ts => fullDate.format(ts) },
+        y: { formatter: format },
       },
-      grid: {
-        borderColor: window.cssVar?.("--gridline", "rgba(0,0,0,0.1)") || "rgba(0,0,0,0.1)"
-      },
+      grid: { borderColor: window.cssVar?.('--gridline', 'rgba(0,0,0,0.1)'), padding: { top: mobile ? 27 : 3, right: 16 } },
       annotations: {
-        xaxis: built.tStr ? [{
-          x: built.tStr,
-          borderColor: window.cssVar?.("--warn", "#f59e0b") || "#f59e0b",
-          label: { text: T("common.today"), style: { background: window.cssVar?.("--warn", "#f59e0b") || "#f59e0b" } }
+        xaxis: todayInRange ? [
+          { x: built.today, x2: built.end, fillColor: text, opacity: 0.04, borderColor: 'transparent' },
+          { x: built.today, borderColor: text, label: { ...notice(T('common.today'), text), orientation: 'horizontal' } },
+        ] : [],
+        yaxis: built.threshold === null ? [] : [{
+          y: built.threshold, borderColor: danger, strokeDashArray: 5,
+          label: notice(`${T('cashflow.threshold_short')}: ${format(built.threshold)}`, danger),
+        }],
+        points: built.delta && built.lastActual ? [{
+          x: built.lastActual.x, y: built.lastActual.real, marker: { size: 0 },
+          label: { ...notice(signedMoney.format(built.delta), built.delta > 0 ? colors[2] : danger),
+            offsetX: built.lastActual.x >= built.end - (built.end - built.start) / 6 ? -30 : 32, offsetY: -5 },
         }] : [],
-        yaxis: (built.thr500 !== null ? [
-          {
-            y: 0,
-            borderColor: window.cssVar?.("--muted", "#94a3b8") || "#94a3b8",
-            label: { text: "0", style: { background: window.cssVar?.("--muted", "#94a3b8") || "#94a3b8" } }
-          },
-	          {
-	            y: built.thr500,
-	            borderColor: "#ef4444",
-	            strokeDashArray: 6,
-	            label: { text: (built.thrLabel || `${built.thr500} ${String(built.lineCurrency || "").toUpperCase()}`), style: { background: "#ef4444" } }
-	          }
-        ] : [
-          {
-            y: 0,
-            borderColor: window.cssVar?.("--muted", "#94a3b8") || "#94a3b8",
-            label: { text: "0", style: { background: window.cssVar?.("--muted", "#94a3b8") || "#94a3b8" } }
-          }
-        ])
       },
-
-      theme: { mode: chartTheme }
+      theme: { mode: chartTheme },
     };
 
     const el = document.querySelector("#cashflowCurve");
@@ -1136,7 +702,7 @@ dataLabels: { enabled: false },
     await chart.render();
     // Keep the active window if a data refresh was requested while the chart was hidden.
     if (Number.isFinite(zoom?.min) && Number.isFinite(zoom.max) &&
-        zoom.min >= Date.parse(built.actual[0]?.x) && zoom.max <= Date.parse(built.actual.at(-1)?.x)) {
+        zoom.min >= built.start && zoom.max <= built.end) {
       await chart.zoomX(zoom.min, zoom.max);
     }
     window.__cashflowChart = chart; // debug contract

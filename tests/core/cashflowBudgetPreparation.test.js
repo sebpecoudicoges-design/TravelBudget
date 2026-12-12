@@ -8,13 +8,14 @@ function harness(transactions) {
   const parse = vi.fn((s) => s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null);
   const context = {
     window: { state: { transactions }, parseISODateOrNull: parse, toLocalISODate: (d) => d.toISOString().slice(0, 10) },
+    txMatchesActiveTravel: t => t.travelId !== "other",
     excludedCats: new Set(['excluded']), safeNum: (n) => Number(n) || 0,
     toRenderForDate: vi.fn((amount, currency, date) => amount * (currency === 'AUD' ? (date.endsWith('02') ? 0.6 : 0.5) : 1)),
   };
   context.window.tbShouldHideFromBudgetViews = (t) => !!t.is_internal || !!t.hidden;
   context.window.tbIsTripBudgetShare = isTripBudgetShare;
   vm.createContext(context);
-  vm.runInContext(source.slice(source.indexOf('  function prepareBudgetExpenses('), source.indexOf('  function toBase(')) + source.slice(source.indexOf('  function txBudgetDateRange('), source.indexOf('  function addDistributed(')), context);
+  vm.runInContext(source.slice(source.indexOf('  function prepareBudgetExpenses('), source.indexOf('    function txCashDateRange(')) + source.slice(source.indexOf('  function txBudgetDateRange('), source.indexOf('  function txMatchesActiveTravel(')), context);
   const calculate = () => {
     const rows = context.prepareBudgetExpenses();
     return (date) => context.budgetSpentForDateInRenderCurrency(date, 'EUR', rows);
@@ -34,7 +35,7 @@ describe('cashflow budget preparation', () => {
     expect(spent('2026-12-04')).toBe(0);
   });
   it('preserves exclusions, unpaid cash expenses and budget-only Trip shares', () => {
-    const excluded = [{ hidden: true }, { is_internal: true }, { type: 'income' }, { category: 'excluded' }, { affectsBudget: false }, { outOfBudget: true }, { out_of_budget: true }, { pay_now: false }, { pay_now: false, label: '[Trip] Avance - group purchase', affects_budget: false, out_of_budget: true }];
+    const excluded = [{ hidden: true }, { travelId: 'other' }, { is_internal: true }, { type: 'income' }, { category: 'excluded' }, { affectsBudget: false }, { outOfBudget: true }, { out_of_budget: true }, { pay_now: false }, { pay_now: false, label: '[Trip] Avance - group purchase', affects_budget: false, out_of_budget: true }];
     const { calculate } = harness([...excluded.map((flags) => ({ ...expense, ...flags })), { ...expense, pay_now: false, label: '[Trip] quote-part' }, { ...expense, pay_now: false, affectsCash: false }]);
     expect(calculate()('2026-12-02')).toBe(40);
   });
@@ -63,7 +64,7 @@ describe('cashflow budget preparation', () => {
   });
   it('does not restore the unused chart wrapper or prepare transactions inside the daily loop', () => {
     expect(source).not.toContain('ensureCashflowChartAlias');
-    expect(source).toContain('budgetSpentForDateInRenderCurrency(k, barCurrency, budgetExpenses)');
-    expect(source.indexOf('const budgetExpenses = prepareBudgetExpenses();')).toBeLessThan(source.indexOf('let bal = startBalance;'));
+    expect(source).toContain('budgetSpentForDateInRenderCurrency(k, target, budgetExpenses)');
+    expect(source.indexOf('const budgetExpenses = prepareBudgetExpenses();')).toBeLessThan(source.indexOf('let budgetDelta = 0'));
   });
 });
