@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `2064e3907e61f60bc0a5274540d93b9e5d8581a4`
-> Empreinte du snapshot : `1d00778f14d8fdee74b174b53c053ee0b465544f5b76b2c5de92b0a7bdef1b3e`
-> Généré le : `2026-12-12T19:57:46.634Z`
+> Commit analysé : `422130d90f9315b503d39100e5752df19c1c95d0`
+> Empreinte du snapshot : `d26e4ea13e1980c507a0592902735b996fb9db09b0c13b59f393fe1134c822a1`
+> Généré le : `2026-12-12T20:33:55.831Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,9 +16,9 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 77 |
-| Fichiers de tests | 272 |
-| Migrations Supabase | 194 |
+| Modules features | 79 |
+| Fichiers de tests | 274 |
+| Migrations Supabase | 196 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -255,6 +255,7 @@ Modules :
 - `src/features/accounting/accountingChart.js`
 - `src/features/accounting/accountingController.js`
 - `src/features/accounting/accountingData.js`
+- `src/features/accounting/accountingDebtSync.js`
 - `src/features/accounting/accountingDebts.js`
 - `src/features/accounting/accountingFx.js`
 - `src/features/accounting/accountingIndicators.js`
@@ -317,6 +318,7 @@ Modules :
 - `src/features/sport/sportTimerController.js`
 - `src/features/sport/sportTimerView.js`
 - `src/features/sport/sportView.js`
+- `src/features/subscriptions/budgetSpreadView.js`
 - `src/features/subscriptions/subscriptionView.js`
 - `src/features/testing/testCampaignController.js`
 - `src/features/testing/testCampaignRules.js`
@@ -583,6 +585,7 @@ Modules :
 - `tests/features/accounting/accountingBalanceView.test.js`
 - `tests/features/accounting/accountingChargeRegression.test.js`
 - `tests/features/accounting/accountingData.test.js`
+- `tests/features/accounting/accountingDebtSync.test.js`
 - `tests/features/accounting/accountingDebts.test.js`
 - `tests/features/accounting/accountingFx.test.js`
 - `tests/features/accounting/accountingIndicators.test.js`
@@ -644,6 +647,7 @@ Modules :
 - `tests/features/sport/sportTimerController.test.js`
 - `tests/features/sport/sportTimerPersistence.test.js`
 - `tests/features/sport/sportViews.test.js`
+- `tests/features/subscriptions/budgetSpreadView.test.js`
 - `tests/features/subscriptions/subscriptionView.test.js`
 - `tests/features/testing/testCampaignRules.test.js`
 - `tests/features/testing/testCampaignView.test.js`
@@ -945,6 +949,8 @@ Modules :
 - `supabase/migrations/20261208210000_budget_period_auto_renewal.sql`
 - `supabase/migrations/20261212065100_trip_expected_settlement_date.sql`
 - `supabase/migrations/20261212194742_member_plus_daily_modules.sql`
+- `supabase/migrations/20261212202912_accounting_debt_books.sql`
+- `supabase/migrations/20261212203339_recurring_budget_spread.sql`
 
 ## Android et budgets de modules
 
@@ -1018,10 +1024,12 @@ Modules :
 - `docs/WEB_10_5_393.md`
 - `docs/WEB_10_5_396.md`
 - `docs/WEB_HOTFIX_10_5_396.md`
+- `docs/accounting-debt-sync.md`
 - `docs/assistant-ai-evaluation.md`
 - `docs/audit/f2-f7/README.md`
 - `docs/deployment_settings_checklist.md`
 - `docs/member-plus-daily.md`
+- `docs/subscription-budget-spread.md`
 
 ## Matrice d'impact déclarée
 

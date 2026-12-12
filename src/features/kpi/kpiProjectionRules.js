@@ -2,8 +2,11 @@ import { kpiCalendarDates } from './kpiBudgetPeriods.js';
 
 export { kpiCalendarPeriodLabel } from './kpiBudgetPeriods.js';
 
+export const KPI_CALENDAR_SCOPES = Object.freeze(['week', 'month', 'year']);
+export const isKpiCalendarScope = kind => KPI_CALENDAR_SCOPES.includes(kind);
+
 export function resolveKpiCalendarRange(kind, refISO) {
-  if (kind !== 'week' && kind !== 'month') return null;
+  if (!isKpiCalendarScope(kind)) return null;
   const dates = kpiCalendarDates(kind, refISO);
   if (!dates) return null;
   const [startISO, endISO] = dates.map(date => date.toISOString().slice(0, 10));
@@ -173,7 +176,7 @@ export function pendingAmountText(value, currency = '', formatter = Intl.NumberF
 export function parseKpiScope(raw = 'segment') {
   const value = String(raw || 'segment');
   const low = value.toLowerCase();
-  if (['segment', 'period', 'week', 'month'].includes(low)) return { kind: low, raw: value };
+  if (low === 'segment' || low === 'period' || isKpiCalendarScope(low)) return { kind: low, raw: value };
   if (value.startsWith('seg:')) return { kind: 'seg', segId: value.slice(4), raw: value };
   if (value.startsWith('range:')) {
     const parts = value.split(':');

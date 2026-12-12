@@ -1187,18 +1187,24 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
   const recurringRulesPromise = perfPromise("supabase:q:recurringRules", async () => {
   if (!shouldLoadDeferredData) return { rows: [], skipped: true };
   try {
-    const loadRules = (closed) => sb
+    const loadRules = (closed, spread) => sb
       .from(TB_CONST.TABLES.recurring_rules)
-      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,archived_at,out_of_budget,generated_until,created_at,updated_at" + (closed ? ",closed_at" : ""))
+      .select("id,user_id,travel_id,wallet_id,label,tracking_only,type,amount,currency,category,subcategory,rule_type,interval_count,weekday,monthday,week_of_month,start_date,next_due_at,end_date,max_occurrences,is_active,archived,archived_at,out_of_budget,generated_until,created_at,updated_at" + (closed ? ",closed_at" : "") + (spread ? ",budget_spread_mode,budget_spread_before,budget_spread_after" : ""))
       .eq("user_id", sbUser.id)
       .eq("travel_id", activeTravelId)
       .order("created_at", { ascending: true });
-    let { data: rows, error } = await loadRules(window.tbSubscriptionLifecycleAvailable !== false);
-    if (error?.code === "42703" && /closed_at/.test(error.message)) {
-      window.tbSubscriptionLifecycleAvailable = false;
-      ({ data: rows, error } = await loadRules(false));
-    } else if (!error && window.tbSubscriptionLifecycleAvailable !== false) {
-      window.tbSubscriptionLifecycleAvailable = true;
+    let closed = window.tbSubscriptionLifecycleAvailable !== false, spread = true;
+    let { data: rows, error } = await loadRules(closed, spread);
+    for (let retries = 0; retries < 2 && error; retries++) {
+      if (error.code !== "42703" && error.code !== "PGRST204") break;
+      if (closed && /closed_at/.test(error.message)) closed = false;
+      else if (spread && /budget_spread_/.test(error.message)) spread = false;
+      else break;
+      ({ data: rows, error } = await loadRules(closed, spread));
+    }
+    if (!error) {
+      window.tbSubscriptionLifecycleAvailable = closed;
+      window.tbSubscriptionSpreadAvailable = spread;
     }
 
     if (error) throw error;
@@ -1621,6 +1627,9 @@ state.wallets = (w || []).map((x) => ({
   name: x.name || x.label || "",
   label: x.label || x.name || "",
   trackingOnly: !!x.tracking_only,
+  budgetSpreadMode: x.budget_spread_mode || "payment",
+  budgetSpreadBefore: Number(x.budget_spread_before || 0),
+  budgetSpreadAfter: Number(x.budget_spread_after || 0),
 
   type: x.type || null,
   amount: (x.amount === null || x.amount === undefined) ? null : Number(x.amount),

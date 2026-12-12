@@ -5,7 +5,9 @@ const defs = [
 ];
 
 export function kpiCalendarPeriodLabel(kind, language = 'fr') {
-  const labels = defs.find(([id]) => id === kind)?.[1];
+  const labels = kind === 'year'
+    ? { fr: 'Cette année', en: 'This year', es: 'Este año' }
+    : defs.find(([id]) => id === kind)?.[1];
   return labels?.[language] || labels?.fr || '';
 }
 
@@ -52,6 +54,12 @@ export function kpiCalendarDates(kind, dateISO) {
   if (kind === 'week') {
     const monday = shiftDays(anchor, -((anchor.getUTCDay() + 6) % 7));
     return [monday, shiftDays(monday, 6)];
+  }
+  if (kind === 'year') {
+    const first = new Date(anchor), last = new Date(anchor);
+    first.setUTCMonth(0, 1);
+    last.setUTCMonth(11, 31);
+    return [first, last];
   }
   if (kind !== 'month') return null;
   const first = new Date(anchor);

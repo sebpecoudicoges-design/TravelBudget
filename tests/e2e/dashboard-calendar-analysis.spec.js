@@ -4,7 +4,7 @@ import { fixtureTables, installConnectedFixture } from '../../scripts/fixtures/c
 test.use({ serviceWorkers: 'block', timezoneId: 'Pacific/Tahiti' });
 
 for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
-  test(`filters Dashboard analysis by current week and month at ${width}px in ${theme}`, async ({ page }) => {
+  test(`filters Dashboard analysis by current week, month and civil year at ${width}px in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 880 });
     const [seedPeriod] = fixtureTables.periods;
     const start = '2026-12-01', end = '2026-12-20';
@@ -21,6 +21,9 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
       ],
       wallets: [{ ...fixtureTables.wallets[0], balance: 2000 }],
       transactions: [
+        expense('prior-year','Année précédente','2025-12-31',3),
+        expense('first-annual-day','Janvier','2026-01-01',6),
+        expense('next-year','Année suivante','2027-01-01',7),
         expense('before', 'Novembre', '2026-11-30', 5),
         expense('month', 'Début du mois', '2026-12-01', 10),
         expense('week', 'Ticket', '2026-12-08', 20),
@@ -41,6 +44,7 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
 
     const scope = page.locator('#kpiScopeSelect');
     const curve = page.locator('[data-cf-scope]');
+    const curveDates = page.locator('.tb-cashflow-toolbar > div > .muted');
     const card = page.locator('#kpi .kpi-mini-card')
       .filter({ has: page.getByText('Total wallets fin de période', { exact: true }) }).locator('.kpi-mini-value');
     const pie = () => page.evaluate(() => Array.from(window.getExpenseByCategoryBase().keys()).sort());
@@ -49,18 +53,28 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
 
     await scope.selectOption('week');
     await expect(curve).toContainText('Cette semaine');
-    await expect(page.getByText('2026-12-07 → 2026-12-13', { exact: true }).last()).toBeAttached();
+    await expect(curveDates).toHaveText(/7.?13 déc\. 2026/);
     expect(await pie()).toEqual(['Dimanche', 'Ticket']);
     await expect(card).toHaveText('1760 EUR');
 
     await scope.selectOption('month');
     await expect(curve).toContainText('Ce mois-ci');
-    await expect(page.getByText('2026-12-01 → 2026-12-31', { exact: true }).last()).toBeAttached();
+    await expect(curveDates).toHaveText(/1.?31 déc\. 2026/);
     expect(await pie()).toEqual(['Après la semaine', 'Dimanche', 'Début du mois', 'Ticket']);
     await expect(card).toHaveText('1480 EUR'); // No allowance projected past 20 Dec.
 
+    await scope.selectOption('year');
+    await expect(curve).toContainText('Cette année');
+    await expect(curveDates).toHaveText(/1 janv\..*31 déc\. 2026/);
+    expect(await pie()).toEqual(['Après la semaine', 'Dimanche', 'Début du mois', 'Janvier', 'Novembre', 'Ticket']);
+    expect(await page.evaluate(() => window.getExpenseByCategoryBase().__scope)).toEqual({
+      label: 'Cette année', startISO: '2026-01-01', endISO: '2026-12-31',
+    });
+    await expect(card).toHaveText('1480 EUR'); // Annual view does not invent future allowances.
+
     await page.evaluate(() => { window.tbSetLang('es'); window.renderKPI(); });
-    await expect(scope).toHaveValue('month');
+    await expect(scope).toHaveValue('year');
+    await expect(scope.locator('option:has-text("Este año")')).toHaveCount(1);
     await expect(scope.locator('option:has-text("Este mes")')).toHaveCount(1);
     await expect(scope.locator('option:has-text("Esta semana")')).toHaveCount(1);
     await scope.selectOption('seg:p2');

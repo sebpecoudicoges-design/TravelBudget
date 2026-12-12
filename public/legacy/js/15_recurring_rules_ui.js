@@ -350,13 +350,24 @@
     return document.getElementById("subscriptions-root");
   }
 
+  async function _rrSaveWithSpread(client, payload, args) {
+    const spread = payload.budget_spread;
+    if (window.tbSubscriptionSpreadAvailable !== false && spread) {
+      const result = await client.rpc("save_subscription_rule_v4", {
+        ...args, p_budget_spread_mode:spread.mode,
+        p_budget_spread_before:spread.before, p_budget_spread_after:spread.after,
+      });
+      if (result.error?.code !== "PGRST202" || spread.mode !== "payment" || payload.had_spread) return result;
+    }
+    return client.rpc(TB_CONST?.RPCS?.save_subscription_rule_v3 || "save_subscription_rule_v3", args);
+  }
+
   async function _rrCreateRule(payload) {
     const s = _rrGetSB();
     if (!s) throw new Error("Supabase non prêt.");
     const tid = String(state?.activeTravelId || "");
     if (!tid) throw new Error("Voyage actif requis.");
-    const rpcName = TB_CONST?.RPCS?.save_subscription_rule_v3 || "save_subscription_rule_v3";
-    const { data, error } = await s.rpc(rpcName, {
+    const { data, error } = await _rrSaveWithSpread(s, payload, {
       p_rule_id: null, p_travel_id: tid, p_wallet_id: payload.wallet_id,
       p_label: payload.label, p_tracking_only: !!payload.tracking_only,
       p_type: payload.type, p_amount: payload.amount, p_currency: payload.currency,
@@ -428,8 +439,7 @@
     if (!_rrIsUuid(rid)) throw new Error("UUID de règle invalide.");
 
     const tid = String(state?.activeTravelId || "");
-    const rpcName = TB_CONST?.RPCS?.save_subscription_rule_v3 || "save_subscription_rule_v3";
-    const { error } = await s.rpc(rpcName, {
+    const { error } = await _rrSaveWithSpread(s, payload, {
       p_rule_id: rid, p_travel_id: tid, p_wallet_id: payload.wallet_id,
       p_label: payload.label, p_tracking_only: !!payload.tracking_only,
       p_type: payload.type, p_amount: payload.amount, p_currency: payload.currency,
@@ -510,6 +520,45 @@
     document.getElementById("rr-weekday")?.addEventListener("change", apply);
     document.getElementById("rr-monthday")?.addEventListener("input", apply);
     apply();
+  }
+
+  function _rrBindSpreadUi(initialDue) {
+    const get = id => document.getElementById('rr-' + id);
+    const picker = get('budget-spread'), preview = get('spread-preview');
+    const ui = window.UI?.subscriptionView;
+    if (!picker || !preview || !ui) return;
+    const scheduleFields = ['rule-type','start-date','weekday','monthday','interval-count'];
+    const lang = window.tbGetLang?.() || "fr", text = ui.spreadText(lang);
+    let changedSchedule = false;
+    function render() {
+      const shown = get('budget-mode')?.value !== "out";
+      const around = shown && picker.value === "around";
+      for (const [id, visible] of [['spread-block', shown],['spread-before-wrap', around],['spread-after-wrap', around]]) {
+        get(id).style.display = visible ? "" : "none";
+      }
+      preview.hidden = !shown;
+      if (!shown) return;
+      const due = (!changedSchedule && initialDue) || _rrComputeFirstDueDate(get('rule-type').value,
+        get('start-date').value,get('weekday').value,get('monthday').value,get('interval-count').value);
+      try {
+        let range = ui.recurringBudgetWindow(due,ui.normalizeBudgetSpread(picker.value,get('spread-before').value,get('spread-after').value));
+        if (!range) { preview.textContent = ""; return; }
+        const fallback = range.days > 1 && !ui.spreadHasBudgetCoverage(range,state?.periods,state?.activeTravelId);
+        if (fallback) range = {start:due,end:due,days:1};
+        const amount = Number(get('amount').value), currency = get('currency').value.toUpperCase();
+        const daily = Number.isFinite(amount) && amount>0 && /^[A-Z]{3}$/.test(currency)
+          ? new Intl.NumberFormat(lang,{ style:"currency",currency }).format(amount/range.days) : "";
+        preview.textContent = `${text[7]} ${due} · ${text[8]} ${range.start} ${text[9]} ${range.end}${daily ? " · "+daily+" "+text[10] : ""}${fallback ? " "+text[11] : ""}`;
+      } catch (_) { preview.textContent = text[12]; }
+    }
+    for (const id of [...scheduleFields,'tracking-mode','budget-mode','budget-spread','spread-before','spread-after','amount','currency','wallet']) {
+      const field = get(id);
+      for (const event of ['input','change']) field?.addEventListener(event, () => {
+        if (scheduleFields.includes(id)) changedSchedule = true;
+        render();
+      });
+    }
+    render();
   }
 
   function _rrBindTrackingModeUi() {
@@ -602,6 +651,7 @@
   }
 
   window.openRecurringRuleModal = async function openRecurringRuleModal(ruleToEdit) {
+    const owner = window.sbUser?.id, travel = state?.activeTravelId;
     const wallets = _rrWalletOptions();
     if (!wallets.length) throw new Error("Aucun wallet disponible sur le voyage actif.");
 
@@ -616,6 +666,12 @@
     const today = _tbISO(new Date());
     const defaults = _rrRuleToFormDefaults(ruleToEdit || null, String(wallets[0]?.currency || baseCur || "EUR").toUpperCase());
     const isEditing = !!(ruleToEdit && ruleToEdit.id);
+    const spreadUi = window.UI?.subscriptionView;
+    const savedMode = ruleToEdit?.budgetSpreadMode || ruleToEdit?.budget_spread_mode || "payment";
+    const savedSpread = spreadUi?.normalizeBudgetSpread(savedMode,
+      ruleToEdit?.budgetSpreadBefore ?? ruleToEdit?.budget_spread_before,
+      ruleToEdit?.budgetSpreadAfter ?? ruleToEdit?.budget_spread_after);
+    const lang = window.tbGetLang?.() || "fr";
 
     modal.setTitle(isEditing ? rrT("recurring.modal.edit") : rrT("recurring.modal.new"));
     modal.setBody(`
@@ -703,6 +759,7 @@
         </div>
         <div class="field field--span-2"><div class="muted" id="rr-frequency-help" style="margin-top:-2px;"></div></div>
         <div class="field field--span-2"><div class="tb-recurring-schedule-preview" id="rr-schedule-preview" role="status"></div></div>
+        ${window.tbSubscriptionSpreadAvailable !== false && savedSpread ? spreadUi.renderBudgetSpreadFields(savedSpread,lang) : ""}
         <div class="tb-modal-section"><div class="tb-modal-section-title">${escapeHTML(rrT("recurring.section.dates"))}</div></div>
         <div class="field field--span-3">
           <label>${escapeHTML(rrT("recurring.label.start"))}</label>
@@ -733,6 +790,7 @@
           if (_rrSubmitting) return;
           _rrSubmitting = true;
           try {
+            if (window.sbUser?.id !== owner || state?.activeTravelId !== travel) throw new Error("Le compte ou le budget a changé. Rouvre l’abonnement.");
             const label = String(document.getElementById("rr-label")?.value || "").trim();
             const tracking_only = String(document.getElementById("rr-tracking-mode")?.value || "tracking") === "tracking";
             const type = String(document.getElementById("rr-type")?.value || "expense");
@@ -750,6 +808,14 @@
             const maxOccRaw = document.getElementById("rr-max-occurrences")?.value;
             const budget_mode = String(document.getElementById("rr-budget-mode")?.value || "budget").trim();
             const out_of_budget = (budget_mode === "out");
+            const chosen = document.getElementById("rr-budget-spread");
+            let budget_spread;
+            if (chosen) try {
+              budget_spread = spreadUi.normalizeBudgetSpread(
+                tracking_only || out_of_budget ? "payment" : chosen.value,
+                document.getElementById("rr-spread-before")?.value,
+                document.getElementById("rr-spread-after")?.value);
+            } catch (_) { throw new Error(spreadUi.spreadText(lang)[12]); }
 
             if (!label) throw new Error("Nom requis.");
             if (!tracking_only && !(amount > 0)) throw new Error("Saisis un montant supérieur à 0 pour générer les échéances.");
@@ -775,6 +841,7 @@
               next_due_at: tracking_only ? null : next_due_at,
               end_date: tracking_only ? null : (end_date || null),
               max_occurrences: tracking_only || maxOccRaw === "" ? null : Number(maxOccRaw),
+              budget_spread, had_spread: savedMode !== "payment",
               out_of_budget: tracking_only ? false : out_of_budget
             };
 
@@ -799,6 +866,7 @@
     _rrBindFrequencyUi();
     _rrBindSubcategoryUi(defaults.subcategory || "");
     _rrBindBudgetPeriodUi();
+    _rrBindSpreadUi(ruleToEdit?.nextDueAt || ruleToEdit?.next_due_at);
 
     const walletSel = document.getElementById("rr-wallet");
     const curInp = document.getElementById("rr-currency");
@@ -809,7 +877,7 @@
         if (currencyManuallyEdited) return;
         const opt = walletSel.options[walletSel.selectedIndex];
         const cur = String(opt?.dataset?.cur || "").trim().toUpperCase();
-        if (cur) curInp.value = cur;
+        if (cur) { curInp.value = cur; curInp.dispatchEvent(new Event("change")); }
       });
     }
   };

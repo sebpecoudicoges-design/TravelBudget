@@ -1,7 +1,8 @@
 import { advanceSettings, depositMatcher, positionLedger, assetRattachements } from './accountingPositions.js';
 import { debtLedger, repaymentEligible, debtOriginEligible, matchesOperationSearch } from './accountingDebts.js';
 import { buildAccountingReport, validDate } from './accountingRules.js';
-import { loadAccountingData, readSettings, saveSettings } from './accountingData.js';
+import { loadAccountingData, readSettings, saveSettings, settingsKey } from './accountingData.js';
+import { readDebtBook, synchronizeDebtBook } from './accountingDebtSync.js';
 import { accountingMonthRanges, buildAccountingMonthly } from './accountingMonthly.js';
 import { ac, renderAccounting } from './accountingView.js';
 import { loadAccountingFx } from './accountingFx.js';
@@ -17,10 +18,10 @@ const comparisonRange = ({ start, end }, today) => ({ start: priorYear(start), e
 export function installAccountingRuntime(win = window) {
   if (win.renderAccounting) return;
   let generation = 0, scope = '', data = null, settings = {}, settingsRaw, ui = null, status = '', pending = false;
-  let fxRequest = null;
+  let fxRequest = null, debtTask = null, debtStatus = "";
   const root = () => win.document.getElementById('accounting-root');
   const identity = () => `${win.sbUser?.id || ''}|${win.state?.activeTravelId || ''}`;
-  function reset() { generation += 1; fxRequest?.abort(); scope = ''; data = null; settings = {}; ui = null; pending = false; status = ''; if (root()) root().replaceChildren(); }
+  function reset() { generation += 1; fxRequest?.abort(); scope = ''; data = null; settings = {}; debtTask = null; debtStatus = ''; ui = null; pending = false; status = ''; if (root()) root().replaceChildren(); }
   async function prepareFx(focusMonth) {
     fxRequest?.abort();
     const request = new AbortController(); fxRequest = request;
@@ -50,7 +51,7 @@ export function installAccountingRuntime(win = window) {
     const report = buildAccountingReport(data, options);
     const previous = buildAccountingReport(data, { ...options, ...comparisonRange(ui, today) });
     const monthly = ui.tab === 'summary' && !ui.source ? buildAccountingMonthly(data, options) : [];
-    root().innerHTML = renderAccounting({ report, previous, monthly, data, settings, ui, currencies, status, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || ac('Voyage actif') });
+    root().innerHTML = renderAccounting({ report, previous, monthly, data, settings, ui, currencies, status, debtStatus, scopeName: win.state.travels?.find(t => String(t.id) === String(win.state.activeTravelId))?.name || ac('Voyage actif') });
     if (ui.dialog) win.document.getElementById(ui.dialog)?.showModal();
   }
   async function refresh() {
@@ -59,6 +60,8 @@ export function installAccountingRuntime(win = window) {
     if (scope !== nextScope) { reset(); scope = nextScope; }
     if (!win.sbUser?.id || !win.state?.activeTravelId) { root().innerHTML = '<p role="status">'+ac("Connecte-toi et sélectionne un voyage pour ouvrir la comptabilité.")+'</p>'; return; }
     if (pending) return;
+    if (debtTask) await debtTask;
+    if (pending || scope !== nextScope || identity() !== nextScope) return;
     const token = ++generation;
     pending = true;
     root().innerHTML = '<p role="status">Chargement de la comptabilité…</p>';
@@ -75,7 +78,7 @@ export function installAccountingRuntime(win = window) {
         data = { ...result,
           tripCurrency: String(win.state.user?.baseCurrency || win.state.period?.baseCurrency || 'EUR').toUpperCase(),
           tripRate: typeof win.fxRate === 'function' ? (from, to) => win.fxRate(from, to) : undefined,
-          manualRates: win.tbFxGetManualRates?.() || win.state.fx?.manualRates || {}, asOf: localToday() }; status = 'Données actualisées. Paramétrage enregistré sur cet appareil uniquement.';
+          manualRates: win.tbFxGetManualRates?.() || win.state.fx?.manualRates || {}, asOf: localToday() }; status = 'Données comptables actualisées.';
       }
       if (!current()) return;
       try { [settings, settingsRaw] = readSettings(win.localStorage, win.sbUser.id, win.state.activeTravelId); }
@@ -84,6 +87,9 @@ export function installAccountingRuntime(win = window) {
         root().innerHTML = '<div class="tb-accounting-panel"><p role="alert">'+ac("Paramétrage local illisible. Les données n’ont pas été remplacées.")+'</p><button class="btn" data-ac-refresh type="button">'+ac("Réessayer")+'</button></div>';
         return;
       }
+      if (!offline) await syncDebts(false);
+      else debtStatus = 'Hors ligne : les modifications de dettes restent sur cet appareil jusqu’à la reconnexion.';
+      if (!current()) return;
       const mapped = !data.partial && data.transactions.length ? completeInitialMapping(data.transactions, settings) : settings;
       const completed = assignWalletAccounts(data.wallets, mapped);
       if (completed !== settings) {
@@ -112,8 +118,54 @@ export function installAccountingRuntime(win = window) {
     try { storeSettings(next); ui.dialog = null; status = message; draw(); return true; }
     catch (error) { setStatus(saveFailure(error)); return false; }
   }
+  function syncDebts(redraw) {
+    if (debtTask) return debtTask;
+    if (typeof win.sb?.rpc !== 'function') return null;
+    const userId = win.sbUser?.id, travelId = win.state?.activeTravelId;
+    const beforeScope = scope, before = settingsRaw, started = generation;
+    const currentScope = () => generation === started && identity() === beforeScope && scope === beforeScope;
+    const current = () => currentScope() && win.localStorage.getItem(settingsKey(userId, travelId)) === before;
+    if (!userId || !travelId || !currentScope()) return null;
+    if (win.tbIsOfflineMode?.() === true || win.navigator?.onLine === false) {
+      debtStatus = 'Hors ligne : les modifications de dettes restent sur cet appareil jusqu’à la reconnexion.';
+      return null;
+    }
+    const setDebtStatus = (message) => {
+      debtStatus = message;
+      const statusNode = root()?.querySelector('[data-ac-debt-sync-status]');
+      if (statusNode) { statusNode.hidden = !message; statusNode.textContent = ac(message); }
+    };
+    setDebtStatus('Synchronisation des dettes…');
+    const task = (async () => {
+      try {
+        const local = readDebtBook(settings);
+        const result = await synchronizeDebtBook({
+          client: win.sb, userId, travelId, local, base: settings.debtSyncBase?.book, current,
+        });
+        if (!currentScope()) return;
+        if (!result || !current()) {
+          setDebtStatus('Une autre modification est en cours. Actualise pour reprendre la synchronisation des dettes.');
+          return;
+        }
+        const next = { ...settings, ...result.book, debtSyncBase: result };
+        if (JSON.stringify(next) !== settingsRaw) storeSettings(next);
+        setDebtStatus('Dettes et remboursements synchronisés.');
+        if (redraw && ui && !ui.dialog && win.activeView === 'accounting') draw();
+      } catch (error) {
+        if (!currentScope()) return;
+        setDebtStatus(error?.message === 'debt_merge_conflict'
+          ? 'Deux versions des dettes diffèrent. Les deux copies sont conservées, sans écrasement.'
+          : 'Synchronisation des dettes indisponible. La copie locale est conservée ; actualise pour réessayer.');
+      }
+    })().finally(() => { if (debtTask === task) debtTask = null; });
+    debtTask = task;
+    return task;
+  }
   function persistDebts(debts, archive = settings.archivedDebts || []) {
-    return persist({ ...settings, debts, archivedDebts: archive }, 'Dettes et remboursements enregistrés sur cet appareil.');
+    if (debtTask) { setStatus('Synchronisation des dettes en cours. Réessaie dans un instant.'); return false; }
+    const persisted = persist({ ...settings, debts, archivedDebts: archive }, 'Dettes et remboursements enregistrés sur cet appareil.');
+    if (persisted) void syncDebts(true);
+    return persisted;
   }
   function persistPositions(next) {
     return persist(next, 'Rattachements enregistrés sur cet appareil.');
@@ -261,6 +313,7 @@ export function installAccountingRuntime(win = window) {
     }
   });
   win.addEventListener('tb:auth_scope_changed', reset);
+  win.addEventListener('online', () => { if (win.activeView === 'accounting') void refresh(); });
   win.document.addEventListener('tb:state:reset', reset);
   win.document.addEventListener('data:updated', () => {
     if (scope && scope !== identity()) reset();

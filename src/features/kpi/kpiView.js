@@ -1,4 +1,4 @@
-import { kpiCalendarPeriodLabel } from './kpiBudgetPeriods.js';
+import { kpiCalendarPeriodLabel, KPI_CALENDAR_SCOPES } from './kpiProjectionRules.js';
 import { kpiLayoutLabels } from './kpiLayoutPreferences.js';
 export { bindKpiLayoutPreferences, kpiEditorWasOpen } from './kpiLayoutPreferences.js';
 export { kpiBudgetPeriods } from './kpiBudgetPeriods.js';
@@ -147,7 +147,7 @@ export function renderKpiScopeOptions({
   return [
     `<option value="segment">${safe(segmentLabel)}</option>`,
     `<option value="period">${safe(periodLabel)}</option>`,
-    ...['week', 'month'].map(kind => `<option value="${kind}">${safe(kpiCalendarPeriodLabel(kind, language))}</option>`),
+    ...KPI_CALENDAR_SCOPES.map(kind => `<option value="${kind}">${safe(kpiCalendarPeriodLabel(kind, language))}</option>`),
     ...segmentOptions,
     `<option value="range">${safe(rangeLabel)}</option>`,
   ].join('');

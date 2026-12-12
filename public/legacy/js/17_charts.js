@@ -100,10 +100,9 @@ function getExpenseByCategoryBase() {
   const SCOPE_KEY = (window.TB_CONST && TB_CONST.LS_KEYS && TB_CONST.LS_KEYS.kpi_projection_scope) || "travelbudget_kpi_projection_scope_v1";
   let scopeVal = "segment";
   try { scopeVal = String(localStorage.getItem(SCOPE_KEY) || "segment"); } catch (_) {}
-  const calendarKind = scopeVal === "week" || scopeVal === "month" ? scopeVal : "";
-  const calendarRange = calendarKind ? window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(
-    calendarKind, window.getDisplayDateISO?.() || toLocalISODate(new Date())
-  ) : null;
+  const calendarRange = window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(
+    scopeVal, window.getDisplayDateISO?.() || toLocalISODate(new Date())
+  );
   const __k = TB_CHART_CACHE.key("pie:" + scopeVal + (calendarRange ? ":" + calendarRange.startISO + ":" + (window.tbGetLang?.() || "fr") : ""));
   const __cached = TB_CHART_CACHE.get(__k);
   if (__cached) return __cached;
@@ -176,7 +175,7 @@ function getExpenseByCategoryBase() {
     const normEnd = rr.endISO || (state?.period?.end || "");
     let scopeLabel = "";
     if (calendarRange) {
-      scopeLabel = window.TBKpiProjectionRules?.kpiCalendarPeriodLabel?.(calendarKind, window.tbGetLang?.());
+      scopeLabel = window.TBKpiProjectionRules?.kpiCalendarPeriodLabel?.(scopeVal, window.tbGetLang?.());
     } else if (scopeVal === "segment") {
       scopeLabel = "Segment courant";
     } else if (scopeVal === "period") {

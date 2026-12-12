@@ -320,7 +320,7 @@ function projectedEndDisplayWithOptions(opts) {
   const includeUnpaid = !!opts?.includeUnpaid;
 const scopeRaw = String(opts?.scope || "segment");
 const scope = scopeRaw.toLowerCase();
-const calendarScope = scope === "week" || scope === "month";
+const calendarScope = window.TBKpiProjectionRules?.isKpiCalendarScope?.(scope);
 const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDisplayDateISO() : toLocalISODate(new Date());
 
   function _eurRateForDate(cur, dateISO) {
@@ -379,7 +379,9 @@ const horizonStartISO = String(opts?.rangeStartISO || todayISO);
 let horizonEndISO = String(opts?.rangeEndISO || (state?.period?.end || todayISO));
 try {
   if (!opts?.rangeEndISO) {
-    if (scope === "period") {
+    if (calendarScope) {
+      horizonEndISO = window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(scope, todayISO)?.endISO || horizonEndISO;
+    } else if (scope === "period") {
       horizonEndISO = String(state?.period?.end || todayISO);
     } else if (scopeRaw.startsWith("seg:")) {
       const segId = scopeRaw.slice(4);
@@ -732,7 +734,7 @@ function _pilotageInsights(scopeMeta) {
 
   // If we couldn't compute from segments (unexpected state), fallback to current daily * days.
   const fallbackDaily = Number(info.daily || 0);
-  if (!(plannedSpendEUR > 0) && kind !== "week" && kind !== "month") {
+  if (!(plannedSpendEUR > 0) && !window.TBKpiProjectionRules?.isKpiCalendarScope?.(kind)) {
     plannedSpendEUR = _toEUR(fallbackDaily, base, anchorISO) * daysRemaining;
   }
 
@@ -1004,7 +1006,7 @@ function renderKPI() {
 
   // =========================
   // - fixes ReferenceError: scopeOptionsHTML is not defined
-  // - supports: segment / period / week / month / seg:<id> / range:<start>:<end>
+  // - supports: segment / period / week / month / year / seg:<id> / range:<start>:<end>
   // =========================
   function _kpiResolveRange(parsed, refISO) {
     return window.TBKpiProjectionRules?.resolveKpiRange?.(parsed, refISO, {

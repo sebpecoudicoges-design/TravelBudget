@@ -145,3 +145,5 @@ export function renderSubscriptionsModule({ analysis, tab = 'overview', detailRu
     ${feedback?.message ? `<p class="tb-subscription-feedback" tabindex="-1" role="${feedback.error ? 'alert' : 'status'}" data-subscription-feedback>${esc(feedback.message)}</p>` : ''}${detail}${body}
   </div>`;
 }
+
+export { normalizeBudgetSpread, renderBudgetSpreadFields, recurringBudgetWindow, spreadText, spreadHasBudgetCoverage } from './budgetSpreadView.js';

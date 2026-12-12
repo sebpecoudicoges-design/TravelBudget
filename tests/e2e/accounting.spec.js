@@ -800,3 +800,90 @@ test('classification only omits proven capital, with normal refunds and interest
   for (const category of ['Capital à vérifier','Remboursement → Pharmacie','Intérêts emprunt']) await expect(mapping(category)).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(window.fixture.wallets))).toBe(balances);
 });
+
+test('debt book sync imports and updates the same budget on two browsers without duplicating payments', async ({browser, page}, testInfo) => {
+  const remote = new Map();
+  const writes = [];
+  const keys = ['debts', 'archivedDebts'];
+  const balanceTab = p => p.locator('.tb-accounting-tabs [data-ac-tab="balance"]');
+  const status = p => p.locator('[data-ac-debt-sync-status]');
+  const localKey = 'tb-accounting-v1:user-a:trip-a';
+  const localDebt = {id:'legacy-debt', account:'467200', name:'Prêt historique fictif', currency:'EUR', openingAmount:600,
+    openingDate:'2026-01-05', originTransactionId:null, repayments:[{transactionId:'loan-payment',principal:100}]};
+  const empty = {revision:0, book:{debts:[], archivedDebts:[]}};
+  async function connect(p) {
+    await p.exposeFunction('debtBookTestRpc', (name, request) => {
+      const key = request.p_owner + ':' + request.p_travel;
+      const previous = remote.get(key) || empty;
+      if (name === 'accounting_debt_book_get') return {data:structuredClone(previous)};
+      expect(name).toBe('accounting_debt_book_save');
+      expect(Object.keys(request.p_book).sort()).toEqual([...keys].sort());
+      if (request.p_expected !== previous.revision) return {data:null};
+      const data = {revision:previous.revision+1, book:structuredClone(request.p_book)};
+      writes.push(request);
+      remote.set(key,data);
+      return {data};
+    });
+    await p.evaluate(() => {
+      window.sb.rpc = window.debtBookTestRpc;
+      window.fixture.transactions.push({...window.fixture.transactions[1],id:'loan-payment',amount:100,date_start:'2026-01-06'});
+    });
+  }
+  const width = testInfo.project.name === 'mobile-chromium' ? 390 : 1440;
+  await setup(page, width);
+  await connect(page);
+  await page.evaluate(({localKey, localDebt}) => {
+    const existing = JSON.parse(localStorage.getItem(localKey));
+    localStorage.setItem(localKey, JSON.stringify({...existing, debts:[localDebt]}));
+  }, {localKey, localDebt});
+  const wallets = await page.evaluate(() => window.fixture.wallets);
+  await page.locator('[data-ac-refresh]').click();
+  await expect(status(page)).toContainText('synchronisés');
+  expect(writes).toHaveLength(1);
+  expect(writes[0].p_book.debts).toEqual([localDebt]);
+  await page.locator('[data-ac-refresh]').click();
+  await expect(status(page)).toContainText('synchronisés');
+  expect(writes).toHaveLength(1);
+
+  const secondContext = await browser.newContext({baseURL:testInfo.project.use.baseURL});
+  try {
+    const second = await secondContext.newPage();
+    await setup(second,width);
+    await connect(second);
+    await second.locator('[data-ac-refresh]').click();
+    await expect(status(second)).toContainText('synchronisés');
+    await balanceTab(second).click();
+    const debt = second.locator('[data-ac-debt-id="legacy-debt"]');
+    await expect(debt).toContainText('500,00 EUR');
+    await debt.locator('select[data-ac-debt-account]').selectOption('164100');
+    await expect(status(second)).toContainText('synchronisés');
+    expect(writes).toHaveLength(2);
+
+    await page.locator('[data-ac-refresh]').click();
+    await expect(status(page)).toContainText('synchronisés');
+    await balanceTab(page).click();
+    await expect(page.locator('[data-ac-debt-id="legacy-debt"] select[data-ac-debt-account]')).toHaveValue('164100');
+    expect(await page.evaluate(() => window.fixture.wallets)).toEqual(wallets);
+    expect(writes).toHaveLength(2);
+
+    await second.evaluate(() => { window.tbIsOfflineMode = () => true; });
+    const offlineSelection = debt.locator('select[data-ac-debt-account]');
+    await offlineSelection.selectOption('168000');
+    expect(writes).toHaveLength(2);
+    await second.evaluate(() => { window.tbIsOfflineMode = () => false; window.dispatchEvent(new Event('online')); });
+    await expect(status(second)).toContainText('synchronisés');
+    expect(writes).toHaveLength(3);
+    expect(remote.get('user-a:trip-a').book.debts[0].account).toBe('168000');
+
+    await page.evaluate(() => {
+      window.sbUser = {id:'user-b'};
+      window.state.activeTravelId = 'trip-b';
+      window.dispatchEvent(new Event('tb:auth_scope_changed'));
+      void window.renderAccounting();
+    });
+    await expect(status(page)).toContainText('synchronisés');
+    await balanceTab(page).click();
+    await expect(page.locator('[data-ac-debt-id]')).toHaveCount(0);
+    expect(writes).toHaveLength(3);
+  } finally { await secondContext.close(); }
+});

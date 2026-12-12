@@ -100,3 +100,48 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('edits subscription allocation with cash date unchanged and saves the rule through v4', async ({page},info) => {
+  await page.route('**/subscription-spread',route=>route.fulfill({contentType:'text/html;charset=utf-8',body:`<!doctype html><html lang="fr"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}</style><main id="subscriptions-root"></main></html>`}));
+  await page.goto('/subscription-spread');
+  await page.addStyleTag({url:'/src/ui/premium-theme.css'});
+  await page.evaluate(async () => {
+    const {createModal}=await import('/src/ui/components.js');
+    const subscriptionView=await import('/src/features/subscriptions/subscriptionView.js');
+    const recurringRules=await import('/src/core/recurringRules.js');
+    const subscriptionRules=await import('/src/core/subscriptionRules.js');
+    const id='7213034b-6d9a-4fe1-887f-2e62eb7571f1';
+    window.demoRule={id,label:'Loyer fictif',trackingOnly:false,type:'expense',amount:600,currency:'EUR',
+      walletId:'w',category:'Logement',ruleType:'monthly',startDate:'2026-12-05',nextDueAt:'2026-12-05',budgetSpreadMode:'month'};
+    Object.assign(window,{
+      UI:{createModal,subscriptionView},Core:{recurringRules,subscriptionRules},tbGetLang:()=> 'fr',
+      escapeHTML:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
+      _tbISO:()=> '2026-11-30',_tbToastOk:s=>{window.lastToast=s;},
+      _tbGetSB:()=>({rpc:async(name,args)=>{window.savedSpread={name,args};return {data:id};}}),
+      state:{activeTravelId:'x',travels:[{id:'x'}],period:{baseCurrency:'EUR'},user:{baseCurrency:'EUR'},
+        periods:[{id:'dec',travelId:'x',start:'2026-12-01',end:'2026-12-31'}],
+        wallets:[{id:'w',travelId:'x',currency:'EUR'}],categories:['Logement'],transactions:[],recurringRules:[]},
+    });
+  });
+  await page.addScriptTag({url:'/legacy/js/15_recurring_rules_ui.js'});
+  await page.evaluate(()=>window.openRecurringRuleModal(window.demoRule));
+  const dialog=page.getByRole('dialog'), spread=dialog.getByLabel('Répartition dans le budget');
+  const preview=dialog.locator('#rr-spread-preview');
+  await expect(spread).toHaveValue('month');
+  await expect(preview).toContainText('2026-12-01 au 2026-12-31');
+  await spread.selectOption('week');
+  await expect(preview).toContainText('2026-12-05 au 2026-12-05');
+  await expect(preview).toContainText('Période budget incomplète');
+  await spread.selectOption('around');
+  await dialog.getByLabel('Jours avant').fill('2');
+  await dialog.getByLabel('Jours après').fill('3');
+  await expect(preview).toContainText('Paiement le 2026-12-05');
+  await expect(preview).toContainText('2026-12-03 au 2026-12-08');
+  await expect(preview).toContainText(/100,00\s*€/);
+  await dialog.locator('[data-tb-recurring-modal-action="1"]').click();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(()=>window.savedSpread)).toMatchObject({
+    name:'save_subscription_rule_v4',args:{p_start_date:'2026-12-05',p_amount:600,p_budget_spread_mode:'around',p_budget_spread_before:2,p_budget_spread_after:3},
+  });
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport.width);
+});

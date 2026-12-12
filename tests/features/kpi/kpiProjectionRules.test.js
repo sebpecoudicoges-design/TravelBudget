@@ -65,6 +65,14 @@ describe('KPI projection rules', () => {
     });
     expect(resolveKpiHorizonEnd('month', '2028-02-29', options)).toBe('2028-02-29');
     expect(resolveKpiCalendarRange('month', '2026-02-30')).toBeNull();
+    expect(resolveKpiRange(parseKpiScope('year'), '2026-12-31', options)).toEqual({
+      startISO: '2026-01-01', endISO: '2026-12-31',
+    });
+    expect(resolveKpiCalendarRange('year', '2027-01-01')).toEqual({
+      startISO: '2027-01-01', endISO: '2027-12-31',
+    });
+    expect(resolveKpiHorizonEnd('year', '2028-02-29', options)).toBe('2028-12-31');
+    expect(resolveKpiCalendarRange('year', '2026-02-30')).toBeNull();
   });
 
   it('filters date ranges and trip net rows by linked period', () => {

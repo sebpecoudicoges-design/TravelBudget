@@ -87,7 +87,10 @@
           const travelId=decodeURIComponent(key.slice(prefix.length));
           if(!/^[0-9a-f-]{36}$/i.test(travelId))continue;
           const value=JSON.parse(localStorage.getItem(key));
-          if(value&&typeof value==='object'&&!Array.isArray(value))data.accounting_settings[travelId]=value;
+          if(value&&typeof value==='object'&&!Array.isArray(value)){
+            delete value.debtSyncBase; // Device reconciliation metadata is not part of the explicitly shared report.
+            data.accounting_settings[travelId]=value;
+          }
         }
       }
       if(new TextEncoder().encode(JSON.stringify(data)).length>15000)throw new Error('Réglages trop volumineux pour cette synchronisation. Décoche les réglages comptables pour enregistrer les autres choix.');

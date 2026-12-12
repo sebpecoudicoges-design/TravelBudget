@@ -61,10 +61,8 @@ function getKpiScope() {
     const segs = getSegments();
     const todaySeg = getTodaySegment();
 
-    if (low === "week" || low === "month") {
-      const range = window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(low, window.getDisplayDateISO?.() || todayStr());
-      if (range) return { mode: low, start: range.startISO, end: range.endISO, segId: null, segBase: null };
-    }
+    const range = window.TBKpiProjectionRules?.resolveKpiCalendarRange?.(low, window.getDisplayDateISO?.() || todayStr());
+    if (range) return { mode: low, start: range.startISO, end: range.endISO, segId: null, segBase: null };
 
     if (low === "period") {
       return { mode: "period", start: String(state?.period?.start || "").slice(0,10), end: String(state?.period?.end || "").slice(0,10), segId: null, segBase: null };

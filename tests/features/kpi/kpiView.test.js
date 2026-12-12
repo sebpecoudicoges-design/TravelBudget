@@ -99,6 +99,9 @@ describe('KPI view helpers', () => {
     expect(html).toContain('<option value="seg:seg-1">Periode 1 : 2026-07-01 → 2026-07-15</option>');
     expect(html).toContain('<option value="seg:seg-&lt;2&gt;">Periode 2 : 2026-07-16 → 2026-07-31</option>');
     expect(html).toContain('<option value="range">Date a date...</option>');
+    expect(html).toContain('<option value="year">Cette année</option>');
+    expect(renderKpiScopeOptions({ language: 'en' })).toContain('<option value="year">This year</option>');
+    expect(renderKpiScopeOptions({ language: 'es' })).toContain('<option value="year">Este año</option>');
     expect(html).not.toContain('<voyage>');
   });
 
