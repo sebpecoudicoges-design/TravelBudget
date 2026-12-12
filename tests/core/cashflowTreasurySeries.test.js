@@ -10,10 +10,11 @@ const expense = (day, amount, extra = {}) => ({
   walletId: 'eur', type: 'expense', amount, dateStart: `2026-12-${String(day).padStart(2, '0')}`, currency: 'EUR', ...extra,
 });
 
-function model({ transactions = [], balance = 100, pending = true, snapshot, segment, start = 1, today = 3, end = 5 } = {}) {
+function model({ transactions = [], balance = 100, pending = true, snapshot, wallets, effective, segment, start = 1, today = 3, end = 5 } = {}) {
   const context = vm.createContext({
     window: {
-      state: { activeTravelId: 'active', wallets: [{ id: 'eur', balance, currency: 'EUR', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: snapshot }], transactions },
+      state: { activeTravelId: 'active', wallets: wallets || [{ id: 'eur', balance, currency: 'EUR', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: snapshot }], transactions },
+      tbGetWalletEffectiveBalance: effective && (id => effective[id]),
       parseISODateOrNull: parse,
       getBudgetSegmentForDate: segment || (iso => iso >= '2026-12-03'
         ? { dailyBudgetBase: 10, baseCurrency: 'EUR' }
@@ -71,4 +72,59 @@ it('does not silently substitute a budget, price or pre-snapshot wallet balance'
   expect(result.points.map(p => p.real)).toEqual([null, 100, 100, null, null]);
   expect(result.points.every(p => p.budget === null)).toBe(true);
   expect(result.points.map(p => p.forecast)).toEqual([null, null, 100, null, null]);
+});
+
+it('keeps a complete total before a new empty wallet opens and ignores commitments in cash', () => {
+  const wallets = [
+    { id: 'eur', balance: 100, currency: 'EUR', createdAt: '2026-12-01T01:00:00' },
+    { id: 'new', balance: 0, currency: 'EUR', createdAt: '2026-12-03T08:00:00', balanceSnapshotAt: '2026-12-03T08:00:00' },
+  ];
+  const transactions = [expense(2, 20), expense(3, 70, { walletId: 'new', type: 'income' }),
+    expense(3, 30, { walletId: 'new', payNow: false })];
+  const r = model({ wallets, transactions, effective: { eur: 80, new: 70 } });
+  expect(r.points.map(p => p.real)).toEqual([100, 80, 150, null, null]);
+  expect(r.firstActual).toBe(Date.parse('2026-12-01'));
+  expect(r.actualGap).toBe(false);
+  expect(r.current).toBe(150);
+});
+
+it('leaves a gap before an existing wallet’s only snapshot instead of passing off a subtotal as cash', () => {
+  const wallets = [
+    { id: 'eur', balance: 100, currency: 'EUR', createdAt: '2026-12-01T01:00:00' },
+    { id: 'existing', balance: 25, currency: 'EUR', createdAt: '2026-11-01T08:00:00', balanceSnapshotAt: '2026-12-03T08:00:00' },
+  ];
+  const r = model({ wallets });
+  expect(r.points.map(p => p.real)).toEqual([null, null, 125, null, null]);
+  expect(r.firstActual).toBe(Date.parse('2026-12-03'));
+  expect(r.actualGap).toBe(true);
+  expect(r.budgetGap).toBe(false);
+});
+
+it('does not change earlier totals when a populated wallet is added; unknown opening stays unknown', () => {
+  const populated = { id: 'existing', balance: 25, currency: 'EUR', createdAt: '2026-12-03T08:00:00' };
+  const old = { id: 'eur', balance: 100, currency: 'EUR', createdAt: '2026-12-01T08:00:00' };
+  expect(model({ wallets: [old, populated] }).points.slice(0, 3).map(p => p.real)).toEqual([100, 100, 125]);
+  const noOpening = { id: 'unknown', balance: 0, currency: 'EUR' };
+  expect(model({ wallets: [noOpening] }).points.slice(0, 3).map(p => p.real)).toEqual([null, null, 0]);
+});
+
+it('a transfer into a newly tracked wallet redistributes cash without changing the total, even if backdated', () => {
+  const old = { id: 'eur', balance: 100, currency: 'EUR', createdAt: '2026-12-01T08:00:00' };
+  const savings = { id: 'savings', balance: 0, currency: 'EUR', createdAt: '2026-12-03T08:00:00' };
+  const effective = { eur: 75, savings: 25 };
+  for (const day of [2, 3]) {
+    const transactions = [expense(day, 25, { internalTransferId: 'transfer' }),
+      expense(day, 25, { internal_transfer_id: 'transfer', walletId: 'savings', type: 'income' })];
+    const r = model({ wallets: [old, savings], transactions, effective });
+    expect(r.points.slice(0,3).map(p => p.real)).toEqual([100, 100, 100]);
+    expect(r.actualGap).toBe(false);
+  }
+});
+
+it('a recent reconciliation does not erase dates before a wallet joined, but leaves its unsupported days blank', () => {
+  const wallet = { id:'eur', balance: 100, currency: 'EUR', createdAt: '2026-11-20T12:00:00' };
+  const savings = { id: 'savings', balance: 25, currency:'EUR', createdAt:'2026-12-02T08:00:00', balanceSnapshotAt:'2026-12-04T08:00:00' };
+  const r = model({ wallets:[wallet, savings], today:5 });
+  expect(r.points.map(p => p.real)).toEqual([100, null, null, 125, 125]);
+  expect(r.interrupted).toBe(true);
 });

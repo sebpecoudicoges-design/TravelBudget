@@ -144,7 +144,10 @@
       "cashflow.status.ahead": "En avance sur le budget",
       "cashflow.status.behind": "En retard sur le budget",
       "cashflow.status.even": "Budget respecté",
-      "cashflow.history_gap": "Solde reconstitué à partir des wallets et mouvements disponibles. Une partie de l’historique, du budget ou des taux de change manque.",
+      "cashflow.actual_start": "Solde réel disponible à partir du {date}.",
+      "cashflow.actual_missing": "Solde réel indisponible pour les dates sélectionnées.",
+      "cashflow.actual_interrupted": "Le solde réel ne peut pas être reconstitué pour certains jours de la période.",
+      "cashflow.history_gap": "Des données de budget ou de conversion manquent pour une partie de la période ou de la prévision.",
       "cashflow.series.forecast": "Prévision",
 
       // Wallet empty state

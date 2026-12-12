@@ -377,18 +377,30 @@ function getKpiScope() {
     const state = window.state;
     const wallets = new Map((state.wallets || []).map(w => [String(w.id), w]));
     const txs = (state.transactions || []).filter(t => t && txMatchesActiveTravel(t));
-    const actualByDay = new Map(), pendingByDay = new Map();
+    const histories = new Map(), pendingByDay = new Map(), transferOpenings = new Map();
     const iso = window.toLocalISODate || _toISODate;
     const each = window.forEachDateInclusive || _forEachDateInclusive;
     const todayISO = iso(today), tomorrow = _addDays(today, 1);
-    let current = wallets.size ? 0 : null, reliableFrom = '';
     const stamp = v => typeof v === 'number' ? v : Date.parse(v);
-    for (const [id, w] of wallets) {
-      const value = toRenderForDate(Number(window.tbGetWalletEffectiveBalance?.(id) ?? w.balance), w.currency, todayISO, target);
-      current = current === null || value === null ? null : current + value;
-      const floor = [w.createdAt ?? w.created_at, w.balanceSnapshotAt ?? w.balance_snapshot_at].map(stamp)
-        .filter(Number.isFinite).map(t => iso(new Date(t))).sort().at(-1) || todayISO;
-      if (floor > reliableFrom) reliableFrom = floor;
+    for (const [id, wallet] of wallets) {
+      const opening = stamp(wallet.createdAt ?? wallet.created_at);
+      const snapshot = stamp(wallet.balanceSnapshotAt ?? wallet.balance_snapshot_at);
+      const opened = Number.isFinite(opening) ? iso(new Date(opening)) : null;
+      const floor = Number.isFinite(snapshot) ? iso(new Date(snapshot)) : opened;
+      histories.set(id, {
+        snapshot, floor: floor || todayISO, opened,
+        value: toRenderForDate(Number(window.tbGetWalletEffectiveBalance?.(id) ?? wallet.balance), wallet.currency, todayISO, target),
+        moves: new Map(),
+      });
+    }
+    const transferId = t => t.internalTransferId ?? t.internal_transfer_id;
+    // A transfer into a newly tracked wallet cannot move just its source leg
+    // to a day before the receiving wallet participates in the total.
+    for (const t of txs) {
+      const id = transferId(t);
+      if (!id) continue;
+      const opened = histories.get(String(t.walletId ?? t.wallet_id ?? ''))?.opened;
+      if (opened && opened > (transferOpenings.get(id) || '')) transferOpenings.set(id, opened);
     }
     function add(map, k, value) {
       const total = map.has(k) ? map.get(k) : 0;
@@ -401,13 +413,14 @@ function getKpiScope() {
       if (!range) continue;
       const amount = safeNum(t.amount) * (type === 'expense' ? -1 : 1);
       if ((t.payNow ?? t.pay_now) !== false) {
-        const w = wallets.get(String(t.walletId ?? t.wallet_id ?? ''));
-        if (!w) continue;
-        const snapshot = stamp(w.balanceSnapshotAt ?? w.balance_snapshot_at);
+        const history = histories.get(String(t.walletId ?? t.wallet_id ?? ''));
+        if (!history) continue;
+        const recordedDay = iso(range.start);
+        const day = [recordedDay, history.opened, transferOpenings.get(transferId(t))]
+          .reduce((latest, date) => date && date > latest ? date : latest, recordedDay);
         const paidAt = stamp(t.paidAt ?? t.paid_at ?? t.createdAt ?? t.created_at);
-        if (Number.isFinite(snapshot) && !(paidAt >= snapshot)) continue;
-        const day = iso(range.start);
-        if (day <= todayISO) add(actualByDay, day, toRenderForDate(amount, t.currency, day, target));
+        if (Number.isFinite(history.snapshot) && Number.isFinite(paidAt) && paidAt < history.snapshot) continue;
+        if (day <= todayISO) add(history.moves, day, toRenderForDate(amount, t.currency, day, target));
       } else if ((t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
                  (type === 'expense' ? includePendingExpenses : includePendingIncomes)) {
         const first = range.start < start && start <= today ? start : range.start;
@@ -419,23 +432,32 @@ function getKpiScope() {
       }
     }
     const past = new Map();
-    let actual = current;
-    for (let d = today; d >= start && actual !== null; d = _addDays(d, -1)) {
+    const firstCashDay = start < today ? start : today;
+    for (let d = today; d >= firstCashDay; d = _addDays(d, -1)) {
       const k = iso(d);
-      if (k < reliableFrom) break;
-      past.set(k, round2(actual));
-      const change = actualByDay.get(k);
-      actual = change === null ? null : actual - (change || 0);
+      let total = histories.size ? 0 : null;
+      for (const history of histories.values()) {
+        const beforeOpening = history.opened && k < history.opened;
+        if (beforeOpening) continue;
+        const value = k !== todayISO && k < history.floor ? null : history.value;
+        total = total === null || value === null ? null : total + value;
+        const change = history.moves.get(k);
+        history.value = history.value === null || change === null ? null : history.value - (change || 0);
+      }
+      past.set(k, total);
     }
+    const current = past.get(todayISO) ?? null;
     const budgetExpenses = prepareBudgetExpenses();
     const points = [];
+    let budgetGap = false;
     let budgetDelta = 0, projected = current;
     each(start < today ? start : today, end, d => {
       const k = iso(d);
       const daily = getDailyBudgetInRenderCurrency(k, target);
       let real = null, budget = null, forecast = null;
       if (d <= today) {
-        real = past.get(k) ?? null;
+        const historicalTotal = past.get(k) ?? null;
+        real = historicalTotal === null ? null : round2(historicalTotal);
         const spent = budgetSpentForDateInRenderCurrency(k, target, budgetExpenses);
         budgetDelta = daily === null || spent === null || budgetDelta === null ? null : budgetDelta + spent - daily;
         if (budgetDelta !== null && real !== null) budget = round2(real + budgetDelta);
@@ -454,9 +476,17 @@ function getKpiScope() {
         projected = daily === null || pending === null || !ratesKnown ? null : projected - remaining + (pending || 0);
         if (projected !== null) forecast = round2(projected);
       }
-      if (d >= start) points.push({ x: Date.parse(k), real, budget, forecast });
+      if (d >= start) {
+        if (d <= today ? budgetDelta === null : forecast === null) budgetGap = true;
+        points.push({ x: Date.parse(k), real, budget, forecast });
+      }
     });
-    return { points, current, gap: points.some(p => p.x <= Date.parse(todayISO) ? p.budget === null : p.forecast === null) };
+    const historical = points.filter(p => p.x <= Date.parse(todayISO));
+    const firstActualIndex = historical.findIndex(p => p.real !== null);
+    const firstActual = historical[firstActualIndex]?.x ?? null;
+    const actualGap = historical.some(p => p.real === null);
+    const interrupted = firstActualIndex >= 0 && historical.slice(firstActualIndex).some(p => p.real === null);
+    return { points, current, gap: actualGap || budgetGap, firstActual, actualGap, interrupted, budgetGap };
   }
 
   // Straight strokes share the exact intersection of adjacent days, not a whole day of the wrong color.
@@ -484,12 +514,12 @@ function getKpiScope() {
     const start = _parseISODate(startISO), end = _parseISODate(endISO);
     const currency = curveCurrency(scope), todayISO = todayStr(), today = _parseISODate(todayISO);
     if (!start || !end || end < start || !currency || !today) return null;
-    const { points, current, gap } = buildTreasury(start, end, today, currency);
+    const { points, current, firstActual, actualGap, interrupted, budgetGap } = buildTreasury(start, end, today, currency);
     const unsignedThreshold = Number(localStorage.getItem(window.TB_CONST?.LS_KEYS?.cashflow_threshold_eur || 'travelbudget_cashflow_threshold_eur_v1'));
     const threshold = window.fxConvert?.(unsignedThreshold > 0 ? unsignedThreshold : 500, 'EUR', currency);
     const lastActual = points.findLast(p => p.real !== null);
     return {
-      points: splitTreasuryCrossings(points), current, currency, gap,
+      points: splitTreasuryCrossings(points), current, currency, firstActual, actualGap, interrupted, budgetGap,
       threshold: Number.isFinite(threshold) ? threshold : null,
       delta: lastActual?.budget != null ? round2(lastActual.real - lastActual.budget) : null,
       lastActual, forecast: points.at(-1)?.forecast ?? null,
@@ -583,6 +613,9 @@ function getKpiScope() {
     const signedMoney = new Intl.NumberFormat(lang, { ...amountStyle, signDisplay: 'exceptZero' });
     const fullDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
     const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const actualGapText = built.interrupted ? T('cashflow.actual_interrupted') : built.firstActual !== null
+      ? T('cashflow.actual_start').replace('{date}', shortDate.format(built.firstActual))
+      : T('cashflow.actual_missing');
     const format = v => v == null ? '—' : money.format(v);
     const status = built.delta === null ? '' : built.delta > 0 ? 'ahead' : built.delta < 0 ? 'behind' : 'even';
     const labels = ['actual', 'budget', 'forecast', 'threshold'].map(k => T('cashflow.series.' + k));
@@ -623,7 +656,8 @@ function getKpiScope() {
           </ul>
           <div class="tb-treasury-status" data-state="${status}" aria-live="polite">
             ${status ? `<strong>${escapeHTML(T('cashflow.status.' + status))}</strong><span>${escapeHTML(signedMoney.format(built.delta))} · ${escapeHTML(shortDate.format(built.lastActual.x))}</span>` : ''}
-            ${built.gap ? `<p class="muted">${escapeHTML(T('cashflow.history_gap'))}</p>` : ''}
+            ${built.actualGap ? `<p class="muted">${escapeHTML(actualGapText)}</p>` : ''}
+            ${built.budgetGap ? `<p class="muted">${escapeHTML(T('cashflow.history_gap'))}</p>` : ''}
           </div>
         </div>
       </section>

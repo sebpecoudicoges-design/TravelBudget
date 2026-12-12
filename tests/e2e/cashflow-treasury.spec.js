@@ -53,6 +53,19 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
     });
     await expect(chart.locator('.tb-treasury-status p')).toBeVisible();
     await expect(chart.locator('.tb-treasury-status')).toHaveAttribute('data-state', '');
+    if (lang === 'fr') {
+      await page.evaluate(async () => {
+        window.state.budgetSegments[0].start = '2026-10-20';
+        window.state.wallets[0].balanceSnapshotAt = '2026-10-22T12:00:00';
+        await window.renderCashflowChart();
+      });
+      await expect(chart.getByText('Solde réel disponible à partir du 22 oct.')).toBeVisible();
+      await expect(chart.getByText('20–29 oct. 2026')).toBeVisible();
+      const dates = await page.evaluate(() => window.__cashflowChart.w.config.series[0].data.slice(0, 3).map(p => [new Date(p.x).toISOString().slice(0,10),p.y]));
+      expect(dates.slice(0,2)).toEqual([['2026-10-20',null],['2026-10-21',null]]);
+      expect(dates[2][0]).toBe('2026-10-22');
+      expect(dates[2][1]).not.toBeNull();
+    }
     expect(fixture.failures).toEqual([]);
   });
 }

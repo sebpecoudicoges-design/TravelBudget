@@ -134,7 +134,10 @@
       "cashflow.status.ahead": "Ahead of budget",
       "cashflow.status.behind": "Behind budget",
       "cashflow.status.even": "On budget",
-      "cashflow.history_gap": "Balance reconstructed from available wallets and activity. Some history, budgets or exchange rates are missing.",
+      "cashflow.actual_start": "Actual balance available from {date}.",
+      "cashflow.actual_missing": "Actual balance unavailable for the selected dates.",
+      "cashflow.actual_interrupted": "The actual balance cannot be reconstructed for some days in this period.",
+      "cashflow.history_gap": "Budget or exchange-rate data is missing for part of the period or forecast.",
       "cashflow.series.forecast": "Forecast",
 
       // Wallet empty state
