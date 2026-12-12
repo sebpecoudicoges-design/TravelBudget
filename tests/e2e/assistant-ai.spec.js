@@ -18,6 +18,12 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       window.tbRequestAssistantHelp = async () => ({ answer: '<script>texte sans HTML</script>', view: 'assets', source: 'ai' });
     }, theme);
     await page.addScriptTag({ url: '/legacy/js/32_help_assistant.js' });
+    if (width === 390) {
+      await expect(page.locator('#tb-assist-btn')).toBeAttached();
+      await expect(page.locator('#tb-assist-btn')).toBeHidden();
+      await expect(page.locator('#tb-assist-panel')).toBeHidden();
+      return;
+    }
     await page.locator('#tb-assist-btn').click();
     const input = page.locator('#tb-assist-input');
     await input.fill('Bonjour'); await page.locator('#tb-assist-send').click();

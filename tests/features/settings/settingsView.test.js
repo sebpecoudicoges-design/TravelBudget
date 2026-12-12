@@ -296,13 +296,16 @@ describe('Settings view helpers', () => {
     expect(html).toContain('tb-subcat-row');
     expect(html).toContain('Restaurant');
     expect(html).toContain('&lt;Detected&gt;');
-    expect(html).toContain("saveAnalyticCategoryMapping('Food',this.value)");
-    expect(html).toContain("saveAnalyticSubcategoryMapping('Food','Restaurant',this.value)");
-    expect(html).toContain("moveSubcategory('sub-1','up')");
-    expect(html).toContain("deleteSubcategory('sub-1')");
-    expect(html).toContain("moveCategory('Food','up')");
-    expect(html).toContain("editCategory('Food')");
-    expect(html).toContain("importExistingSubcategory('Food','&lt;Detected&gt;')");
+    const actions = html.replaceAll('&quot;', '"');
+    expect(html).toContain('Règle propre · Alimentation');
+    expect(html).toContain('Actions : Restaurant');
+    expect(actions).toContain('saveAnalyticCategoryMapping("Food",this.value)');
+    expect(actions).toContain('saveAnalyticSubcategoryMapping("Food","Restaurant",this.value)');
+    expect(actions).toContain('moveSubcategory("sub-1","up")');
+    expect(actions).toContain('deleteSubcategory("sub-1")');
+    expect(actions).toContain('moveCategory("Food","up")');
+    expect(actions).toContain('editCategory("Food")');
+    expect(actions).toContain('importExistingSubcategory("Food","&lt;Detected&gt;")');
   });
 
   it('renders guided category and subcategory modal bodies', () => {

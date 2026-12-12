@@ -50,21 +50,18 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     await expect(bell).toBeVisible();
 
     if (width === 390) {
-      await page.evaluate(() => document.body.classList.add('tb-capacitor-app'));
       const add = page.locator('#tb-mobile-add-transaction');
       const aide = page.locator('#tb-assist-btn');
+      await expect(aide).toBeAttached();
+      await expect(aide).toBeHidden();
+      await page.evaluate(() => document.body.classList.add('tb-capacitor-app'));
       await expect(add).toBeVisible();
-      await expect(aide).toBeVisible();
-      const assistant = await aide.boundingBox();
-      const transaction = await add.boundingBox();
-      expect(transaction.y - (assistant.y + assistant.height)).toBeGreaterThanOrEqual(6);
-      await aide.click();
-      await expect(page.locator('#tb-assist-panel')).toBeVisible();
-      await page.locator('#tb-assist-close').click();
+      await expect(aide).toBeHidden();
       await add.click();
       await expect(page.locator('#tb-transaction-modal').getByRole('dialog')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     }
+    if (width === 1440) await expect(page.locator('#tb-assist-btn')).toBeVisible();
     await page.evaluate(() => document.body.classList.add('tb-auth-visible'));
     await expect(bell).toBeHidden();
   });

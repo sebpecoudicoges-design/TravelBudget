@@ -2219,22 +2219,6 @@ function _effectiveAnalyticMappingFor(categoryName, subcategoryName) {
   };
 }
 
-function _analyticStatusPillHtml(mapping) {
-  const status = String(mapping?.mappingStatus || 'unmapped').trim().toLowerCase();
-  const family = String(mapping?.analyticFamily || '').trim().toLowerCase();
-  const positive = status === 'mapped';
-  const muted = status === 'excluded';
-  const label = status === 'mapped'
-    ? `Mappé · ${_analyticFamilyLabel(family)}`
-    : (status === 'excluded' ? 'Exclu' : 'À classer');
-  return `<span class="tb-settings-pill ${positive ? 'tb-settings-pill--positive' : ''}" ${muted ? 'style="opacity:.85;"' : ''}>${escapeHTML(label)}</span>`;
-}
-
-function _analyticUsagePillHtml(txCount) {
-  const count = Number(txCount || 0);
-  return `<span class="tb-settings-pill">${escapeHTML(String(count))} usage${count > 1 ? 's' : ''}</span>`;
-}
-
 async function _deleteCategoryBundleViaRpc(categoryName) {
   const category = String(categoryName || '').trim();
   if (!category) throw new Error('Catégorie invalide.');
@@ -2293,7 +2277,7 @@ function _openGuidedSubcategoryModal(categoryName, defaults = {}) {
       category,
       name: defaults.name || '',
       color: defaults.color || '',
-      categoryColor: (typeof getCategoryColor === 'function' ? getCategoryColor(category) : '#94a3b8'),
+      categoryColor: getCategoryColors()[category] || '#94a3b8',
       mapping: defaults.mapping || '__inherit__',
       analyticSelectOptions: _analyticSelectOptions,
       esc: escapeHTML,
@@ -2322,6 +2306,7 @@ async function saveAnalyticCategoryMapping(categoryName, nextValue) {
     await _saveAnalyticMappingRuleViaRpc(category, null, value);
     await refreshFromServer();
     renderSettings();
+    window.toastOk?.('Règle d’analyse enregistrée.');
   });
 }
 
@@ -2334,12 +2319,21 @@ async function saveAnalyticSubcategoryMapping(categoryName, subcategoryName, nex
     await _saveAnalyticMappingRuleViaRpc(category, subcategory, value);
     await refreshFromServer();
     renderSettings();
+    window.toastOk?.('Règle d’analyse enregistrée.');
   });
 }
 
 function renderCategoriesSettingsUI() {
   const host = document.getElementById("cat-list");
   if (!host) return;
+  host.onkeydown = event => {
+    const menu = event.target.closest('.tb-cat-menu[open]');
+    if (event.key === 'Escape' && menu) {
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  };
 
   const cats = (typeof getCategories === "function") ? getCategories() : (state.categories || []);
   const colors = (typeof getCategoryColors === "function") ? getCategoryColors() : (state.categoryColors || {});
@@ -2353,8 +2347,7 @@ function renderCategoriesSettingsUI() {
     getMapping: (category, subcategory) => _effectiveAnalyticMappingFor(category, subcategory),
     getUsage: (category, subcategory) => _auditUsageFor(category, subcategory),
     analyticSelectOptions: _analyticSelectOptions,
-    analyticStatusPillHtml: _analyticStatusPillHtml,
-    analyticUsagePillHtml: _analyticUsagePillHtml,
+    expanded: [...host.querySelectorAll('.tb-category-fold[open]')].map(node => node.dataset.category),
     analyticFamilyLabel: _analyticFamilyLabel,
     esc: escapeHTML,
   };
@@ -2400,16 +2393,7 @@ function _settingsValidationNotice(message) {
 
 function addCategory() {
   safeCall("Add category", async () => {
-    const nameEl = document.getElementById("cat-name");
-    const colorEl = document.getElementById("cat-color");
-    const defaults = {
-      name: String(nameEl?.value || "").trim(),
-      color: String(colorEl?.value || "#94a3b8"),
-      mapping: '__unmapped__',
-      title: 'Nouvelle catégorie',
-      confirmLabel: 'Créer',
-    };
-    const result = await _openGuidedCategoryModal(defaults);
+    const result = await _openGuidedCategoryModal();
     if (!result) return;
     const categoryDraft = window.TBSettingsCategoriesView?.prepareCategoryUpsertDraft?.({
       name: result?.name,
@@ -2426,7 +2410,6 @@ function addCategory() {
       return;
     }
     const name = categoryDraft.name;
-    const color = categoryDraft.color;
     const mapping = String(result?.mapping || '__unmapped__').trim() || '__unmapped__';
 
     const { error: insErr } = await sb.from(TB_CONST.TABLES.categories).insert([categoryDraft.payload]);
@@ -2434,8 +2417,6 @@ function addCategory() {
 
     if (typeof setCategoryHidden === "function") setCategoryHidden(name, false);
     await _saveAnalyticMappingRuleViaRpc(name, null, mapping);
-    if (nameEl) nameEl.value = "";
-    if (colorEl) colorEl.value = color;
     await refreshFromServer();
     renderSettings();
   });
@@ -2445,7 +2426,9 @@ function deleteCategory(name) {
   safeCall("Delete category", async () => {
     const category = String(name || '').trim();
     if (!category) return _settingsValidationNotice('Catégorie invalide.');
-    if (!confirm(`Supprimer "${category}" ?`)) return;
+    const uses = _auditUsageFor(category, null).txCount;
+    const children = _subcategoriesForSettings(category, true).filter(row => row.id).length;
+    if (!confirm(`Supprimer « ${category} » ? Usages recensés : ${uses}. Sous-catégories enregistrées : ${children}. Les règles et sous-catégories associées peuvent aussi être retirées.`)) return;
     await _deleteCategoryBundleViaRpc(category);
     await refreshFromServer();
     renderSettings();
@@ -2461,7 +2444,7 @@ function editCategory(currentName) {
       : (currentMapping.mappingStatus === 'excluded' ? '__excluded__' : '__unmapped__');
     const result = await _openGuidedCategoryModal({
       name: current,
-      color: (typeof getCategoryColor === 'function' ? getCategoryColor(current) : '#94a3b8'),
+      color: getCategoryColors()[current] || '#94a3b8',
       mapping,
       title: `Modifier catégorie · ${current}`,
       confirmLabel: 'Enregistrer',
@@ -2500,6 +2483,7 @@ async function _saveCategoryOrder(ordered) {
         .update({ sort_order: sortOrder, updated_at: updatedAt }).eq('id', row.id).eq('user_id', userId);
       if (error) throw error;
     }
+    window.toastOk?.("Ordre des catégories enregistré.");
   } finally {
     try {
       if (sbUser?.id === userId) {
@@ -2667,7 +2651,8 @@ async function deleteSubcategory(id) {
       _settingsValidationNotice('Sous-catégorie introuvable.');
       return;
     }
-    if (!confirm(`Supprimer la sous-catégorie "${name}" ? Les transactions existantes conservent leur libellé.`)) return;
+    const uses = _auditUsageFor(category, name).txCount;
+    if (!confirm(`Supprimer la sous-catégorie « ${name} » ? Usages recensés : ${uses}. Les transactions existantes conservent leur libellé.`)) return;
     const rpcName = TB_CONST?.RPCS?.delete_subcategory_bundle || 'delete_subcategory_bundle';
     const { error } = await sb.rpc(rpcName, { p_category_name: category, p_subcategory_name: name });
     if (error) throw error;

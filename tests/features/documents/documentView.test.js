@@ -128,7 +128,7 @@ describe('document view', () => {
     expect(html).toContain('Factures');
     expect(html).toContain("window.tbDocumentsSelectFolder('child-1')");
     expect(html).toContain('tb-doc-folder active');
-    expect(html).toContain('<aside class="tb-doc-sidebar"');
+    expect(html).toContain('<aside id="tb-doc-folders" class="tb-doc-sidebar"');
     expect(html).toContain('tb-doc-sidebar-mark');
     expect(html).toContain('tb-doc-folder-glyph');
     expect(html).toContain('aria-label="documents.folder.rename"');

@@ -29,7 +29,7 @@ function _mountTxModal(title, saveLabel, quick = false, protectDraft = false) {
     title,
     subtitle: quick ? "" : _txModalText("Trésorerie, dates budget et statut de paiement.", "Cash date, budget dates and payment status.", "Fecha de pago, fechas del presupuesto y estado del pago."),
     closeLabel: _txModalText("Fermer", "Close", "Cerrar"),
-    initialFocus: "#m-amount",
+    initialFocus: quick ? "#m-wallet" : "#m-amount",
     closeOnBackdrop: !protectDraft,
     contentHTML: template.innerHTML,
     actionsHTML: `<button class="btn" type="button" data-tx-cancel>${_txModalText("Annuler", "Cancel", "Cancelar")}</button><button id="m-resnap" class="btn" type="button" data-tx-resnap hidden>↻ Re-snapshot</button><button class="btn primary" type="submit" data-tx-save form="tx-modal-form">${escapeHTML(saveLabel || _txModalText("Enregistrer", "Save", "Guardar"))}</button>`,
@@ -433,7 +433,7 @@ function _txArrangeQuick(handle) {
     label.append(radio, name);
     typeChoice.append(label);
   }
-  const mainIds = ["m-amount","m-wallet","m-category","m-subcategory","m-label"];
+  const mainIds = ["m-wallet","m-amount","m-category","m-subcategory","m-label"];
   form.append(main);
   for (const id of mainIds) main.append(field(id));
   field("m-label").style.gridColumn = "";
@@ -489,7 +489,7 @@ function _txArrangeQuick(handle) {
     if (e.target.matches("input:not([type=file]),select") && err.textContent) err.textContent = "";
   });
   sync();
-  amount.focus({preventScroll:true});
+  byId("m-wallet").focus({preventScroll:true});
 }
 
 function _txQuickLoadCategories(handle) {

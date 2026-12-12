@@ -832,7 +832,6 @@ function renderKPI() {
   const kpi = document.getElementById("kpi");
   const T = window.tbT || ((k) => k);
 
-  // ✅ GUARD: si la vue n'a pas encore monté le conteneur KPI, on ne fait rien.
   if (!kpi) return;
 
   const today = toLocalISODate(new Date());
@@ -894,7 +893,7 @@ function renderKPI() {
   const budgetToday = Number(infoToday.remaining) || getDailyBudgetForDate(displayDateISO);
   const includeUnpaid = (localStorage.getItem("travelbudget_kpi_projection_include_unpaid_v1") === "1");
   const kpiScope = (localStorage.getItem("travelbudget_kpi_projection_scope_v1") || "segment");
-  const displayCur = base;              // for "Aujourd'hui" / budget KPIs (segment currency of display day)
+  const displayCur = base;
   // Account base currency: controls display for Total wallets + Projection (not segment-dependent)
   const displayCurPivot = accountBaseCurrency;
 
@@ -1040,7 +1039,6 @@ function renderKPI() {
   let pendingDetailHTML = "";
 
   // =========================
-  // KPI scope selector (V6.6.91)
   // - fixes ReferenceError: scopeOptionsHTML is not defined
   // - supports: segment / period / week / month / seg:<id> / range:<start>:<end>
   // =========================
@@ -1191,7 +1189,6 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
   }) || "";
   const scopeHelpHTML = (typeof window.tbHelp === "function" && window.tbT) ? tbHelp(tbT("dashboard.help.scope")) : "";
 
-  // Inject responsive CSS once
   if (!document.getElementById("kpiResponsiveStyles")) {
     const st = document.createElement("style");
     st.id = "kpiResponsiveStyles";
@@ -1275,7 +1272,10 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
       }) || ""}
   `;
 
-  view?.bindKpiLayoutPreferences?.({ root: kpi, storage: localStorage, account: kpiAccount, language: _lang, savedOpen: kpiEditorOpen });
+  const chart = document.getElementById("solde-projection-container");
+  if (chart) chart.dataset.tbKpiLabel = T("cashflow.title");
+  view?.bindKpiLayoutPreferences?.({ root: kpi, storage: localStorage, account: kpiAccount, language: _lang, savedOpen: kpiEditorOpen, chart,
+    chartGroup: T("cashflow.customize_group"), resumeChart: () => (window.tbResumeCashflowCurve || window.tbEnsureCashflowCurve)?.() });
   window.TBKpiView?.bindKpiInteractions?.({
     root: kpi,
     scope: kpiScope,

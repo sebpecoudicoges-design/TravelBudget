@@ -3480,9 +3480,10 @@
     #tb-app-navigation .tab:has(.tb-beta-badge--version) { flex-wrap: wrap; min-height: 43px; row-gap: 0; padding-block: 2px !important; }
     #tb-app-navigation .tab:has(.tb-beta-badge--version) .tab-label { flex: 1 1 calc(100% - 37px); }
   }
-  body.tb-capacitor-app #kpi .kpi-health-card { display: none !important; }
+  body.tb-capacitor-app #kpi .kpi-health-card,
+  body.tb-capacitor-app .tb-assist-btn, body.tb-capacitor-app .tb-assist-panel { display: none !important; }
   @media (max-width: 760px), (max-height: 600px) and (pointer: coarse) {
-    #kpi .kpi-health-card, #tb-app-navigation { display: none !important; }
+    #kpi .kpi-health-card, #tb-app-navigation, .tb-assist-btn, .tb-assist-panel { display: none !important; }
     #app-root[data-tb-nav-ready] #tb-mobile-nav-toggle:enabled {
       display: inline-flex !important;
       position: fixed;
@@ -3515,13 +3516,6 @@
       box-shadow: var(--tb-shadow, 0 8px 24px rgba(15,23,42,.16));
     }
     #app-root[data-tb-nav-ready] #tb-mobile-add-transaction:hover { background: var(--tb-coral-strong, #e94f32) !important; }
-    body:has(#app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled) .tb-assist-btn {
-      bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
-    }
-    body:has(#app-root[data-tb-nav-ready] #tb-mobile-add-transaction:enabled) .tb-assist-panel {
-      bottom: calc(130px + env(safe-area-inset-bottom, 0px));
-      max-height: min(520px, calc(100dvh - 150px - env(safe-area-inset-bottom, 0px)));
-    }
     #tb-mobile-add-transaction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
     body:is(.tb-mobile-nav-open, .tb-auth-visible) #app-root[data-tb-nav-ready] #tb-mobile-add-transaction,
     body:has(#tb-boot-overlay, .tb-ad-launch, dialog[open], [aria-modal="true"]:not([hidden]), .tb-doc-modal-backdrop, .tb-doc-preview-backdrop, .tb-tour-overlay[style*="block"]) #app-root #tb-mobile-add-transaction {
@@ -3635,6 +3629,8 @@
 <link rel="stylesheet" href="/language-flags.css">
 <link rel="stylesheet" href="./wallet-create.css">
 <link rel="stylesheet" href="./transaction-quick.css">
+<link rel="stylesheet" href="./documents-layout.css">
+<link rel="stylesheet" href="./categories-layout.css">
 <link rel="stylesheet" href="./brand-forms.css">
 </head>
 
@@ -4394,29 +4390,11 @@
       box-shadow:0 20px 40px rgba(2,6,23,.06);
       backdrop-filter: blur(14px);">
           <h2 data-t="settings.card.categories_title">Catégories</h2>
-          <div class="muted" style="margin-bottom:10px;">
-            Les catégories pilotent les listes côté Budget + Trip. Elles sont sauvegardées sur Supabase.
+          <div class="tb-cat-title-row">
+            <p data-t="settings.categories.organize">Organisez vos transactions et leur analyse.</p>
+            <button id="cat-add" class="btn primary" type="button" onclick="addCategory()" data-t="settings.categories.add">+ Catégorie</button>
           </div>
-
-          <div class="row" style="gap:10px; align-items:flex-end; margin-bottom:18px;
-      padding:12px 14px;
-      border:1px solid var(--border);
-      border-radius:22px;
-      background:linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.46));
-      box-shadow:0 20px 40px rgba(2,6,23,.06);
-      backdrop-filter: blur(14px);">
-            <div class="field" style="min-width:220px;">
-              <label>Nom</label>
-              <input id="cat-name" type="text" placeholder="Ex: Santé" />
-            </div>
-            <div class="field" style="min-width:140px;">
-              <label>Couleur</label>
-              <input id="cat-color" type="color" value="#94a3b8" />
-            </div>
-            <button class="btn primary" onclick="addCategory()">+ Ajouter</button>
-          </div>
-
-          <div class="row" style="justify-content:flex-end; margin-bottom:10px;">
+          <div class="tb-cat-sort">
             <button id="cat-sort-az" class="btn" type="button" onclick="sortCategoriesAlphabetically()" data-t="settings.categories.sort_az">Trier A–Z</button>
           </div>
           <div id="cat-list"></div>
@@ -4702,9 +4680,6 @@
       }
       body.tb-capacitor-app.tb-view-dashboard .cashflow-card,
       body.tb-capacitor-app.tb-view-dashboard #cashflowChart{
-        display:none!important;
-      }
-      body.tb-capacitor-app.tb-view-dashboard #solde-projection-container{
         display:none!important;
       }
       body.tb-capacitor-app.tb-view-dashboard #solde-projection-container > .card,
@@ -5015,28 +4990,6 @@
         background:rgba(244,63,94,.09)!important;
         color:#be123c!important;
         border-color:rgba(244,63,94,.16)!important;
-      }
-      body.tb-capacitor-app[data-tb-view="transactions"] .tb-assist-btn{
-        width:48px!important;
-        height:48px!important;
-        right:10px!important;
-        bottom:calc(22px + env(safe-area-inset-bottom,0px))!important;
-        font-size:21px!important;
-      }
-      body.tb-capacitor-app .tb-assist-btn{
-        width:54px!important;
-        height:54px!important;
-        right:14px!important;
-        bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;
-        font-size:24px!important;
-        box-shadow:0 14px 34px rgba(14,165,233,.28)!important;
-      }
-      body.tb-capacitor-app[data-tb-view="transactions"] .tb-assist-btn{
-        width:48px!important;
-        height:48px!important;
-        right:10px!important;
-        bottom:calc(22px + env(safe-area-inset-bottom,0px))!important;
-        font-size:21px!important;
       }
       body.tb-capacitor-app[data-tb-view="trip"] #view-trip,
       body.tb-capacitor-app[data-tb-view="trip"] #trip-root{
@@ -5376,13 +5329,6 @@
         body.tb-capacitor-app[data-tb-view="trip"] .trip-history-actions{
           grid-template-columns:repeat(2,minmax(0,1fr))!important;
         }
-      }
-      body.tb-capacitor-app[data-tb-view="trip"] .tb-assist-btn{
-        width:48px!important;
-        height:48px!important;
-        right:10px!important;
-        bottom:calc(22px + env(safe-area-inset-bottom,0px))!important;
-        font-size:21px!important;
       }
       body.tb-capacitor-app[data-tb-view="trip"] #trip-edit-exp-overlay{
         z-index:100030!important;

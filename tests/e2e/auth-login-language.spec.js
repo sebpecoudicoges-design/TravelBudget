@@ -127,11 +127,16 @@ for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
     expect(await noOverflow()).toBe(true);
     for (const path of [landing, project]) {
       await page.goto(path);
-      await page.getByRole('link', { name: 'Créer un compte', exact: true }).click();
+      const header = page.locator('header');
+      const signup = header.getByRole('link', { name: 'Créer un compte', exact: true });
+      const signin = header.getByRole('link', { name: 'Se connecter', exact: true });
+      await expect(signup).toBeInViewport();
+      await expect(signin).toBeInViewport();
+      await signup.click();
       await expect(page.locator('#auth-overlay #auth-tab-signup')).toHaveClass(/\bactive\b/);
       await expect(page.locator('#auth-pass-confirm')).toBeVisible();
       await page.goto(path);
-      await page.getByRole('link', { name: 'Se connecter', exact: true }).click();
+      await signin.click();
       await expect(page.locator('#auth-overlay #auth-tab-signin')).toHaveClass(/\bactive\b/);
       await expect(page.locator('#auth-pass-confirm')).toBeHidden();
     }

@@ -426,6 +426,7 @@ async function boot() {
       window.renderCashflowChart();
       return Promise.resolve(true);
     }
+    if (globalThis.document.getElementById('solde-projection-container')?.hidden) return Promise.resolve(false);
     return window.tbLoadLegacyDomain('cashflow').then(() => {
       if (typeof window.tbRequestCashflowCurveRender === 'function') {
         window.tbRequestCashflowCurveRender(reason || 'ensure:lazy');

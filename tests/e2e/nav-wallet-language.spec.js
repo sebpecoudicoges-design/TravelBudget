@@ -180,3 +180,41 @@ test('keeps the transaction form open without replaying an unconfirmed save', as
   await expect(page.locator('#tb-errorbox-sauvegarde')).toHaveCount(0);
   expect(saves).toBe(1);
 });
+
+for (const width of [1440, 390]) {
+  test(`new transaction places the wallet immediately above the amount at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const tables = structuredClone(fixtureTables);
+    tables.wallets.push({
+      ...tables.wallets[0],
+      id: '20000000-0000-4000-8000-000000000002',
+      name: 'Synthetic NZD wallet', currency: 'NZD',
+    });
+    await installConnectedFixture(page, baseURL, { tables });
+    await page.routeWebSocket(url => url.origin === baseURL.replace('http', 'ws'), ws => ws.connectToServer());
+    await page.addInitScript(user => {
+      localStorage.setItem('travelbudget_guided_tour_done_v2_' + user, '1');
+    }, fixtureUser);
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+    if (width === 390) await page.evaluate(() => document.body.classList.add('theme-dark'));
+    await page.locator('#wallets-create-actions [data-dashboard-action="add-transaction"]').click();
+    const dialog = page.locator('#tb-transaction-modal');
+    const wallet = dialog.locator('#m-wallet');
+    const amount = dialog.locator('#m-amount');
+    await expect(wallet).toBeFocused();
+    const [walletBounds, amountBounds] = await Promise.all([wallet.boundingBox(), amount.boundingBox()]);
+    expect(walletBounds.y + walletBounds.height).toBeLessThan(amountBounds.y);
+    await wallet.selectOption(tables.wallets[1].id);
+    await expect(dialog.locator('#tb-tx-quick-currency')).toHaveText('NZD');
+    await page.keyboard.press('Tab');
+    await expect(amount).toBeFocused();
+    await amount.fill('42');
+    await expect(dialog.locator('#m-category')).toBeVisible();
+    await expect(dialog.locator('#m-subcategory')).toBeVisible();
+    await expect(dialog.locator('.tb-tx-advanced')).not.toHaveAttribute('open', '');
+    await expect(amount).toHaveValue('42');
+    await dialog.locator('[data-tx-cancel]').click();
+    await expect(dialog).toHaveCount(0);
+  });
+}

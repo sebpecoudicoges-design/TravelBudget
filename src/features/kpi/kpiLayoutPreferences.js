@@ -1,26 +1,10 @@
+import { kpiLayoutLabels } from './kpiLayoutLabels.js';
+export { kpiLayoutLabels } from './kpiLayoutLabels.js';
+
 const keyPrefix = 'travelbudget_kpi_layout_v1';
 const scopes = new WeakMap();
 const layouts = new WeakMap();
 const steeringIds = ['steering-decision','steering-budget','steering-balance','steering-break','steering-days'];
-const steeringLabels = { fr: ['Pilotage', 'Recommandation'], en: ['Steering', 'Recommendation'], es: ['Panel de control', 'Recomendación'] };
-const mobilePlacementLabels = {
-  fr: ['Au-dessus du suivi budget', 'Au-dessus du suivi budget pour'],
-  en: ['Above budget tracking', 'Above budget tracking for'],
-  es: ['Sobre el seguimiento del presupuesto', 'Sobre el seguimiento del presupuesto para'],
-};
-const translations = {
-  fr: ['Personnaliser', 'Personnaliser les KPI', 'Décochez un indicateur pour le masquer. Utilisez les flèches ou, sur ordinateur, la poignée pour le déplacer.', 'Vue d’ensemble', 'Rétablir', 'Terminer', 'Monter', 'Descendre', 'Affichage rétabli', 'Position', 'Suivi du budget', 'Disponible', 'Budget', 'Dépenses imputées', 'Détail des dépenses', 'Aucun budget sur ces dates.', 'Taux de change indisponible', 'Aucune dépense imputée.', 'Cash'],
-  en: ['Customize', 'Customize KPIs', 'Clear a checkbox to hide an indicator. Use the arrows or, on desktop, the drag handle to move it.', 'Overview', 'Reset', 'Done', 'Move up', 'Move down', 'Layout reset', 'Position', 'Budget tracking', 'Available', 'Budget', 'Budgeted spending', 'Spending details', 'No budget for these dates.', 'Exchange rate unavailable', 'No spending allocated.', 'Cash'],
-  es: ['Personalizar', 'Personalizar indicadores', 'Desmarca un indicador para ocultarlo. Usa las flechas o, en el ordenador, arrastra el control para moverlo.', 'Vista general', 'Restablecer', 'Listo', 'Subir', 'Bajar', 'Diseño restablecido', 'Posición', 'Seguimiento del presupuesto', 'Disponible', 'Presupuesto', 'Gastos imputados', 'Detalle de gastos', 'No hay presupuesto para estas fechas.', 'Tipo de cambio no disponible', 'No hay gastos imputados.', 'Efectivo'],
-};
-
-export function kpiLayoutLabels(language) {
-  const [open, title, hint, overview, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash] = translations[language] || translations.fr;
-  const [aboveBudget, aboveBudgetFor] = mobilePlacementLabels[language] || mobilePlacementLabels.fr;
-  const [steering, recommendation] = steeringLabels[language] || steeringLabels.fr;
-  return { aboveBudget, aboveBudgetFor, open, title, hint, overview, periods: budgetTitle, steering, recommendation, restore, done, up, down, reset, position, budgetTitle, available, budget, spending, details, empty, fx, noSpending, cash };
-}
-
 function approvedSequence(saved, defaults) {
   return [...new Set([...(Array.isArray(saved) ? saved.filter(id => defaults.includes(id)) : []), ...defaults])];
 }
@@ -38,7 +22,7 @@ export function kpiEditorWasOpen(root, account) {
   return scopes.get(root) === account && root.querySelector('#kpiLayoutToggle')?.getAttribute('aria-expanded') === 'true';
 }
 
-export function bindKpiLayoutPreferences({ root, storage, account = '', language, savedOpen = false } = {}) {
+export function bindKpiLayoutPreferences({ root, storage, account = '', language, savedOpen = false, chart, chartGroup, resumeChart } = {}) {
   const editor = root?.querySelector('#kpiLayoutEditor');
   const trigger = root?.querySelector('#kpiLayoutToggle');
   if (!editor || !trigger) return;
@@ -47,25 +31,34 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
   const labels = kpiLayoutLabels(language);
   const key = keyPrefix + ':' + (account ? encodeURIComponent(account) : 'guest');
   const hosts = Object.fromEntries([...root.querySelectorAll('[data-tb-kpi-group]')].map(node => [node.dataset.tbKpiGroup, node]));
+  const doc = root.ownerDocument;
   const cards = new Map();
   const defaults = Object.fromEntries(Object.entries(hosts).map(([group, host]) => [group, [...host.children].filter(node => node.dataset.tbKpiId).map(node => {
     cards.set(node.dataset.tbKpiId, node);
     return node.dataset.tbKpiId;
   })]));
   defaults.steering = steeringIds;
+  if (chart) {
+    defaults.charts = ['cashflow'];
+    cards.set('cashflow', chart);
+  }
   let raw;
   try { raw = JSON.parse(storage?.getItem(key) || 'null'); } catch {}
   let prefs = normalizeKpiLayout(raw, defaults);
   let drag = null;
   const status = editor.querySelector('[role=status]');
   const settings = editor.querySelector('[data-kpi-settings]');
-  const doc = root.ownerDocument;
   const priorityHost = root.querySelector('[data-tb-kpi-mobile-priority]');
   const mobile = doc.defaultView?.matchMedia?.('(max-width: 720px)');
   const save = () => { try { storage?.setItem(key, JSON.stringify(prefs)); } catch {} };
   function apply() {
     const mobileOrder = mobile?.matches && priorityHost ? prefs.aboveBudget : [];
     const hidden = new Set(prefs.hidden);
+    if (chart) {
+      const wasHidden = chart.hidden;
+      chart.hidden = hidden.has('cashflow');
+      if (wasHidden && !chart.hidden) resumeChart?.();
+    }
     const overview = hosts.overview;
     const budget = root.querySelector('.tb-kpi-budget-frame');
     if (overview && budget && overview.parentElement === budget.parentElement) {
@@ -125,7 +118,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
       const field = doc.createElement('fieldset');
       field.className = 'tb-kpi-setting-group';
       const title = doc.createElement('legend');
-      title.textContent = labels[group];
+      title.textContent = labels[group] || chartGroup;
       field.append(title);
       order.forEach((id, index) => {
         const row = doc.createElement('div');
@@ -135,6 +128,7 @@ export function bindKpiLayoutPreferences({ root, storage, account = '', language
         const label = doc.createElement('label');
         const checkbox = doc.createElement('input');
         checkbox.type = 'checkbox';
+        if (id === 'cashflow') checkbox.setAttribute('aria-controls', chart.id);
         checkbox.checked = !prefs.hidden.includes(id);
         checkbox.addEventListener('change', () => {
           prefs.hidden = checkbox.checked ? prefs.hidden.filter(item => item !== id) : [...prefs.hidden, id];

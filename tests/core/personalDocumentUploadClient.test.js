@@ -43,7 +43,7 @@ describe.each(entrypoints)('%s scoped document upload', (name, script, begin, en
       window: {}, file, afterUpload, notify,
       console: { warn: vi.fn() },
       crypto: { randomUUID: () => documentId },
-      CACHE: { selectedFolderId: 'folder-fixture' },
+      CACHE: { selectedFolderId: 'folder-fixture' }, selectedFolder: () => ({ id: 'folder-fixture' }),
       BUCKET: 'personal-documents', TB_TX_DOC_BUCKET: 'personal-documents',
       renderShell() {}, ensureLoaded: async () => {},
       client: () => client, sb: client, tr: key => key, table: key => key,

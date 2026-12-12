@@ -19,5 +19,14 @@
 html[lang="fr"] .hero h1 .desktop,html[lang="es"] .hero h1 .desktop{display:none}
 
 .app-entry{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 14px}
-.app-entry .small-btn{min-height:44px;padding-inline:14px}
-.app-entry .small-btn span{font-size:inherit}
+.tb-landing-account .small-btn{min-height:44px;padding-inline:14px}
+.tb-landing-account .small-btn span{font-size:inherit}
+
+.tb-landing-account{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.mast-actions{margin-inline-start:auto}
+@media(max-width:760px){
+ .mast{height:auto;min-height:69px;flex-wrap:wrap;padding-block:12px}
+ .tb-landing-account{flex:1 0 100%;justify-content:flex-start}
+ .tb-landing-account .small-btn{padding-inline:12px;font-size:.85rem}
+ .mast-actions .small-btn{display:none}
+}

@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "9344237794f32450b3eb03ec3b40380b2dada482",
-  "snapshotFingerprint": "57e4065c4263ebba1c44fb648f0f2b894ca3e2ce0ed4b0541e6c79fb5f06298e",
-  "generatedAt": "2026-12-12T03:43:53.820Z",
+  "commit": "0f35c79103b65fd631d6837e4f4e7dbfcada74a5",
+  "snapshotFingerprint": "4ff6f51da72a21ffa53fe0c21c99e17e0555983c4e8850ca4d41dd34695e3579",
+  "generatedAt": "2026-12-12T04:14:38.364Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -259,6 +259,7 @@
     "src/features/kpi/kpiBudgetPeriods.js",
     "src/features/kpi/kpiCashRules.js",
     "src/features/kpi/kpiHealthRules.js",
+    "src/features/kpi/kpiLayoutLabels.js",
     "src/features/kpi/kpiLayoutPreferences.js",
     "src/features/kpi/kpiProjectionRules.js",
     "src/features/kpi/kpiView.js",
@@ -377,6 +378,7 @@
     "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
+    "tests/e2e/cashflow-visibility.spec.js",
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",
@@ -638,6 +640,7 @@
     "tests/e2e/auth-login-language.spec.js",
     "tests/e2e/budget-module.spec.js",
     "tests/e2e/cashflow-controls.spec.js",
+    "tests/e2e/cashflow-visibility.spec.js",
     "tests/e2e/category-alphabetical-order.spec.js",
     "tests/e2e/critical-flows.spec.js",
     "tests/e2e/daily-beta-badges.spec.js",

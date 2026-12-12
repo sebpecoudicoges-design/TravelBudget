@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `9344237794f32450b3eb03ec3b40380b2dada482`
-> Empreinte du snapshot : `57e4065c4263ebba1c44fb648f0f2b894ca3e2ce0ed4b0541e6c79fb5f06298e`
-> Généré le : `2026-12-12T03:43:53.820Z`
+> Commit analysé : `0f35c79103b65fd631d6837e4f4e7dbfcada74a5`
+> Empreinte du snapshot : `4ff6f51da72a21ffa53fe0c21c99e17e0555983c4e8850ca4d41dd34695e3579`
+> Généré le : `2026-12-12T04:14:38.364Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,8 +16,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 76 |
-| Fichiers de tests | 264 |
+| Modules features | 77 |
+| Fichiers de tests | 265 |
 | Migrations Supabase | 192 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -287,6 +287,7 @@ Modules :
 - `src/features/kpi/kpiBudgetPeriods.js`
 - `src/features/kpi/kpiCashRules.js`
 - `src/features/kpi/kpiHealthRules.js`
+- `src/features/kpi/kpiLayoutLabels.js`
 - `src/features/kpi/kpiLayoutPreferences.js`
 - `src/features/kpi/kpiProjectionRules.js`
 - `src/features/kpi/kpiView.js`
@@ -404,6 +405,7 @@ Modules :
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/cashflow-visibility.spec.js`
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
@@ -525,6 +527,7 @@ Modules :
 - `tests/e2e/auth-login-language.spec.js`
 - `tests/e2e/budget-module.spec.js`
 - `tests/e2e/cashflow-controls.spec.js`
+- `tests/e2e/cashflow-visibility.spec.js`
 - `tests/e2e/category-alphabetical-order.spec.js`
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`

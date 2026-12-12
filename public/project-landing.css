@@ -215,3 +215,14 @@ details.project-language { position: relative; padding: 0; border-radius: 12px; 
 .tb-project-install p, .tb-project-install a { font-size: .9rem; line-height: 1.55; }
 .tb-project-install p { margin: 8px 0 4px; color: var(--tb-muted); }
 .tb-project-install a { font-weight: 650; text-underline-offset: .17em; }
+
+.tb-project-account{display:flex;flex:none;flex-wrap:wrap;gap:8px;align-items:center}
+.tb-project-account > .web-cta{min-height:44px;white-space:nowrap}
+@media(max-width:760px){
+ .nav{flex-wrap:wrap}
+ .tb-project-account{flex:1 0 100%}
+ .tb-project-account > .web-cta{padding-inline:12px;font-size:.85rem}
+}
+@media (min-width:961px){
+ .nav-links{flex-wrap:wrap;justify-content:center}
+}

@@ -14,6 +14,7 @@
 .tb-ui-modal.tb-tx-quick .tb-tx-amount-wrap{position:relative}
 .tb-ui-modal.tb-tx-quick #m-amount{font-size:clamp(20px,4vw,26px);font-weight:750;padding-inline-end:4rem}
 .tb-ui-modal.tb-tx-quick .tb-tx-quick-currency{position:absolute;inset-inline-end:13px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted);font-weight:750;font-size:.8rem}
+.tb-ui-modal.tb-tx-quick .tb-tx-quick-grid > .field:nth-child(-n+2){grid-column:1/-1}
 .tb-ui-modal.tb-tx-quick .tb-tx-quick-label{grid-column:1/-1}
 .tb-ui-modal.tb-tx-quick .tb-tx-advanced{margin:14px 0 0;border:1px solid var(--border);border-radius:16px;background:var(--panel2)}
 .tb-ui-modal.tb-tx-quick .tb-tx-advanced summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;cursor:pointer;padding:10px 12px;min-height:44px}
@@ -30,7 +31,6 @@
 .tb-ui-modal.tb-tx-quick .tb-ui-modal__footer .btn{min-height:44px}
 @media(max-width:560px){
   .tb-ui-modal.tb-tx-quick{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom,0px))}
-  .tb-ui-modal.tb-tx-quick .tb-tx-quick-grid > .field:nth-child(-n+2){grid-column:1/-1}
   .tb-ui-modal.tb-tx-quick .tb-tx-advanced-grid{grid-template-columns:minmax(0,1fr)}
   .tb-ui-modal.tb-tx-quick .tb-ui-modal__footer{flex-wrap:nowrap;gap:8px}
   .tb-ui-modal.tb-tx-quick .tb-ui-modal__footer [data-tx-save]{flex:1}

@@ -42,12 +42,3 @@
   .alpha-metrics dd { flex-shrink: 0; margin: 0; }
   .alpha-form > .btn { width: 100%; }
 }
-@media (max-width: 620px) {
-  .nav-actions > .web-cta {
-    display: inline-flex;
-    min-height: 36px;
-    padding: 0 .75rem;
-    font-size: .8rem;
-    white-space: nowrap;
-  }
-}

@@ -134,3 +134,83 @@ for (const [width, dark, native] of [[1440, false, false], [390, true, false], [
     expect(await library.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 }
+
+for (const [width, theme] of [[1440, 'light'], [390, 'dark']]) {
+  test(`Documents library keeps its actions and draft on ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const tables = structuredClone(fixtureTables);
+    tables.settings[0].theme = theme;
+    tables.document_folders = [
+      { id:'parent', user_id:fixtureUser, name:'Travail' },
+      { id:'child', user_id:fixtureUser, name:'Client', parent_id:'parent' },
+    ];
+    const first = { id:'doc-one', user_id:fixtureUser, name:'Dossier avec un nom assez long pour occuper plusieurs lignes', original_filename:'dossier.pdf', size_bytes:100, storage_bucket:'personal-documents', storage_path:'synthetic/one.pdf', mime_type:'application/pdf', folder_id:'child', tags:['Facture'] };
+    tables.documents = [first,{...first,id:'doc-two',name:'Document libre',folder_id:null}];
+    tables.transaction_documents = [];
+    tables.trip_expense_documents = [];
+    tables.asset_documents = [];
+    await installConnectedFixture(page, baseURL, { tables });
+    let request;
+    await page.route(url => url.origin === projectOrigin && url.pathname === '/rest/v1/documents', route => {
+      if(route.request().method() !== 'PATCH') return route.fallback();
+      request = route.request().postDataJSON();
+      return route.fulfill({ status: 400, json: {message:'Échec simulé'} });
+    });
+    await page.addInitScript(user => {
+      localStorage.setItem('travelbudget_guided_tour_done_v2_' + user, '1');
+      localStorage.setItem('tb_lang_v1','fr');
+    }, fixtureUser);
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+    if(width === 390) await page.locator('#tb-mobile-nav-toggle').click();
+    await page.locator('#tab-documents').click();
+    const library = page.locator('#documents-root');
+    const cards = library.locator('.tb-doc-card');
+    await expect(cards).toHaveCount(2);
+    await expect(library).toHaveAttribute('data-doc-layout','list');
+    const layout = library.getByRole('combobox', { name:'Affichage des documents' });
+    await layout.selectOption('grid');
+    await expect(library).toHaveAttribute('data-doc-layout','grid');
+    await layout.selectOption('list');
+
+    const folder = library.locator('#tb-doc-folders');
+    if(width === 390){
+      await expect(folder).toBeHidden();
+      await library.getByRole('button', { name:'Dossiers', exact:true }).click();
+    }
+    await expect(folder).toBeVisible();
+    await folder.getByRole('button', { name:/Non classé/ }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('Document libre');
+    if(width === 390) await library.getByRole('button', { name:'Dossiers', exact:true }).click();
+    await folder.getByRole('button', { name:/Tous les documents/ }).click();
+    const card = library.locator('[data-doc-id="doc-one"]');
+    await card.getByLabel('Actions du document').click();
+    await expect(card.getByRole('button',{ name:/Transactions liées/ })).toBeVisible();
+    await expect(card.getByRole('button',{ name:'Ajouter aux favoris' })).toBeVisible();
+    await card.getByLabel('Actions du document').click();
+
+    await card.getByRole('button',{ name:'Infos' }).click();
+    const info = page.getByRole('dialog', { name:'Infos document' });
+    await expect(info).toContainText(first.name);
+    await expect(info.locator('option[value="child"]')).toContainText('Travail / Client');
+    await expect(info.getByRole('button',{name:'Retirer le tag Facture'})).toBeVisible();
+    await info.getByRole('button',{name:'Retirer le tag Facture'}).click();
+    await expect(info.locator('#tb-doc-info-tags')).toHaveValue('');
+    const notes = info.locator('#tb-doc-info-notes');
+    await notes.fill('Première ligne\nDeuxième ligne');
+    page.once('dialog', dial => dial.dismiss());
+    await info.getByRole('button',{ name:'Annuler' }).click();
+    await expect(info).toBeVisible();
+    await info.getByRole('button',{ name:'Enregistrer' }).click();
+    await expect(info.getByRole('alert')).toContainText('Échec simulé');
+    await expect(notes).toHaveValue('Première ligne\nDeuxième ligne');
+    expect(request.notes).toBe('Première ligne\nDeuxième ligne');
+    expect(request.expires_at).toBeNull();
+    expect(await info.evaluate(el => [...el.querySelectorAll('input,select,textarea')].every(field => field.getBoundingClientRect().right <= el.getBoundingClientRect().right))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    page.once('dialog', dial => dial.accept());
+    await page.keyboard.press('Escape');
+    await expect(info).toBeHidden();
+  });
+}

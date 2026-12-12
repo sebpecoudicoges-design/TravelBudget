@@ -131,10 +131,11 @@ function tbFinalizeDashboardFirstPaint(reason, attempt) {
   if (!window.sbUser || view !== "dashboard") return false;
   try { window.tbRenderDashboardCritical?.(reason || "boot:final-paint", { cashflow: false }); } catch (_) {}
   try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
-  try { window.tbEnsureCashflowCurve?.(reason || "boot:final-paint"); } catch (_) {}
+  const cashflow = document.getElementById("solde-projection-container");
+  try { if (!cashflow?.hidden) window.tbEnsureCashflowCurve?.(reason || "boot:final-paint"); } catch (_) {}
   const walletsReady = !!document.getElementById("wallets-container")?.childElementCount;
   const budgetReady = !!document.getElementById("daily-budget-container")?.childElementCount;
-  const cashflowReady = !!document.getElementById("solde-projection-container")?.childElementCount;
+  const cashflowReady = Boolean(cashflow?.hidden || cashflow?.childElementCount);
   const ready = walletsReady && budgetReady && cashflowReady;
   const nextAttempt = Number(attempt || 0) + 1;
   if (!ready && nextAttempt < 20) {
@@ -152,7 +153,6 @@ async function tbHydrateDashboardAfterInitialData(reason) {
   try { if (typeof showView === "function") showView("dashboard"); } catch (_) {}
   try { window.tbRenderDashboardCritical?.(reason || "boot:data-ready", { cashflow: false }); } catch (_) {}
   try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
-  try { window.tbEnsureCashflowCurve?.(reason || "boot:data-ready"); } catch (_) {}
   return tbFinalizeDashboardFirstPaint(reason || "boot:data-ready", 0);
 }
 window.tbHydrateDashboardAfterInitialData = tbHydrateDashboardAfterInitialData;

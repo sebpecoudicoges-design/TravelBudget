@@ -68,12 +68,12 @@ describe('public project page visual contract', () => {
     expect(page).toContain('Descubre cuánto te queda.');
     expect(page).not.toContain('Garde le cap sur ton budget de voyage.');
     expect(page).toContain('class="tb-product-shot"');
-    expect(page).toContain('class="btn primary web-cta" href="/"');
+    expect(page).toMatch(/<header>[\s\S]*?class="btn web-cta" href="\/"[\s\S]*?class="btn primary web-cta" href="\/\?auth=signup"[\s\S]*?<\/header>/);
     expect(page).toContain('href="/" data-i18n="landing.web"');
     expect(page).toContain('lang="fr" data-project-language="fr"');
     expect(page).toContain('lang="en" data-project-language="en"');
     expect(page).toContain('lang="es" data-project-language="es"');
-    expect(read('public/project-alpha.css')).toContain('.nav-actions > .web-cta');
+    expect(read('public/project-landing.css')).toContain('.tb-project-account > .web-cta');
     expect(page).toContain('data-i18n="status.release"');
     expect(page).toContain('id="alpha-fermee"');
     expect(page).toContain('id="project-journal"');

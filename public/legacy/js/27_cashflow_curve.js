@@ -171,6 +171,7 @@ function getKpiScope() {
   // One queue for UI, data, theme and public render requests. A pending change
   // is rendered after Apex settles, without polling or a time-based suppression.
   let _renderWanted = false;
+  let _renderDeferred = false;
   let _renderPromise = null;
 
   function queueRenderCashflow() {
@@ -842,7 +843,7 @@ function buildSeries() {
   async function renderCashflowChart() {
     const T = window.tbT || ((k, vars) => {
       const map = {
-        "cashflow.title": "Solde",
+        "cashflow.title": "Évolution de la trésorerie",
         "cashflow.apex_missing": "ApexCharts non charge.",
         "cashflow.error": "Erreur cashflow:",
         "cashflow.no_data": "Pas de donnees :",
@@ -883,6 +884,9 @@ function buildSeries() {
 
     const container = document.getElementById("solde-projection-container");
     if (!container) return;
+    if (container.hidden) { _renderDeferred = true; return; }
+    const zoom = _renderDeferred ? chart?.w.config.xaxis : null;
+    _renderDeferred = false;
 
     if (typeof ApexCharts !== "function") {
       container.innerHTML = `<div class="card"><h2>${escapeHTML(T("cashflow.title"))}</h2><div class="muted">${escapeHTML(T("cashflow.apex_missing"))}</div></div>`;
@@ -1130,6 +1134,11 @@ dataLabels: { enabled: false },
     try { if (chart) chart.destroy(); } catch (_) {}
     chart = new ApexCharts(el, options);
     await chart.render();
+    // Keep the active window if a data refresh was requested while the chart was hidden.
+    if (Number.isFinite(zoom?.min) && Number.isFinite(zoom.max) &&
+        zoom.min >= Date.parse(built.actual[0]?.x) && zoom.max <= Date.parse(built.actual.at(-1)?.x)) {
+      await chart.zoomX(zoom.min, zoom.max);
+    }
     window.__cashflowChart = chart; // debug contract
 
     const btn = document.getElementById("cf-reset-zoom");
@@ -1179,6 +1188,7 @@ dataLabels: { enabled: false },
   // expose for checks
   window.renderCashflowChart = queueRenderCashflow;
   window.tbRequestCashflowCurveRender = queueRenderCashflow;
+  window.tbResumeCashflowCurve = () => { if (_renderDeferred || !chart) return queueRenderCashflow(); };
 
   
 

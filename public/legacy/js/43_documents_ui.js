@@ -3,6 +3,11 @@
    No OCR, no entity links, no financial mutation. */
 (function(){
   const BUCKET = 'personal-documents';
+  const UNCLASSIFIED = '@unclassified';
+  const layoutKey = 'travelbudget_documents_layout_v1';
+  let folderPanelOpen = false;
+  let layout = 'list';
+  try { if(localStorage.getItem(layoutKey) === 'grid') layout = 'grid'; } catch(_) {}
   let CACHE = {
   folders: [],
   documents: [],
@@ -351,111 +356,6 @@ function setSelectedSort(v){
     return '';
   }
 
-  function injectStyles(){
-    if(document.getElementById('tb-documents-style')) return;
-    const st = document.createElement('style');
-    st.id = 'tb-documents-style';
-    st.textContent = `
-      .tb-doc-shell{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(255,255,255,.72));}
-      .dark .tb-doc-shell{background:linear-gradient(135deg,rgba(24,24,30,.96),rgba(16,16,22,.82));}
-      .tb-doc-hero{position:relative;display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:18px;border-radius:22px;background:radial-gradient(circle at 15% 0%,rgba(120,119,198,.18),transparent 36%),radial-gradient(circle at 100% 0%,rgba(34,197,94,.13),transparent 34%);border:1px solid rgba(127,127,127,.18);}
-      .tb-doc-kicker{text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:800;color:var(--muted,#6b7280);}
-      .tb-doc-hero h2{margin:4px 0 4px;font-size:28px;line-height:1.05;}
-      .tb-doc-hero p{margin:0;max-width:680px;color:var(--muted,#6b7280);font-size:14px;line-height:1.35;}
-      .tb-doc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
-      .tb-doc-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:14px;margin-top:14px;}
-      .tb-doc-sidebar,.tb-doc-main{border:1px solid rgba(127,127,127,.18);border-radius:20px;background:rgba(255,255,255,.62);padding:12px;}
-      .dark .tb-doc-sidebar,.dark .tb-doc-main{background:rgba(255,255,255,.04);}
-      .tb-doc-folder{width:100%;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-radius:12px;background:transparent;padding:9px 10px;text-align:left;cursor:pointer;color:inherit;}
-      .tb-doc-folder-row{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;align-items:center;margin-bottom:4px;}
-      .tb-doc-folder-row.sub{margin-left:14px;grid-template-columns:18px minmax(0,1fr);}
-      .tb-doc-folder-tools{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;gap:4px;align-items:center;opacity:0;pointer-events:none;transition:opacity .14s ease;}
-      .tb-doc-folder-row:hover .tb-doc-folder-tools{opacity:1;pointer-events:auto;}
-      .tb-doc-folder-icon,.tb-doc-folder-icon-placeholder{width:28px;height:28px;border-radius:10px;display:inline-grid;place-items:center;flex:0 0 auto;}
-      .tb-doc-folder-icon{border:1px solid rgba(127,127,127,.18);background:rgba(255,255,255,.90);color:inherit;cursor:pointer;font-weight:900;font-size:11px;}
-      .dark .tb-doc-folder-icon{background:rgba(255,255,255,.06);}
-      .tb-doc-folder-icon.danger{color:#e11d48;}
-      .tb-doc-folder:hover{background:rgba(127,127,127,.10);}
-      .tb-doc-folder.active{background:rgba(79,70,229,.13);box-shadow:inset 0 0 0 1px rgba(79,70,229,.20);}
-      .tb-doc-folder small{opacity:.62;}
-      .tb-doc-toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;}
-      .tb-doc-search{min-width:220px;flex:1;max-width:420px;}
-      .tb-doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px;}
-      .tb-doc-card{position:relative;overflow:hidden;border:1px solid rgba(127,127,127,.14);border-radius:26px;background:radial-gradient(circle at 92% 0%,rgba(14,165,233,.10),transparent 34%),linear-gradient(180deg,#fff,#f8fafc);padding:20px;display:flex;flex-direction:column;gap:12px;min-height:0;}
-      .tb-doc-card::before{content:"";position:absolute;left:20px;right:20px;top:0;height:3px;border-radius:0 0 999px 999px;background:linear-gradient(90deg,#2563eb,#0891b2);opacity:.72;}
-      .dark .tb-doc-card{background:radial-gradient(circle at 92% 0%,rgba(34,211,238,.14),transparent 34%),linear-gradient(180deg,rgba(17,24,39,.98),rgba(15,23,42,.94));}
-      .tb-doc-top{position:relative;display:block;}
-      .tb-doc-thumb{height:112px;width:100%;border-radius:20px;background:linear-gradient(135deg,#eef6ff,#f8fafc);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:950;color:rgba(15,23,42,.50);overflow:hidden;}
-      .tb-doc-thumb img{width:100%;height:100%;object-fit:cover;}
-      .tb-doc-select{position:absolute;left:10px;top:10px;z-index:2;}
-      .tb-doc-fav{position:absolute;right:10px;top:10px;z-index:2;}
-      .tb-doc-name{font-weight:800;line-height:1.15;word-break:break-word;}
-      .tb-doc-meta{font-size:12px;color:var(--muted,#6b7280);display:flex;gap:6px;flex-wrap:wrap;}
-      .tb-doc-link-badges{display:flex;gap:6px;flex-wrap:wrap;}
-      .tb-doc-link-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(79,70,229,.16);border-radius:999px;background:rgba(79,70,229,.08);padding:5px 8px;font-size:11px;font-weight:800;}
-      .tb-doc-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto;}
-      .tb-doc-card-actions .btn{width:100%;justify-content:center;}
-      .tb-doc-more{grid-column:1/-1;border:0;border-radius:14px;background:transparent;padding:0;}
-      .tb-doc-more summary{cursor:pointer;width:max-content;padding:4px 2px;font-size:12px;font-weight:900;list-style:none;color:var(--muted,#6b7280);}
-      .tb-doc-more summary::-webkit-details-marker{display:none;}
-      .tb-doc-more > div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0 10px 10px;}
-      .tb-doc-card > select.input{display:none;}
-      .tb-doc-empty{border:1px dashed rgba(127,127,127,.30);border-radius:18px;padding:28px;text-align:center;color:var(--muted,#6b7280);}
-      .tb-doc-preview-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;}
-      .tb-doc-preview{width:min(980px,96vw);height:min(780px,92vh);border-radius:22px;background:var(--card,#fff);box-shadow:0 24px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;}
-      .theme-dark .tb-doc-preview{background:var(--panel);color:var(--text);}
-      .tb-doc-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(127,127,127,.18);}
-      .tb-doc-preview-body{flex:1;min-height:0;background:rgba(127,127,127,.08);display:flex;align-items:center;justify-content:center;}
-      .tb-doc-preview-body iframe{width:100%;height:100%;border:0;background:white;}
-      .tb-doc-preview-body img{max-width:100%;max-height:100%;object-fit:contain;}
-      .tb-doc-preview-head strong{min-width:0;overflow-wrap:anywhere;}
-      .tb-doc-preview-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
-      .tb-doc-preview-status{padding:16px;text-align:center;}
-      .tb-doc-pdf{width:100%;height:100%;display:flex;flex-direction:column;}
-      .tb-doc-pdf-controls{display:flex;gap:8px;align-items:center;justify-content:center;padding:6px;}
-      .tb-doc-pdf-controls button{min-height:40px;min-width:40px;}
-      .tb-doc-pdf-page{flex:1;min-height:0;overflow:auto;text-align:center;}
-      .tb-doc-pdf-page canvas{max-width:100%;height:auto;vertical-align:top;}
-      @media(max-width:600px){.tb-doc-preview-backdrop{padding:8px;}.tb-doc-preview{height:min(780px,94dvh);}.tb-doc-preview-head{align-items:flex-start;}.tb-doc-preview-actions{flex-shrink:0;max-width:64%;}}
-      .tb-doc-hidden-input{display:none!important;}
-      .tb-doc-dropzone{border:1px dashed rgba(127,127,127,.34);border-radius:18px;padding:14px;margin-bottom:12px;background:rgba(127,127,127,.055);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-      .tb-doc-dropzone:hover{background:rgba(79,70,229,.08);border-color:rgba(79,70,229,.35);}
-      .tb-doc-dropzone strong{display:block;font-size:14px;}
-      .tb-doc-dropzone span{display:block;font-size:12px;color:var(--muted,#6b7280);margin-top:2px;}
-      .tb-doc-uploading{border:1px solid rgba(79,70,229,.22);background:rgba(79,70,229,.08);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;}
-      .tb-doc-tags{display:flex;gap:6px;flex-wrap:wrap;max-height:24px;overflow:hidden;}
-      .tb-doc-tag{font-size:10px;font-weight:800;border-radius:999px;padding:5px 8px;background:rgba(15,23,42,.06);color:var(--muted,#6b7280);}
-      .tb-doc-expiry{font-size:12px;font-weight:800;border-radius:999px;padding:4px 8px;background:rgba(245,158,11,.12);color:#b45309;width:max-content;}
-      .dark .tb-doc-expiry{color:#fbbf24;}
-      .tb-doc-fav{border:0;width:auto;min-width:58px;height:30px;padding:0 11px;border-radius:999px;background:rgba(15,23,42,.78);color:#fff;font-size:11px;font-weight:900;cursor:pointer;line-height:1;box-shadow:0 10px 24px rgba(15,23,42,.18);}
-      .tb-doc-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
-      .tb-doc-note{font-size:12px;color:var(--muted,#6b7280);line-height:1.25;border-left:3px solid rgba(127,127,127,.22);padding-left:8px;}
-      .tb-doc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;}
-      .tb-doc-modal{width:min(520px,96vw);border-radius:22px;background:var(--card,#fff);box-shadow:0 24px 80px rgba(0,0,0,.35);padding:16px;}
-      .dark .tb-doc-modal{background:#15151d;color:#f8fafc;}
-      .tb-doc-modal h3{margin:0 0 12px;font-size:20px;}
-      .tb-doc-form{display:flex;flex-direction:column;gap:10px;}
-      .tb-doc-form label{font-size:12px;font-weight:800;color:var(--muted,#6b7280);}
-      .tb-doc-form input,.tb-doc-form textarea,.tb-doc-form select{width:100%;}
-      .tb-doc-form textarea{min-height:92px;resize:vertical;}
-      .tb-doc-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
-      .tb-doc-modal-actions.between{justify-content:space-between;align-items:center;flex-wrap:wrap;}
-      .tb-doc-select{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;}
-      .tb-doc-batchbar{position:sticky;top:8px;z-index:20;margin-bottom:12px;border:1px solid rgba(79,70,229,.22);background:rgba(79,70,229,.10);backdrop-filter:blur(10px);border-radius:16px;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-      .tb-doc-batchbar strong{font-size:13px;}
-      .tb-doc-share-links{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:220px;overflow:auto;}
-      .tb-doc-share-link{font-size:12px;word-break:break-all;border:1px solid rgba(127,127,127,.18);border-radius:12px;padding:8px;background:rgba(127,127,127,.06);}
-      .tb-doc-share-body{width:100%;min-height:170px;margin-top:10px;font-size:12px;line-height:1.35;}
-      #tb-doc-toast-host{position:fixed;right:18px;bottom:18px;z-index:11000;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 36px));}
-      .tb-doc-toast{border:1px solid rgba(79,70,229,.22);background:rgba(255,255,255,.96);color:#111827;border-radius:14px;padding:10px 12px;box-shadow:0 16px 45px rgba(0,0,0,.20);font-size:13px;font-weight:700;}
-      .dark .tb-doc-toast{background:#191923;color:#f8fafc;}
-      .tb-doc-toast.success{border-color:rgba(34,197,94,.34);}
-      .tb-doc-toast.error{border-color:rgba(239,68,68,.36);}
-      @media(max-width:820px){.tb-doc-hero{flex-direction:column}.tb-doc-layout{grid-template-columns:1fr}.tb-doc-actions{justify-content:flex-start}.tb-doc-grid{grid-template-columns:1fr}.tb-doc-card-actions{grid-template-columns:1fr}.tb-doc-top{grid-template-columns:auto minmax(0,1fr) auto}}
-    `;
-    document.head.appendChild(st);
-  }
-
   async function loadDocumentLinkCounts(docIds){
   const c = client();
   if(!c) return {};
@@ -541,7 +441,7 @@ function setSelectedSort(v){
     CACHE.documents = docsRes.data || [];
     CACHE.linkCounts = await loadDocumentLinkCounts((CACHE.documents || []).map(d => d.id));
     CACHE.selectedFolderId = selectedFolderId();
-    if(CACHE.selectedFolderId && !CACHE.folders.some(f=>String(f.id)===String(CACHE.selectedFolderId))) setSelectedFolderId('');
+    if(CACHE.selectedFolderId && CACHE.selectedFolderId !== UNCLASSIFIED && !CACHE.folders.some(f=>String(f.id)===String(CACHE.selectedFolderId))) setSelectedFolderId('');
     CACHE.error = '';
     try {
       if (window.state) {
@@ -616,9 +516,11 @@ function setSelectedSort(v){
   }
   function visibleDocs(){
   const core = window.Core?.documentRules;
+  const unclassified = CACHE.selectedFolderId === UNCLASSIFIED;
+  const docs = (CACHE.documents || []).filter(d => !unclassified || !d.folder_id);
   if(core?.filterVisibleDocuments){
-    let rows = core.filterVisibleDocuments(CACHE.documents || [], {
-      selectedFolderId: CACHE.selectedFolderId,
+    let rows = core.filterVisibleDocuments(docs, {
+      selectedFolderId: unclassified ? '' : CACHE.selectedFolderId,
       search: CACHE.search,
       tagFilter: selectedTagFilter(),
       onlyFavorites: CACHE.onlyFavorites,
@@ -628,9 +530,9 @@ function setSelectedSort(v){
     return rows;
   }
 
-  let rows = CACHE.documents || [];
+  let rows = docs;
 
-  const folder = CACHE.selectedFolderId;
+  const folder = unclassified ? '' : CACHE.selectedFolderId;
   if(folder) rows = rows.filter(d => String(d.folder_id||'') === String(folder));
 
   const q = String(CACHE.search || '').trim().toLowerCase();
@@ -687,6 +589,7 @@ function setSelectedSort(v){
   return docView('renderDocumentFolders', {
     folders: rows,
     allCount: (CACHE.documents||[]).length,
+    unclassifiedCount: folderCount(''),
     selectedFolderId: CACHE.selectedFolderId || '',
     esc,
     tr,
@@ -695,7 +598,7 @@ function setSelectedSort(v){
 
   function renderDocCard(d){
   return docView('renderDocumentCard', d, {
-    folders: CACHE.folders || [],
+    folders: (CACHE.folders || []).map(folder => ({ ...folder, name: folderLabel(folder) })),
     linkCounts: CACHE.linkCounts || {},
     bucket: BUCKET,
     esc,
@@ -741,7 +644,7 @@ function setSelectedSort(v){
   const tagFilter = selectedTagFilter();
   return docView('renderDocumentMain', {
     ...documentResults(sort),
-    folderName: folder ? folder.name : '',
+    folderName: folder ? folderLabel(folder) : CACHE.selectedFolderId === UNCLASSIFIED ? tr('documents.folder.unclassified') : '',
     sort,
     search: CACHE.search || '',
     tags: tags.map(t => ({ value: t, key: tagKey(t) })),
@@ -756,17 +659,22 @@ function setSelectedSort(v){
 }
 
   function renderShell(){
-    injectStyles();
     const el = root(); if(!el) return;
     el.className = 'card tb-doc-shell';
+    el.dataset.docLayout = layout;
+    el.classList.toggle('tb-doc-folders-open', folderPanelOpen);
     const foldersHtml = renderFolders();
     const mainHtml = renderMain();
     el.innerHTML = docView('renderDocumentShell', {
       foldersHtml,
       mainHtml,
+      total: CACHE.documents.length,
       esc,
       tr,
     });
+    const display = el.querySelector('.tb-doc-display');
+    if(display) display.value = layout;
+    el.querySelector('.tb-doc-folder-toggle')?.setAttribute('aria-expanded', String(folderPanelOpen));
     setTimeout(hydrateImageThumbs, 0);
   }
 
@@ -818,7 +726,7 @@ function setSelectedSort(v){
   const list = Array.from(files || []); if(!list.length) return;
   const c = client(); if(!c) return alert(tr('common.supabase_unavailable'));
   const uid = await currentUserId(); if(!uid) return alert('Utilisateur non connecté.');
-  const folderId = CACHE.selectedFolderId || null;
+  const folderId = selectedFolder()?.id || null;
 
   let done = 0;
   const uploadedIds = [];
@@ -963,7 +871,9 @@ function setSelectedSort(v){
   async function removeDoc(id){
     const c = client(); if(!c) return alert(tr('common.supabase_unavailable'));
     const doc = (CACHE.documents||[]).find(d=>String(d.id)===String(id)); if(!doc) return;
-    if(!confirm(`Supprimer « ${doc.name || doc.original_filename || 'Document'} » ?`)) return;
+    const links = CACHE.linkCounts[String(id)] || {};
+  const linked = (links.transactions || 0) + (links.tripTransactions || 0) + (links.assets || 0);
+  if(!confirm(tr('documents.delete.confirm', {name: doc.name || doc.original_filename || 'Document', count: linked}))) return;
     try{ await c.storage.from(doc.storage_bucket || BUCKET).remove([doc.storage_path]); }catch(e){ console.warn('[TB][documents] storage remove failed', e); }
     const { error } = await c.from(table('documents','documents')).delete().eq('id', id);
     if(error) return alert(error.message || String(error));
@@ -1061,6 +971,7 @@ async function deleteFolder(id){
 }
 
 function openInfoModal(doc){
+  if(document.querySelector('.tb-doc-info')) return;
   const currentTags = Array.isArray(doc.tags) ? doc.tags.join(', ') : '';
   const currentExpiry = doc.expires_at ? String(doc.expires_at).slice(0,10) : '';
   const currentNotes = String(doc.notes || '');
@@ -1068,8 +979,6 @@ function openInfoModal(doc){
 
   const wrap = document.createElement('div');
   wrap.className = 'tb-doc-modal-backdrop';
-  wrap.onclick = (e)=>{ if(e.target === wrap) wrap.remove(); };
-
   wrap.innerHTML = docView('renderDocumentInfoModal', {
     doc,
     currentTags,
@@ -1081,7 +990,47 @@ function openInfoModal(doc){
     tr
   });
 
+  const input = wrap.querySelector('#tb-doc-info-tags');
+  if(!input) return;
+  const chips = wrap.querySelector('#tb-doc-info-chips');
+  const fields = [...wrap.querySelectorAll('input,select,textarea')];
+  const initial = fields.map(el => el.value);
+  const opener = document.activeElement;
+  const close = () => {
+    if(wrap.querySelector('[data-doc-info-save]').disabled) return;
+    if(fields.some((el,i) => el.value !== initial[i]) && !confirm(tr('documents.modal.discard'))) return;
+    wrap.remove();
+    opener?.focus();
+  };
+  const renderTags = () => {
+    chips.replaceChildren(...normalizeTags(input.value).map(tag => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tb-doc-tag';
+      button.textContent = tag + ' ×';
+      button.setAttribute('aria-label', tr('documents.modal.remove_tag', {tag}));
+      button.onclick = () => {
+        input.value = normalizeTags(input.value).filter(value => tagKey(value) !== tagKey(tag)).join(', ');
+        renderTags();
+        input.focus();
+      };
+      return button;
+    }));
+  };
+  input.addEventListener('input', renderTags);
+  wrap.onclick = event => { if(event.target === wrap) close(); };
+  wrap.querySelector('[data-doc-info-cancel]').onclick = close;
+  wrap.onkeydown = event => {
+    if(event.key === 'Escape'){ event.preventDefault(); close(); }
+    if(event.key !== 'Tab') return;
+    const controls = [...wrap.querySelectorAll('button:not(:disabled), input, select, textarea')];
+    const first = controls[0], last = controls.at(-1);
+    if(event.shiftKey && document.activeElement === first){ event.preventDefault(); last?.focus(); }
+    else if(!event.shiftKey && document.activeElement === last){ event.preventDefault(); first?.focus(); }
+  };
+  renderTags();
   document.body.appendChild(wrap);
+  input.focus();
 }
 
 async function editMeta(id){
@@ -1090,30 +1039,34 @@ async function editMeta(id){
 }
 
 async function saveInfo(id){
+  const modal = document.querySelector('.tb-doc-info');
+  const save = modal?.querySelector('[data-doc-info-save]');
+  const status = modal?.querySelector('[role=alert]');
+  if(!modal || !save || save.disabled) return;
   const c = client();
-  if(!c) return alert(tr('common.supabase_unavailable'));
-
-  const tagsInput = document.getElementById('tb-doc-info-tags')?.value || '';
-  const folderId = document.getElementById('tb-doc-info-folder')?.value || '';
-  const expires_at_raw = document.getElementById('tb-doc-info-expiry')?.value || '';
-const notes_raw = document.getElementById('tb-doc-info-notes')?.value || '';
-
-const expires_at = expires_at_raw.trim() || null;
-const notes = notes_raw.trim() || null;
-
-  const { error } = await c
-    .from(table('documents','documents'))
-    .update({
-      tags: normalizeTagsForFolderId(tagsInput, folderId),
+  const doc = CACHE.documents.find(d => String(d.id) === String(id));
+  if(!c || !ownsDocument(doc)){ status.textContent = tr('common.supabase_unavailable'); return; }
+  const value = key => modal.querySelector('#tb-doc-info-' + key).value;
+  const folderId = value('folder');
+  const notes = value('notes');
+  save.disabled = true;
+  status.textContent = '';
+  try{
+    const { error } = await c.from(table('documents','documents')).update({
+      tags: normalizeTagsForFolderId(value('tags'), folderId),
       folder_id: folderId || null,
-      expires_at,
-      notes
-    })
-    .eq('id', id);
-
-  if(error) return alert(error.message || String(error));
-
-  document.querySelector('.tb-doc-modal-backdrop')?.remove();
+      expires_at: value('expiry') || null,
+      notes: notes.trim() ? notes : null,
+    }).eq('id', id);
+    if(error) throw error;
+  }catch(error){
+    status.textContent = error?.message || String(error);
+    save.disabled = false;
+    save.focus();
+    return;
+  }
+  modal.closest('.tb-doc-modal-backdrop')?.remove();
+  notify(tr('documents.modal.saved'), 'success');
   await ensureLoaded();
 }
   function toggleSelect(id){
@@ -1697,7 +1650,24 @@ async function openDocumentAssetsModal(docId, message){
     setTimeout(hydrateImageThumbs, 0);
   };
   window.tbDocumentsSetTagFilter = function(v){ setSelectedTagFilter(v); renderShell(); };
-  window.tbDocumentsSelectFolder = function(id){ setSelectedFolderId(id); renderShell(); };
+  window.tbDocumentsSelectFolder = function(id){
+    const wasOpen = folderPanelOpen;
+    folderPanelOpen = false;
+    setSelectedFolderId(id);
+    renderShell();
+    if(wasOpen) root()?.querySelector('.tb-doc-folder-toggle')?.focus();
+  };
+  window.tbDocumentsToggleFolderPanel = function(button){
+    folderPanelOpen = !folderPanelOpen;
+    root()?.classList.toggle('tb-doc-folders-open', folderPanelOpen);
+    button.setAttribute('aria-expanded', String(folderPanelOpen));
+  };
+  window.tbDocumentsSetDisplay = function(value){
+    layout = value === 'grid' ? 'grid' : 'list';
+    const el = root();
+    if(el) el.dataset.docLayout = layout;
+    try { localStorage.setItem(layoutKey, layout); } catch(_) {}
+  };
   window.tbDocumentsCreateFolder = createFolder;
   window.tbDocumentsCreateSubFolder = function(parentId){ createFolder(parentId); };
   window.tbDocumentsUpload = upload;
@@ -1728,6 +1698,7 @@ window.tbDocumentsToggleSuggestedTag = function(tag){
   if(current >= 0) tags.splice(current, 1);
   else tags.push(String(tag || '').trim());
   input.value = normalizeTags(tags.join(', ')).join(', ');
+  input.dispatchEvent(new Event('input'));
   input.focus();
 };
 

@@ -46,7 +46,8 @@ describe('initial boot loader contract', () => {
     expect(boot).toContain('window.tbRenderDashboardCritical?.(reason || "boot:final-paint", { cashflow: false })');
     expect(boot).toContain('document.getElementById("wallets-container")?.childElementCount');
     expect(boot).toContain('document.getElementById("daily-budget-container")?.childElementCount');
-    expect(boot).toContain('document.getElementById("solde-projection-container")?.childElementCount');
+    expect(boot).toContain('const cashflow = document.getElementById("solde-projection-container");');
+    expect(boot).toContain('Boolean(cashflow?.hidden || cashflow?.childElementCount)');
     expect(boot).toContain('nextAttempt < 20');
     expect(boot).toContain('nextAttempt), 250)');
     expect(boot).toContain('schedule(() => schedule(() => tbFinalizeDashboardFirstPaint("boot:after-gate", 0)))');

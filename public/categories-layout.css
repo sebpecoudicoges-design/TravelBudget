@@ -1,0 +1,53 @@
+/* Categories V2 uses the same petrol/mint form palette as What’s Left wallet creation. */
+.tb-settings-card--categories{--cat-petrol:#04343d;--cat-mint:#8ceb9b;--cat-ivory:#fcf3e7;--cat-bg:var(--tb-surface);--cat-line:var(--tb-line);--cat-text:var(--tb-ink);--cat-muted:var(--tb-muted);overflow:visible!important}
+body.theme-dark .tb-settings-card--categories{--cat-bg:var(--panel);--cat-line:var(--border);--cat-text:var(--text);--cat-muted:#a7b6c3}
+.tb-cat-title-row,.tb-cat-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tb-cat-title-row{justify-content:space-between}
+.tb-cat-title-row h2,.tb-cat-title-row p{margin:0}
+.tb-cat-title-row p{font-size:.83rem;color:var(--cat-muted);margin-top:3px}
+body .tb-settings-card--categories #cat-add{background:var(--cat-petrol)!important;color:var(--cat-ivory)!important;border-color:var(--cat-petrol)!important}
+body.theme-dark .tb-settings-card--categories #cat-add{background:var(--cat-mint)!important;color:var(--cat-petrol)!important;border-color:var(--cat-mint)!important}
+#cat-list .tb-category-card{overflow:visible!important;margin:0 0 7px;padding:0!important;background:var(--cat-bg)!important;color:var(--cat-text);border:1px solid var(--cat-line)!important;border-radius:12px!important;box-shadow:none!important}
+#cat-list .tb-category-fold>.tb-category-head{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;padding:8px 143px 8px 10px!important;gap:8px;min-height:56px;line-height:1.25}
+#cat-list .tb-category-head>span:last-child{min-width:0}
+#cat-list .tb-category-fold[open]>.tb-category-head{background:color-mix(in srgb,var(--cat-mint) 12%,var(--cat-bg));border-radius:11px 11px 0 0}
+#cat-list .tb-category-swatch,#cat-list .tb-subcat-color{width:11px;height:11px;flex:none}
+#cat-list .tb-cat-chevron{display:inline-block;flex:none;width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg)}
+#cat-list .tb-category-fold[open] .tb-cat-chevron{transform:rotate(45deg)}
+#cat-list .tb-category-name{display:block;color:var(--cat-text);overflow-wrap:anywhere;font-size:.92rem}
+#cat-list .tb-category-meta,#cat-list .tb-cat-rule{display:block;color:var(--cat-muted);font-size:.78rem}
+#cat-list .tb-category-head-actions{position:absolute;right:5px;top:5px;display:flex;gap:2px;align-items:center;flex-wrap:nowrap}
+#cat-list .tb-category-card:has(.tb-cat-menu[open]){z-index:3}
+#cat-list .tb-cat-desktop-order{display:flex;gap:1px}
+#cat-list .tb-cat-mobile-order{display:none}
+#cat-list .tb-category-head-actions .btn,#cat-list .tb-cat-menu summary{box-sizing:border-box;width:44px;min-height:44px;display:grid;place-items:center;padding:0!important}
+#cat-list .tb-category-body{padding:0 10px 7px!important;border-color:var(--cat-line)}
+#cat-list .tb-category-toolbar{display:flex;justify-content:space-between;gap:8px;padding:5px 0;margin:0;font-size:.83rem}
+#cat-list .tb-category-toolbar select{width:min(55%,250px);min-height:44px;min-width:0}
+#cat-list .tb-category-sublist{gap:0}
+#cat-list .tb-subcat-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr) auto;min-height:48px;border:0;border-top:1px solid var(--cat-line);border-radius:0;gap:7px;background:transparent;padding:3px 2px 3px 12px}
+#cat-list .tb-subcat-main{gap:1px}
+#cat-list .tb-subcat-main strong{display:flex;gap:6px;align-items:center;overflow-wrap:anywhere;font-size:.86rem}
+#cat-list .tb-cat-rule{overflow-wrap:anywhere}
+#cat-list .tb-cat-menu{position:relative}
+#cat-list .tb-cat-menu summary{cursor:pointer;list-style:none;border:1px solid var(--cat-line);border-radius:10px;font-size:1.1rem}
+#cat-list .tb-cat-menu summary::-webkit-details-marker{display:none}
+#cat-list .tb-cat-menu>div{position:absolute;right:0;top:calc(100% + 4px);width:min(218px,calc(100vw - 45px));border:1px solid var(--cat-line);border-radius:12px;padding:6px;background:var(--cat-bg);box-shadow:0 12px 25px #0002;z-index:2}
+#cat-list .tb-cat-menu:not([open])>div{display:none}
+#cat-list .tb-cat-menu>div .btn,#cat-list .tb-cat-menu select{display:flex;justify-content:flex-start;width:100%;min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+#cat-list .tb-cat-menu label{padding:3px 5px;font-size:.78rem;color:var(--cat-muted)}
+#cat-list :is(button,summary,select):focus-visible{outline:2px solid var(--tb-lagoon);outline-offset:2px}
+.tb-cat-modal-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.5fr);gap:8px}
+.tb-cat-modal-fields .field,.tb-cat-modal-fields input{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+@media(max-width:760px){
+ #cat-list .tb-category-fold>.tb-category-head{padding-inline-end:54px!important}
+ #cat-list .tb-cat-desktop-order{display:none}
+ #cat-list .tb-cat-mobile-order{display:block}
+ #cat-list .tb-subcat-row{grid-template-columns:minmax(0,1fr) auto}
+ #cat-list .tb-subcat-row .tb-cat-rule{grid-column:1;grid-row:2;margin-top:-4px}
+ #cat-list .tb-subcat-row .tb-cat-menu{grid-column:2;grid-row:1/3}
+ .tb-cat-modal-fields{grid-template-columns:minmax(0,1fr)}
+}
+#cat-add,#cat-sort-az,.tb-settings-shared-modal:has(.tb-cat-modal-fields) [data-tb-settings-modal-action]{min-height:44px}
+body .tb-settings-shared-modal:has(.tb-cat-modal-fields) .btn.primary{background:#04343d!important;color:#fcf3e7!important}
+body.theme-dark .tb-settings-shared-modal:has(.tb-cat-modal-fields) .btn.primary{background:#8ceb9b!important;color:#04343d!important}
