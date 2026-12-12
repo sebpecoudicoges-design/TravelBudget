@@ -77,6 +77,15 @@ it('does not double count a scheduled purchase and its budget allowance', () => 
   expect(model({ transactions: [{ ...pendingExpense, amount: 12, dateEnd: '2026-12-06' }] }).points.at(-1).forecast).toBe(80);
 });
 
+it('does not turn a budget-only transfer fee estimate into a future cash payment', () => {
+  const estimate = expense(2, 33.03, { payNow: false, internalTransferId: 'exchange', label: 'Mouvement interne — frais estimés' });
+  expect(model({ transactions: [estimate] }).points.at(-1).forecast).toBe(80);
+  const paidFee = { ...estimate, payNow: true, dateStart: '2026-12-03' };
+  expect(model({ transactions: [paidFee] }).points[1].real).toBe(133.03);
+  const ordinaryBill = { ...estimate, internalTransferId: null };
+  expect(model({ transactions: [ordinaryBill] }).points.at(-1).forecast).toBe(46.97);
+});
+
 it('does not silently substitute a budget, price or pre-snapshot wallet balance', () => {
   const snapshot = '2026-12-02T10:00:00';
   const result = model({ snapshot, transactions: [expense(3, 30, { paidAt: '2026-12-02T08:00:00' })],
@@ -175,7 +184,7 @@ it('groups one-cent steps, but keeps distinct budget periods and explicit ISO3 c
     id: day < '2026-12-04' ? 'p1' : 'p2', label: day < '2026-12-04' ? 'Tahiti' : 'Next', baseCurrency: 'EUR', dailyBudgetBase: 20,
   }), cache: { travelId: 'active', segmentOverrides: { p1: { country_code: 'PYF' } }, countries: [{ country_code: 'PYF', country_name: 'Polynésie française' }] } });
   expect(r.buildCatchUp(9.01, 5).groups).toMatchObject([
-    { label: 'Tahiti', countryName: 'Polynésie française', countryCode: 'PYF', target: 17.74, targetMax: 17.75 },
+    { label: 'Tahiti', countryName: 'Polynésie française', countryCode: 'PYF', target: 17.74, targetMax: 17.75, targetCents: 3549, dayCount: 2 },
     { label: 'Next', countryCode: '', target: 17.75, targetMax: 17.75 },
   ]);
 });

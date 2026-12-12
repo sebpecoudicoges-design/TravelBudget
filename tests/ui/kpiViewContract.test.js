@@ -45,13 +45,13 @@ describe('KPI view extraction contract', () => {
   it('delegates KPI projection, scope and pending rules to a tested module', () => {
     expect(projectionRules).toContain('export function pendingProjectionItems');
     expect(projectionRules).toContain('export function netPendingAmount');
-    expect(projectionRules).toContain('export function tripNetBalancesAmount');
+    expect(projectionRules).toContain('export function tripForecastEntries');
     expect(projectionRules).toContain('export function sumWalletsDisplay');
     expect(projectionRules).toContain('export function parseKpiScope');
     expect(projectionRules).toContain('export function daysPill');
     expect(legacy).toContain('window.TBKpiProjectionRules?.pendingProjectionItems');
     expect(legacy).toContain('window.TBKpiProjectionRules?.netPendingAmount');
-    expect(legacy).toContain('window.TBKpiProjectionRules?.tripNetBalancesAmount');
+    expect(legacy).toContain('window.TBKpiProjectionRules?.tripForecastEntries');
     expect(legacy).toContain('window.TBKpiProjectionRules?.sumWalletsDisplay');
     expect(legacy).toContain('window.TBKpiProjectionRules?.resolveKpiRange');
     expect(legacy).toContain('window.TBKpiProjectionRules?.daysPill');

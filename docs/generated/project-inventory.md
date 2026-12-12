@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
 > Commit analysé : `74fabcc2316d7b1b22614134c56b31921ff51704`
-> Empreinte du snapshot : `addc228837677e32a49f8d2a23d33fee5d20f25485ef1ed44733cdec61c5a05b`
-> Généré le : `2026-12-12T06:40:58.419Z`
+> Empreinte du snapshot : `184d44c5dc012b90b08fe7c335ce4ffe58650b80611fc5b92b18b0eb0a532ab3`
+> Généré le : `2026-12-12T07:00:20.463Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,8 +17,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 77 |
-| Fichiers de tests | 267 |
-| Migrations Supabase | 192 |
+| Fichiers de tests | 269 |
+| Migrations Supabase | 193 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -443,6 +443,7 @@ Modules :
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
 - `tests/e2e/trip-payer-two-accounts.spec.js`
+- `tests/e2e/trip-settlement-forecast.spec.js`
 - `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
@@ -567,6 +568,7 @@ Modules :
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
 - `tests/e2e/trip-payer-two-accounts.spec.js`
+- `tests/e2e/trip-settlement-forecast.spec.js`
 - `tests/e2e/wallet-availability-order.spec.js`
 - `tests/e2e/wallet-currency-ui.spec.js`
 - `tests/e2e/wallet-journal.spec.js`
@@ -614,6 +616,7 @@ Modules :
 - `tests/features/kpi/kpiHealthRules.test.js`
 - `tests/features/kpi/kpiProjectionRules.test.js`
 - `tests/features/kpi/kpiView.test.js`
+- `tests/features/kpi/tripForecastEntries.test.js`
 - `tests/features/nutrition/nutritionStore.test.js`
 - `tests/features/nutrition/nutritionView.test.js`
 - `tests/features/portfolio/liquidation.test.js`
@@ -935,6 +938,7 @@ Modules :
 - `supabase/migrations/20261206060000_trip_pilot_notices.sql`
 - `supabase/migrations/20261206061500_trip_own_display_name.sql`
 - `supabase/migrations/20261208210000_budget_period_auto_renewal.sql`
+- `supabase/migrations/20261212065100_trip_expected_settlement_date.sql`
 
 ## Android et budgets de modules
 

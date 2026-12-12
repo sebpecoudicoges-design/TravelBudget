@@ -16,8 +16,6 @@ import {
   signPillClass,
   sumRemainingDailyBudget,
   sumWalletsDisplay,
-  tripNetBalancesAmount,
-  tripNetRowInRange,
 } from '../../../src/features/kpi/kpiProjectionRules.js';
 
 describe('KPI projection rules', () => {
@@ -72,12 +70,6 @@ describe('KPI projection rules', () => {
   it('filters date ranges and trip net rows by linked period', () => {
     expect(datesOverlap('2026-07-01', '2026-07-05', '2026-07-05', '2026-07-08')).toBe(true);
     expect(datesOverlap('2026-07-01', '2026-07-04', '2026-07-05', '2026-07-08')).toBe(false);
-    expect(tripNetRowInRange(
-      { period_id: 'p1' },
-      '2026-07-20',
-      '2026-07-25',
-      [{ id: 'p1', start: '2026-07-01', end: '2026-07-10' }],
-    )).toBe(false);
   });
 
   it('builds grouped pending projection items from transactions and trip balances', () => {
@@ -88,10 +80,9 @@ describe('KPI projection rules', () => {
         { type: 'income', label: 'Salaire', amount: 100, currency: 'EUR', dateStart: '2026-07-05' },
         { type: 'expense', label: 'Hors plage', amount: 99, currency: 'EUR', dateStart: '2026-08-01' },
       ],
-      tripRows: [
-        { tripId: 't1', tripName: 'Weekend', net: -35, currency: 'EUR', periodId: 'p1' },
+      datedTripEntries: [
+        { id: 't1', label: 'Weekend', value: -35, currency: 'EUR', date: '2026-07-08' },
       ],
-      periods: [{ id: 'p1', start: '2026-07-01', end: '2026-07-31' }],
       rangeStartISO: '2026-07-01',
       rangeEndISO: '2026-07-10',
       displayDateISO: '2026-07-05',
@@ -104,7 +95,7 @@ describe('KPI projection rules', () => {
     expect(items).toHaveLength(3);
     expect(items.find((item) => item.label === 'A payer')).toMatchObject({ value: -20, count: 2 });
     expect(items.find((item) => item.label === 'Salaire')).toMatchObject({ value: 100, kind: 'receive' });
-    expect(items.find((item) => item.label === 'Weekend')).toMatchObject({ value: -35, source: 'À payer Trip' });
+    expect(items.find((item) => item.label === 'Weekend')).toMatchObject({ value: -35, source: 'Partage à payer' });
     expect(pendingAmountText(-1234, 'AUD')).toMatch(/- .*AUD/);
   });
 
@@ -135,7 +126,7 @@ describe('KPI projection rules', () => {
     expect(net).toBe(80);
   });
 
-  it('computes wallet display totals and trip net balances without global state', () => {
+  it('computes wallet display totals without global state', () => {
     expect(sumWalletsDisplay({
       wallets: [
         { id: 'w1', balance: 10, currency: 'EUR' },
@@ -147,22 +138,7 @@ describe('KPI projection rules', () => {
       amountToDisplayForDate: (amount, currency) => (currency === 'AUD' ? amount / 2 : amount),
     })).toBe(22.5);
 
-    expect(tripNetBalancesAmount({
-      rows: [
-        { tripId: 't1', tripName: 'Trip 1', net: 30, currency: 'EUR', periodId: 'p1' },
-        { tripId: 't1', tripName: 'Trip 1', net: -5, currency: 'EUR', periodId: 'p1' },
-        { tripId: 't2', tripName: 'Trip 2', net: 9, currency: 'AUD', periodId: 'p2' },
-        { tripId: 't3', tripName: 'Old', net: 100, currency: 'EUR', periodId: 'old' },
-      ],
-      periods: [
-        { id: 'p1', start: '2026-07-01', end: '2026-07-31' },
-        { id: 'p2', start: '2026-07-01', end: '2026-07-31' },
-        { id: 'old', start: '2026-06-01', end: '2026-06-30' },
-      ],
-      rangeStartISO: '2026-07-01',
-      rangeEndISO: '2026-07-31',
-      convertAmount: (amount, currency) => (currency === 'AUD' ? amount / 3 : amount),
-    })).toBe(28);
+
   });
 
   it('classifies cash and sign pills without reading global state', () => {

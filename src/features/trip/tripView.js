@@ -29,6 +29,7 @@ export function renderTripManagementCard({
   canWrite = false,
   isMobile = false,
   selfRenameMemberId = null,
+  forecastHTML = "",
   labels = {},
   escapeHTML = fallbackEscape,
 }) {
@@ -117,6 +118,8 @@ export function renderTripManagementCard({
                   : `<button class="btn" id="trip-close" type="button" ${canManageTrip ? '' : 'disabled'}>${escapeHTML(txt('closeInline', 'Clore / figer'))}</button>`}
               </div>
             </div>
+
+            ${forecastHTML}
 
             <h2 style="margin-top:14px;">${escapeHTML(txt('participants', 'Participants'))}</h2>
             <div class="row" style="margin-bottom:10px;">
@@ -296,7 +299,6 @@ export function renderTripLinkAuditCard({
 }
 
 export function renderTripShell({
-  globalNetHTML = '',
   pendingInvitesHTML = '',
   tripClosed = false,
   closedAt = '',
@@ -343,7 +345,6 @@ export function renderTripShell({
       : expenseFormHTML);
 
   return `
-      ${globalNetHTML}
       ${pendingInvitesHTML}
       ${closedHTML}
       <div class="grid">

@@ -128,7 +128,6 @@ describe('Trip view', () => {
 
   it('renders the main Trip shell from delegated HTML slots', () => {
     const html = renderTripShell({
-      globalNetHTML: '<section data-slot="global"></section>',
       pendingInvitesHTML: '<section data-slot="invites"></section>',
       tripClosed: true,
       closedAt: '2026-07-28T10:00:00Z',
@@ -156,7 +155,6 @@ describe('Trip view', () => {
       editExpenseModalHTML: '<template id="trip-expense-modal-template"></template>',
     });
 
-    expect(html).toContain('data-slot="global"');
     expect(html).toContain('&lt;Closed&gt;');
     expect(html).toContain('Frozen &lt;snapshot&gt; 2026-07-28');
     expect(html).toContain('id="trip-reopen"');

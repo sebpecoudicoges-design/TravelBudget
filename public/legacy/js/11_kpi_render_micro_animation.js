@@ -285,16 +285,33 @@ function netPendingEUR(rangeStartISO, rangeEndISO) {
   }) || 0;
 }
 
-function _kpiDatesOverlap(aStartISO, aEndISO, bStartISO, bEndISO) {
-  return window.TBKpiProjectionRules?.datesOverlap?.(aStartISO, aEndISO, bStartISO, bEndISO) ?? true;
-}
-
-function _kpiTripNetRowInRange(row, rangeStartISO, rangeEndISO) {
-  return window.TBKpiProjectionRules?.tripNetRowInRange?.(row, rangeStartISO, rangeEndISO, Array.isArray(state?.periods) ? state.periods : []) ?? true;
-}
-
 function fmtKPICompact(v) {
   return window.TBKpiProjectionRules?.fmtKpiCompact?.(v) ?? String(Math.round(Number(v) || 0));
+}
+
+function _kpiDatedTripEntries(rangeStartISO, rangeEndISO) {
+  const asOfISO = toLocalISODate(new Date());
+  return window.TBKpiProjectionRules?.tripForecastEntries?.({
+    rows: state.tripNetBalances,
+    asOfISO, startISO: rangeStartISO, endISO: rangeEndISO,
+    baseCurrency: state?.period?.baseCurrency || 'EUR',
+  }) || [];
+}
+
+function _kpiTripForecastFx(amount, from, to, dateISO) {
+  const currency = String(from || to).toUpperCase();
+  if (currency === to) return amount;
+  const segment = window.getBudgetSegmentForDate?.(dateISO);
+  const converted = window.fxConvert?.(amount, currency, to, segment ? window.fxRatesForSegment?.(segment) : undefined);
+  return Number.isFinite(converted) ? converted : null;
+}
+
+function _kpiDatedTripTotal(rows, currency) {
+  return rows.reduce((sum, row) => {
+    if (!row.date || sum === null) return sum;
+    const converted = _kpiTripForecastFx(row.value, row.currency, currency, row.date);
+    return converted === null ? null : sum + converted;
+  }, 0);
 }
 
 function projectedEndDisplayWithOptions(opts) {
@@ -348,26 +365,6 @@ const todayISO = (typeof window.getDisplayDateISO === "function") ? window.getDi
     }
     return a / r;
   }
-  function _tripNetBalancesEUR(dateISO, rangeStartISO, rangeEndISO) {
-    const rows = Array.isArray(state?.tripNetBalances) && state.tripNetBalances.length
-      ? state.tripNetBalances
-      : (Array.isArray(window.__tripState?.globalNetRows) ? window.__tripState.globalNetRows : []);
-    return window.TBKpiProjectionRules?.tripNetBalancesAmount?.({
-      rows,
-      periods: Array.isArray(state?.periods) ? state.periods : [],
-      rangeStartISO,
-      rangeEndISO,
-      baseCurrency: state?.period?.baseCurrency || "EUR",
-      convertAmount: (amount, currency) => {
-        if (String(currency || "EUR").toUpperCase() === "EUR") return Number(amount) || 0;
-        try {
-          if (typeof window.fxConvert === "function") return window.fxConvert(amount, currency, "EUR");
-        } catch (_) {}
-        return NaN;
-      },
-    }) || 0;
-  }
-
   let totalNowEUR = 0;
   for (const w of (state.wallets || [])) {
     const bal = (typeof window.tbGetWalletEffectiveBalance === "function")
@@ -399,7 +396,7 @@ try {
 } catch (_) {}
 
   const pendingEUR = includeUnpaid
-    ? ((Number(netPendingEUR(horizonStartISO, horizonEndISO)) || 0) + _tripNetBalancesEUR(todayISO, horizonStartISO, horizonEndISO))
+    ? (Number(netPendingEUR(horizonStartISO, horizonEndISO)) || 0)
     : 0;
 
   // Do not reserve cash already counted in the wallet or pending total.
@@ -699,26 +696,7 @@ function _pilotageInsights(scopeMeta) {
       pendingEUR = Number(netPendingEUR(anchorISO, endISO)) || 0;
     }
     if (includePending) {
-      const rows = Array.isArray(state?.tripNetBalances) && state.tripNetBalances.length
-        ? state.tripNetBalances
-        : (Array.isArray(window.__tripState?.globalNetRows) ? window.__tripState.globalNetRows : []);
-      pendingEUR += window.TBKpiProjectionRules?.tripNetBalancesAmount?.({
-        rows,
-        periods: Array.isArray(state?.periods) ? state.periods : [],
-        rangeStartISO: anchorISO,
-        rangeEndISO: endISO,
-        baseCurrency: state?.period?.baseCurrency || "EUR",
-        convertAmount: (amount, currency) => {
-          try {
-            if (typeof window.fxConvert === "function") {
-              const direct = window.fxConvert(amount, currency, "EUR");
-              if (direct !== null && Number.isFinite(direct)) return direct;
-              return window.fxConvert(amount, currency, "EUR", _pilotRatesForDate(anchorISO));
-            }
-          } catch (_) {}
-          return NaN;
-        },
-      }) || 0;
+      pendingEUR += _kpiDatedTripTotal(_kpiDatedTripEntries(anchorISO, endISO), "EUR") ?? 0;
     }
   } catch (_) {}
 
@@ -966,20 +944,6 @@ function renderKPI() {
     return null;
   }
 
-  function _tripNetBalancesPivot(dateISO, rangeStartISO, rangeEndISO) {
-    const rows = Array.isArray(state?.tripNetBalances) && state.tripNetBalances.length
-      ? state.tripNetBalances
-      : (Array.isArray(window.__tripState?.globalNetRows) ? window.__tripState.globalNetRows : []);
-    return window.TBKpiProjectionRules?.tripNetBalancesAmount?.({
-      rows,
-      periods: Array.isArray(state?.periods) ? state.periods : [],
-      rangeStartISO,
-      rangeEndISO,
-      baseCurrency: state?.period?.baseCurrency || "EUR",
-      convertAmount: (amount, currency) => _toPivotStrict(amount, currency, dateISO),
-    }) || 0;
-  }
-
   // Total wallets:
   // - primary value in account base currency (pivot)
   // - secondary value in the current display segment currency (display date segment)
@@ -1033,7 +997,6 @@ function renderKPI() {
   let pendingTransactionsEUR = 0;
   let pendingTripsDisplay = 0;
   let pendingDisplay = 0;
-  let totalDisplay = walletTotalEUR;
   let projEndEUR = 0;
   let projEndDisplay = 0;
   let pendingDetailHTML = "";
@@ -1074,14 +1037,10 @@ function renderKPI() {
     return window.TBKpiProjectionRules?.pendingAmountText?.(value, cur) || `${Math.round(Number(value) || 0)} ${cur || ""}`.trim();
   }
 
-  function _pendingProjectionItems(rangeStartISO, rangeEndISO) {
-    const tripRows = Array.isArray(state?.tripNetBalances) && state.tripNetBalances.length
-      ? state.tripNetBalances
-      : (Array.isArray(window.__tripState?.globalNetRows) ? window.__tripState.globalNetRows : []);
+  function _pendingProjectionItems(rangeStartISO, rangeEndISO, datedTripEntries) {
     return window.TBKpiProjectionRules?.pendingProjectionItems?.({
       transactions: state.transactions || [],
-      tripRows,
-      periods: state.periods || [],
+      datedTripEntries,
       rangeStartISO,
       rangeEndISO,
       displayDateISO,
@@ -1089,7 +1048,7 @@ function renderKPI() {
       lang: _lang,
       isPendingTransaction: _kpiIsCashPendingProjectionTx,
       toPivot: _toPivot,
-      toPivotStrict: _toPivotStrict,
+      toPivotStrict: (amount, currency, dateISO) => _kpiTripForecastFx(amount, currency, displayCurPivot, dateISO),
       normalizeText: _kpiNormText,
     }) || [];
   }
@@ -1097,13 +1056,13 @@ function renderKPI() {
   const _pendingRangeStartISO = String(_rrPilot.startISO || displayDateISO).slice(0, 10);
   const _pendingRangeEndISO = String(_rrPilot.endISO || _kpiHorizonEndISO || displayDateISO).slice(0, 10);
   pendingTransactionsEUR = includeUnpaid ? (Number(netPendingEUR(_pendingRangeStartISO, _pendingRangeEndISO)) || 0) : 0;
-  pendingTripsDisplay = includeUnpaid ? _tripNetBalancesPivot(displayDateISO, _pendingRangeStartISO, _pendingRangeEndISO) : 0;
-  pendingDisplay = includeUnpaid ? (_toPivot(pendingTransactionsEUR, "EUR", displayDateISO) + pendingTripsDisplay) : 0;
-  totalDisplay = walletTotalEUR + (includeUnpaid ? pendingDisplay : 0);
+  const datedTripEntries = includeUnpaid ? _kpiDatedTripEntries(_pendingRangeStartISO, _pendingRangeEndISO) : [];
+  pendingTripsDisplay = _kpiDatedTripTotal(datedTripEntries, displayCurPivot);
+  pendingDisplay = pendingTripsDisplay === null ? null : _toPivot(pendingTransactionsEUR, "EUR", displayDateISO) + pendingTripsDisplay;
   projEndEUR = projectedEndDisplayWithOptions({ includeUnpaid, scope: kpiScope, rangeStartISO: _pendingRangeStartISO, rangeEndISO: _pendingRangeEndISO });
-  projEndDisplay = _toPivot(projEndEUR, "EUR", displayDateISO);
+  projEndDisplay = pendingTripsDisplay === null ? null : _toPivot(projEndEUR, "EUR", displayDateISO) + pendingTripsDisplay;
   if (includeUnpaid) {
-    const items = _pendingProjectionItems(_pendingRangeStartISO, _pendingRangeEndISO);
+    const items = _pendingProjectionItems(_pendingRangeStartISO, _pendingRangeEndISO, datedTripEntries);
     const empty = _lang === "en" ? "No receivable/payable item in this range." : "Aucun élément à recevoir / à payer dans cette plage.";
     const detailLabel = _lang === "en" ? "Details" : "Détail";
     const rangeLabel = `${_pendingRangeStartISO} → ${_pendingRangeEndISO}`;
@@ -1116,6 +1075,8 @@ function renderKPI() {
       moreLabel: _lang === "en" ? "more" : "autre(s)",
       currency: displayCurPivot,
       amountText: _pendingAmountText,
+      undatedLabel: _lang === 'en' ? 'No due date · not in forecast' : _lang === 'es' ? 'Sin vencimiento · fuera de la previsión' : 'Sans échéance · hors prévision',
+      locale: _lang,
       esc: escapeHTML,
     }) || "";
   }
@@ -1212,7 +1173,7 @@ const driver = _lang === "en" ? "Expenses" : "Dépenses";
     healthLabel: _lang === "en" ? "Daily health" : _lang === "es" ? "Salud del día" : "Suivi du jour",
     translateHealth: _lang === "en" ? _translateKpiHealthToEnglish : undefined,
     pendingToggle: {
-      card: { id: "projection", title: _lang === "en" ? "Wallet total at period end" : "Total wallets fin de période", valueHtml: `${escapeHTML(fmtKPICompact(projEndDisplay))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: escapeHTML(T("kpi.projection")) },
+      card: { id: "projection", title: _lang === "en" ? "Wallet total at period end" : "Total wallets fin de période", valueHtml: `${escapeHTML(projEndDisplay === null ? '—' : fmtKPICompact(projEndDisplay))} <span class="muted kpi-mini-unit">${escapeHTML(displayCurPivot)}</span>`, footerHtml: escapeHTML(T("kpi.projection")) },
       toggle: {
         includeUnpaid,
         label: T("kpi.include_pending"),

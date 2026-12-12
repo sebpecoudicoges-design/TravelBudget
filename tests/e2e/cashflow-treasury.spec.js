@@ -124,6 +124,9 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
     await target.screenshot({ path: testInfo.outputPath(`cible-${width}-${theme}-${lang}.png`) });
     expect(await page.evaluate(() => window.state.budgetSegments[0].dailyBudgetBase)).toBe(25);
     if (lang === 'fr') {
+      await date.fill('2026-10-27');
+      await expect(target.locator('li')).toContainText('≈');
+      await expect(target.locator('li')).toContainText('Polynésie française');
       await page.evaluate(async () => {
         window.state.transactions[0].amount = 5000;
         await window.renderCashflowChart();

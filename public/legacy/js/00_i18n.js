@@ -952,7 +952,13 @@
       "transactions.safe.trip_delete_blocked": "Suppression bloquee : cette transaction est liee a une depense Partage. Supprime d'abord la depense depuis l'onglet Trip.",
 
       // Trip / Split
-      "trip.title": "Partage",
+      "trip.settlement_forecast_label": "Date de règlement prévue (facultative)",
+    "trip.settlement_forecast_hint": "Pour la prévision uniquement. Laisse vide si la date est inconnue.",
+    "trip.settlement_forecast_undated": "Sans échéance",
+    "trip.settlement_forecast_save": "Enregistrer la date",
+    "trip.settlement_forecast_saved": "Date de règlement enregistrée.",
+    "trip.settlement_forecast_save_error": "Impossible d’enregistrer la date de règlement.",
+    "trip.title": "Partage",
       "trip.match.title": "Transaction similaire trouvee",
       "trip.match.body": "Tu peux lier la depense Trip a une transaction Budget existante pour eviter un doublon, ou creer une nouvelle transaction.",
       "trip.match.recommended": "Recommande si cette transaction correspond au paiement deja saisi.",

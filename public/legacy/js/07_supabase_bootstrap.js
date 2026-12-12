@@ -1212,13 +1212,16 @@ const txPromise = (earlyTxPromise && String(storedActiveTravelId || "") === Stri
       try {
         const tripIds = Array.from(new Set(out.map((x) => String(x?.trip_id || "")).filter(Boolean)));
         if (tripIds.length) {
-          const { data: groupRows, error: groupErr } = await sb
-            .from(TB_CONST.TABLES.trip_groups)
-            .select("id,period_id")
-            .in("id", tripIds);
+          const meta = (columns) => sb.from(TB_CONST.TABLES.trip_groups).select(columns).in("id", tripIds);
+          let { data: groupRows, error: groupErr } = await meta("id,period_id,expected_settlement_date");
+          if (groupErr?.code === "42703") ({ data: groupRows, error: groupErr } = await meta("id,period_id"));
           if (groupErr) throw groupErr;
-          const periodByTripId = new Map((groupRows || []).map((x) => [String(x.id || ""), x.period_id || null]));
-          out.forEach((x) => { x.period_id = periodByTripId.get(String(x?.trip_id || "")) || null; });
+          const byTrip = new Map((groupRows || []).map((group) => [String(group.id), group]));
+          for (const row of out) {
+            const group = byTrip.get(String(row.trip_id));
+            row.period_id = group?.period_id || null;
+            row.expected_settlement_date = group?.expected_settlement_date || null;
+          }
         }
       } catch (metaErr) {
         console.warn("[trip_groups] metadata for net balances failed (ignored)", metaErr?.message || metaErr);
@@ -1465,6 +1468,7 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
         tripId: x.trip_id || null,
         tripName: x.trip_name || "",
         periodId: x.period_id || null,
+        expectedSettlementDate: x.expected_settlement_date || null,
         currency: String(x.currency || state?.period?.baseCurrency || "EUR").toUpperCase(),
         paid: Number(x.paid || 0),
       owed: Number(x.owed || 0),

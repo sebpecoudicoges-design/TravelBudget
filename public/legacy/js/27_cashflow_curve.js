@@ -430,6 +430,10 @@ function getKpiScope() {
     }
     const walletId = t => String(t.walletId ?? t.wallet_id ?? '');
     const paid = t => (t.payNow ?? t.pay_now) !== false;
+    // An estimated fee records the cost of a transfer for the budget, not a bill to pay.
+    // An actually posted bank fee is still included in the historical balance.
+    const estimatedTransferFee = t => String(t.type || '').toLowerCase() === 'expense'
+      && Boolean(transferId(t)) && /frais estim|estimated fee/i.test(String(t.label || ''));
     for (const t of txs) {
       const type = String(t.type || '').toLowerCase(), internal = shouldHideFromBudgetViews(t);
       if (type !== 'expense' && type !== 'income') continue;
@@ -461,7 +465,7 @@ function getKpiScope() {
         // The established real curve must be identical, including legacy timestamp treatment.
         if (internal || (Number.isFinite(history.snapshot) && Number.isFinite(paidAt) && paidAt < history.snapshot)) continue;
         if (day <= todayISO) add(history.moves, day, toRenderForDate(amount, t.currency, day, target));
-      } else if (!internal && (t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
+      } else if (!internal && !estimatedTransferFee(t) && (t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
                  (type === 'expense' ? includePendingExpenses : includePendingIncomes)) {
         const first = range.start < start && start <= today ? start : range.start;
         const last = range.end > end ? end : range.end;
@@ -482,6 +486,17 @@ function getKpiScope() {
             pendingWeight.set(t, Math.min(1, (scheduled / count) / futureWeight));
           }
         }
+      }
+    }
+    const includeTripForecast = typeof localStorage !== 'undefined'
+      && localStorage.getItem('travelbudget_kpi_projection_include_unpaid_v1') === '1';
+    if (includeTripForecast) {
+      const trips = window.TBKpiProjectionRules?.tripForecastEntries?.({
+        rows: state.tripNetBalances, asOfISO: todayISO, startISO: iso(start), endISO: iso(end),
+        baseCurrency: state.period?.baseCurrency || 'EUR',
+      }) || [];
+      for (const trip of trips) if (trip.date) {
+        add(pendingByDay, trip.date, toRenderForDate(trip.value, trip.currency, trip.date, target));
       }
     }
     const past = new Map(), estimatedPast = new Map();
@@ -708,7 +723,9 @@ function getKpiScope() {
         previous.end = days[i];
         previous.target = Math.min(previous.target, target);
         previous.targetMax = Math.max(previous.targetMax, target);
-      } else groups.push({ start: days[i], end: days[i], budget, target, targetMax: target, ...meta });
+        previous.targetCents += Math.round(target * 100);
+        previous.dayCount++;
+      } else groups.push({ start: days[i], end: days[i], budget, target, targetMax: target, targetCents: Math.round(target * 100), dayCount: 1, ...meta });
     }
     return { gap, groups, reason, remaining };
   }
@@ -740,7 +757,7 @@ function getKpiScope() {
   async function renderCashflowChart() {
     const T = window.tbT;
     // keep in sync with existing navigation
-    if (typeof window.activeView !== "undefined" && window.activeView !== "dashboard") return;
+    if (window.activeView && window.activeView !== "dashboard") { _renderDeferred = true; return; }
     // Load category filter from localStorage (idempotent)
     if (!renderCashflowChart.__catsLoaded) {
       loadExcludedCats();
@@ -863,7 +880,7 @@ function getKpiScope() {
       return `${cutoff}${shortfall}<ul>${result.groups.map(g => {
         const country = g.countryName || (/^[A-Z]{2}$/i.test(g.countryCode) ? countryDisplay?.of(g.countryCode.toUpperCase()) : '');
         const caption = [shortDate.formatRange(g.start, g.end), g.label, country].filter(Boolean).join(' · ');
-        const target = g.target === g.targetMax ? format(g.target) : `${format(g.target)} – ${format(g.targetMax)}`;
+        const target = g.target === g.targetMax ? format(g.target) : `≈ ${format(g.targetCents / g.dayCount / 100)}`;
         return `<li><div><b>${escapeHTML(caption)}</b><small>${escapeHTML(targetText('original'))} · ${escapeHTML(format(g.budget))}</small></div>
           <div><b>${escapeHTML(target)}</b><small>${escapeHTML(targetText(insufficient ? 'minimum' : 'daily'))}</small></div></li>`;
       }).join('')}</ul>`;

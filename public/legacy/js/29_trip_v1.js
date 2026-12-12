@@ -23,60 +23,6 @@
     return Array.from(rng.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2, "0")).join("");
   }
 
-  async function _createInviteLink(tripId, role, inviteeName, inviteeEmail) {
-  // role: 'member' | 'viewer'
-  const token = _newTripInviteToken();
-  const expiresAt = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(); // 14 days
-  const createdBy = await _ensureSession();
-
-  // Create (optional) placeholder member for this invite, to keep a stable "who is who" mapping.
-  let memberId = null;
-  const email = String(inviteeEmail || "").trim() || null;
-  try {
-    const name = String(inviteeName || "").trim() || "Invité";
-
-    const memberPayload = {
-      trip_id: tripId,
-      name,
-      is_me: false,
-      auth_user_id: null,
-      user_id: createdBy,
-    };
-
-    if (email) memberPayload.email = email;
-
-    const { data: mData, error: mErr } = await sb
-      .from(TB_CONST.TABLES.trip_members)
-      .insert([memberPayload])
-      .select("id")
-      .single();
-
-    if (mErr) throw mErr;
-    memberId = mData?.id || null;
-    if (email && !memberId) throw new Error("Le destinataire n’a pas pu être associé.");
-  } catch (e) {
-    if (email) throw e;
-    console.warn("[Trip] placeholder member creation failed (non-blocking):", e);
-    memberId = null;
-  }
-
-  const payload = {
-    token,
-    trip_id: tripId,
-    role: role || "member",
-    created_by: createdBy,
-    expires_at: expiresAt,
-  };
-  if (memberId) payload.member_id = memberId;
-
-  const { error } = await sb.from(TB_CONST.TABLES.trip_invites).insert(payload);
-  if (error) throw error;
-
-  const base = window.location.origin + window.location.pathname;
-  const url = base + "#trip&invite=" + encodeURIComponent(token);
-  return url;
-}
-
   function _isTripEmail(value) {
     const email = String(value || "").trim();
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -565,7 +511,9 @@ async function _copyToClipboard(text) {
   function _syncTripStateToAppState(reason) {
     try {
       if (!window.state) return;
-      Object.assign(state, tripStore.appSnapshot());
+      const { tripNetBalances, ...snapshot } = tripStore.appSnapshot();
+      Object.assign(state, snapshot);
+      if (reason === "trip:list" || reason === "trip:net_balances") state.tripNetBalances = tripNetBalances;
       if (typeof window.tbSaveOfflineSnapshot === "function") window.tbSaveOfflineSnapshot(reason || "trip");
     } catch (_) {}
   }
@@ -891,12 +839,6 @@ function _normalizeCurrency(cur) {
     if (core?.normalizeTripEntryKind) return core.normalizeTripEntryKind(kind);
     const value = String(kind || "").trim().toLowerCase();
     return value === "income" || value === "revenue" || value === "entry" ? "income" : "expense";
-  }
-
-  function _tripEntrySign(kind) {
-    const core = window.Core?.tripRules;
-    if (core?.tripEntrySign) return core.tripEntrySign(kind);
-    return _normalizeTripEntryKind(kind) === "income" ? -1 : 1;
   }
 
   function _normalizeTripIncomeSource(source) {
@@ -1527,22 +1469,29 @@ async function _linkCreatedShareTransaction({ tx, expenseId, memberId, date, tar
 
     tripState.trips = data || [];
 
-    // Global net balances (per trip & currency) for current user (optional view)
+    await _loadTripGlobalNetRows();
+    _resolveActiveTripId();
+    tripState._tripsLoaded = true;
+    _syncTripStateToAppState("trip:list");
+  }
+
+  async function _loadTripGlobalNetRows() {
+    // Do not overwrite offline app state with an empty response.
+    if (await _tripShouldUseOfflineMode("trip:loadNetBalances")) return;
     try {
       const { data: netRows, error: netErr } = await sb
         .from(TB_CONST.TABLES.v_trip_user_net_balances)
         .select("*");
-      if (!netErr) tripState.globalNetRows = netRows || [];
+      if (netErr) throw netErr;
+      const groupById = new Map(tripState.trips.map(group => [String(group.id), group]));
+      tripState.globalNetRows = (netRows || []).map(row => ({
+        ...row,
+        period_id: groupById.get(String(row.trip_id))?.period_id || null,
+        expected_settlement_date: groupById.get(String(row.trip_id))?.expected_settlement_date || null,
+      }));
     } catch (e) {
-      tripState.globalNetRows = [];
+      console.warn("[Trip] outstanding balances unavailable", e?.message || e);
     }
-
-
-
-    _resolveActiveTripId();
-
-    tripState._tripsLoaded = true;
-    _syncTripStateToAppState("trip:list");
   }
 
   async function _auditTripTransactionLinks(uid) {
@@ -2638,7 +2587,8 @@ async function _persistSettlement(wallet = null) {
       if (typeof window.tbAfterMutationRefresh === 'function') {
         await window.tbAfterMutationRefresh('trip:settlement', { trip: true });
       } else if (typeof window.__tripRefresh === 'function') {
-        await window.__tripRefresh({ activeOnly: true });
+        await window.__tripRefresh({ activeOnly: true, refreshNet: true });
+        window.tbRequestRenderAll?.("trip:settlement");
       }
     } catch (error) {
       console.warn('[Trip] settlement saved; refresh failed', error);
@@ -3895,7 +3845,6 @@ async function _persistSettlementWithWallet(wallet) {
 
     
 
-    const globalNetHTML = "";// removed: global net to avoid confusion
     const pendingInvitesHTML = _pendingTripInvitesHTML(tripState.pendingInvites || []);
 
     const liveBalancesByCurRaw = _computeBalances();
@@ -4136,6 +4085,9 @@ return `
       canWrite,
       isMobile: isTripMobileApp,
       selfRenameMemberId: _ownTripNameMember()?.id,
+      forecastHTML: window.TBKpiView?.renderTripSettlementForecast?.({
+        trip, canEdit: !!sbUser?.id && trip?.user_id === sbUser.id, t: _tripT, escapeHTML,
+      }),
       labels: {
         me: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "me" : "moi",
         mePill: (typeof window.tbGetLang === 'function' && window.tbGetLang() === 'en') ? "Me" : "Moi",
@@ -4166,7 +4118,6 @@ return `
     }) || "";
 
     root.innerHTML = window.UI?.tripView?.renderTripShell?.({
-      globalNetHTML,
       pendingInvitesHTML,
       tripClosed,
       closedAt: closedDate,
@@ -4330,6 +4281,37 @@ return `
         }
       };
     }
+
+    const forecastForm = _el("trip-settlement-forecast-form");
+    if (forecastForm) forecastForm.onsubmit = async event => {
+      event.preventDefault();
+      const dueDate = _el("trip-settlement-forecast-date").value || null;
+      const button = forecastForm.querySelector("button");
+      const uid = sbUser?.id;
+      if (button.disabled || !uid || trip?.user_id !== uid) return;
+      if (dueDate && !window.TBKpiProjectionRules?.normalizeTripSettlementDate(dueDate)) return;
+      button.disabled = true;
+      try {
+        if (await _tripShouldUseOfflineMode("trip:settlementForecast") || sbUser?.id !== uid) throw new Error();
+        const { data, error } = await sb.from(TB_CONST.TABLES.trip_groups)
+          .update({ expected_settlement_date: dueDate })
+          .eq("id", trip.id).eq("user_id", uid).select("expected_settlement_date").single();
+        if (error || !data || data.expected_settlement_date !== dueDate) throw new Error();
+        if (sbUser?.id !== uid) return;
+        trip.expected_settlement_date = dueDate;
+        for (const row of [...tripState.globalNetRows, ...(state.tripNetBalances || [])]) {
+          if ((row.trip_id || row.tripId) === trip.id) row.expectedSettlementDate = row.expected_settlement_date = dueDate;
+        }
+        _syncTripStateToAppState("trip:settlement_forecast");
+        toastOk(_tripT("trip.settlement_forecast_saved"));
+        window.renderKPI?.();
+        window.tbRequestCashflowCurveRender?.();
+      } catch (_) {
+        toastWarn(_tripT("trip.settlement_forecast_save_error"));
+      } finally {
+        button.disabled = false;
+      }
+    };
 
     const btnDel = _el("trip-delete");
     if (btnDel) {
@@ -5162,6 +5144,10 @@ Cette suppression retirera aussi les liens budget/wallet associés.`
     if (tripState.activeTripId) _setActiveTripId(tripState.activeTripId);
     await _refreshTripInviteNotification();
     await _loadActiveData();
+    if (o.refreshNet && o.activeOnly && !needTrips) {
+      await _loadTripGlobalNetRows();
+      _syncTripStateToAppState("trip:net_balances");
+    }
     await _renderUI();
     if (pendingOwnNamePrompt && pendingOwnNamePrompt.uid !== sbUser?.id) pendingOwnNamePrompt = null;
     if (pendingOwnNamePrompt?.tripId === tripState.activeTripId && _ownTripNameMember()) {

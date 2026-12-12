@@ -36,19 +36,6 @@ export function datesOverlap(aStartISO, aEndISO, bStartISO, bEndISO) {
   return !(ae < bs || as > be);
 }
 
-export function tripNetRowInRange(row, rangeStartISO, rangeEndISO, periods = []) {
-  const periodId = String(row?.periodId || row?.period_id || '');
-  if (!periodId) return true;
-  const period = (Array.isArray(periods) ? periods : []).find((item) => String(item?.id || '') === periodId);
-  if (!period) return true;
-  return datesOverlap(
-    period.start || period.start_date,
-    period.end || period.end_date,
-    rangeStartISO,
-    rangeEndISO,
-  );
-}
-
 export function pendingTxOverlaps(tx, rangeStartISO, rangeEndISO) {
   const start = String(tx?.dateStart || tx?.date_start || tx?.date || '').slice(0, 10);
   const end = String(tx?.dateEnd || tx?.date_end || start || '').slice(0, 10);
@@ -119,31 +106,34 @@ export function netPendingAmount({
   return net;
 }
 
-export function tripNetBalancesAmount({
-  rows = [],
-  periods = [],
-  rangeStartISO = '',
-  rangeEndISO = '',
-  baseCurrency = 'EUR',
-  convertAmount = (amount) => Number(amount) || 0,
-  minAbs = 1,
-} = {}) {
-  const byTrip = new Map();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const net = Number(row?.net || 0);
-    if (!Number.isFinite(net) || Math.abs(net) < 0.000001) continue;
-    if (!tripNetRowInRange(row, rangeStartISO, rangeEndISO, periods)) continue;
-    const currency = String(row?.currency || baseCurrency || 'EUR').toUpperCase();
-    const converted = convertAmount(net, currency, rangeStartISO);
-    if (!Number.isFinite(Number(converted))) continue;
-    const key = String(row?.tripId || row?.trip_id || row?.tripName || row?.trip_name || 'trip');
-    byTrip.set(key, (byTrip.get(key) || 0) + (Number(converted) || 0));
-  }
-  let total = 0;
-  for (const value of byTrip.values()) {
-    if (Math.abs(Number(value) || 0) >= minAbs) total += value;
-  }
-  return total;
+export function normalizeTripSettlementDate(value) {
+  const day = String(value ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000')) return '';
+  const date = new Date(day + 'T00:00:00Z');
+  return !Number.isNaN(+date) && date.toISOString().slice(0, 10) === day ? day : '';
+}
+
+// Use the signed, outstanding net, already reduced by completed settlement events.
+export function tripForecastEntries({ rows = [], asOfISO = '', startISO = '', endISO = '', baseCurrency = 'EUR' } = {}) {
+  const firstFutureDay = addDaysISO(normalizeTripSettlementDate(asOfISO), 1);
+  if (!firstFutureDay) return [];
+  return (Array.isArray(rows) ? rows : []).flatMap(row => {
+    const value = Number(row?.net);
+    if (!Number.isFinite(value) || Math.abs(value) < .000001) return [];
+    const dueDate = normalizeTripSettlementDate(row.expectedSettlementDate ?? row.expected_settlement_date);
+    // When the stated day has passed, roll the still-open balance to the first forecast day,
+    // without moving today's actual wallet balance.
+    const date = dueDate ? (dueDate < firstFutureDay ? firstFutureDay : dueDate) : '';
+    if (date && ((startISO && date < startISO) || (endISO && date > endISO))) return [];
+    return [{
+      id: String(row.tripId ?? row.trip_id ?? ''),
+      label: String(row.tripName ?? row.trip_name ?? 'Partage'),
+      value,
+      currency: String(row.currency || baseCurrency).toUpperCase(),
+      date,
+      dueDate,
+    }];
+  });
 }
 
 export function sumWalletsDisplay({
@@ -250,12 +240,10 @@ export function signPillClass(value, dailyBudgetBase = 1) {
 
 export function pendingProjectionItems({
   transactions = [],
-  tripRows = [],
-  periods = [],
+  datedTripEntries = [],
   rangeStartISO = '',
   rangeEndISO = '',
   displayDateISO = '',
-  baseCurrency = 'EUR',
   lang = 'fr',
   isPendingTransaction = () => false,
   toPivot = (amount) => Number(amount) || 0,
@@ -279,32 +267,34 @@ export function pendingProjectionItems({
     });
   }
 
-  const byTrip = new Map();
-  for (const row of Array.isArray(tripRows) ? tripRows : []) {
-    const net = Number(row?.net || 0);
-    if (!Number.isFinite(net) || Math.abs(net) < 0.000001) continue;
-    if (!tripNetRowInRange(row, rangeStartISO, rangeEndISO, periods)) continue;
-    const value = toPivotStrict(net, row?.currency || baseCurrency || 'EUR', rangeStartISO || displayDateISO);
-    if (value === null || !Number.isFinite(Number(value))) continue;
-    const tripName = String(row?.tripName || row?.trip_name || 'Trip');
-    const key = String(row?.tripId || row?.trip_id || tripName);
-    const previous = byTrip.get(key) || { label: tripName, value: 0 };
-    previous.value += Number(value) || 0;
-    byTrip.set(key, previous);
+  if (Array.isArray(datedTripEntries)) {
+    const byTripAndDate = new Map();
+    for (const row of datedTripEntries) {
+      const value = toPivotStrict(row.value, row.currency, row.date || displayDateISO);
+      if (!Number.isFinite(value)) continue;
+      const key = JSON.stringify([row.id || row.label, row.dueDate]);
+      const item = byTripAndDate.get(key) || { ...row, value: 0 };
+      item.value += value;
+      byTripAndDate.set(key, item);
+    }
+    const inSpanish = String(lang).toLowerCase() === 'es';
+    for (const item of byTripAndDate.values()) {
+      if (Math.abs(item.value) < .005) continue;
+      items.push({
+        kind: item.value >= 0 ? 'receive' : 'pay',
+        source: item.value >= 0 ? (isEn ? 'Split receivable' : inSpanish ? 'Reparto por cobrar' : 'Partage à recevoir')
+          : (isEn ? 'Split payable' : inSpanish ? 'Reparto por pagar' : 'Partage à payer'),
+        label: item.label,
+        value: item.value,
+        dateISO: item.date || '',
+        undated: !item.date,
+        tripId: item.id,
+      });
+    }
   }
-  for (const item of byTrip.values()) {
-    if (Math.abs(Number(item.value) || 0) < 1) continue;
-    items.push({
-      kind: item.value >= 0 ? 'receive' : 'pay',
-      source: item.value >= 0 ? (isEn ? 'Trip receivable' : 'À recevoir Trip') : (isEn ? 'Trip payable' : 'À payer Trip'),
-      label: item.label,
-      value: item.value,
-    });
-  }
-
   const grouped = new Map();
   for (const item of items) {
-    const key = [item.kind, normalizeText(item.source), normalizeText(item.label)].join('|');
+    const key = [item.kind, normalizeText(item.source), normalizeText(item.label), item.dateISO, item.undated, item.tripId].join('|');
     const previous = grouped.get(key);
     if (previous) {
       previous.value += Number(item.value || 0);
@@ -314,6 +304,6 @@ export function pendingProjectionItems({
     }
   }
   return Array.from(grouped.values())
-    .filter((item) => Math.abs(Number(item.value || 0)) >= 1)
+    .filter((item) => Math.abs(Number(item.value || 0)) >= (item.tripId ? .005 : 1))
     .sort((a, b) => Math.abs(Number(b.value || 0)) - Math.abs(Number(a.value || 0)));
 }

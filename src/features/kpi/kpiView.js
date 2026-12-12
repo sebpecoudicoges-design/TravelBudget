@@ -181,6 +181,18 @@ export function renderKpiTodayDetails({
   }).join('<br>')}</div>`;
 }
 
+export function renderTripSettlementForecast({ trip, canEdit, t, escapeHTML = defaultEsc }) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(trip?.expected_settlement_date || '') ? trip.expected_settlement_date : '';
+  return !trip ? '' : canEdit && Object.hasOwn(trip, 'expected_settlement_date')
+              ? `<form id="trip-settlement-forecast-form" class="row tb-trip-settlement-forecast">
+                  <div class="field"><label for="trip-settlement-forecast-date">${escapeHTML(t('trip.settlement_forecast_label'))}</label>
+                    <input type="date" id="trip-settlement-forecast-date" value="${escapeHTML(date)}" max="9999-12-31" aria-describedby="trip-forecast-hint">
+                    <small id="trip-forecast-hint" class="muted">${escapeHTML(t('trip.settlement_forecast_hint'))}</small></div>
+                  <button type="submit" class="btn">${escapeHTML(t('trip.settlement_forecast_save'))}</button>
+                </form>`
+              : `<p class="muted tb-trip-settlement-forecast">${escapeHTML(t('trip.settlement_forecast_label'))} : <strong>${date ? `<time datetime="${escapeHTML(date)}">${escapeHTML(date.split("-").reverse().join("/"))}</time>` : escapeHTML(t('trip.settlement_forecast_undated'))}</strong></p>`;
+}
+
 export function renderKpiPendingDetail({
   items = [],
   max = 8,
@@ -188,6 +200,8 @@ export function renderKpiPendingDetail({
   detailLabel = 'Detail',
   emptyLabel = 'Aucun element',
   moreLabel = 'autre(s)',
+  undatedLabel = 'Sans échéance · hors prévision',
+  locale = 'fr',
   currency = '',
   amountText,
   esc = defaultEsc,
@@ -195,16 +209,23 @@ export function renderKpiPendingDetail({
   const safe = typeof esc === 'function' ? esc : defaultEsc;
   const list = Array.isArray(items) ? items : [];
   const limit = Math.max(0, Number(max) || 0);
-  const shown = list.slice(0, limit);
-  const more = Math.max(0, list.length - shown.length);
+  const dated = list.filter(item => !item?.undated);
+  const undated = list.filter(item => item?.undated);
+  const shown = dated.slice(0, limit);
+  const more = Math.max(0, dated.length - shown.length);
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const formatAmount = typeof amountText === 'function'
     ? amountText
     : ((value, cur) => `${Math.round(Number(value) || 0)} ${cur || ''}`.trim());
 
-  return `<details class="kpi-pending-detail"><summary>${safe(detailLabel)} <span>${safe(rangeLabel)}</span></summary><div class="kpi-pending-pop">${shown.length ? shown.map((item) => {
-          const value = Number(item?.value) || 0;
-          return `<div class="kpi-pending-row"><span><strong>${safe(item?.source || '')}</strong><small>${safe(item?.label || '')}${Number(item?.count || 0) > 1 ? ` x${Number(item.count)}` : ''}</small></span><b class="${value >= 0 ? 'pos' : 'neg'}">${safe(formatAmount(value, currency))}</b></div>`;
-}).join('') : `<div class="muted" style="font-size:12px;">${safe(emptyLabel)}</div>`}${more > 0 ? `<div class="muted" style="font-size:12px;margin-top:6px;">+${more} ${safe(moreLabel)}</div>` : ''}</div></details>`;
+  const renderRow = (item) => {
+    const value = Number(item?.value) || 0;
+    const date = item?.dateISO ? new Date(item.dateISO + 'T00:00:00Z') : null;
+    const when = date && Number.isFinite(+date) ? `<small>${safe(dates.format(date))}</small>` : '';
+    return `<div class="kpi-pending-row"><span><strong>${safe(item?.source || '')}</strong><small>${safe(item?.label || '')}${Number(item?.count || 0) > 1 ? ` x${Number(item.count)}` : ''}</small>${when}</span><b class="${value >= 0 ? 'pos' : 'neg'}">${safe(formatAmount(value, currency))}</b></div>`;
+  };
+  const body = shown.map(renderRow).join('');
+  return `<details class="kpi-pending-detail"><summary>${safe(detailLabel)} <span>${safe(rangeLabel)}</span></summary><div class="kpi-pending-pop">${body || (!undated.length ? `<div class="muted">${safe(emptyLabel)}</div>` : '')}${more ? `<div class="muted">+${more} ${safe(moreLabel)}</div>` : ''}${undated.length ? `<div class="muted"><strong>${safe(undatedLabel)}</strong></div>${undated.map(renderRow).join('')}` : ''}</div></details>`;
 }
 
 export function renderKpiPendingToggle({
@@ -217,7 +238,7 @@ export function renderKpiPendingToggle({
   esc = defaultEsc,
 } = {}) {
   const safe = typeof esc === 'function' ? esc : defaultEsc;
-  const net = Math.round(Number(pendingDisplay) || 0);
+  const net = pendingDisplay === null ? "—" : Math.round(Number(pendingDisplay) || 0);
   const netHtml = includeUnpaid
     ? `<span style="margin-left:auto;opacity:.85;">${safe(netLabel)}: <strong style="color:var(--text);">${net} ${safe(currency)}</strong></span>`
     : '';

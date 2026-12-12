@@ -942,7 +942,13 @@
       "transactions.safe.trip_delete_blocked": "Delete blocked: this transaction is linked to a Split expense. Delete the expense from the Trip tab first.",
 
       // Trip / Split
-      "trip.title": "Split",
+      "trip.settlement_forecast_label": "Expected settlement date (optional)",
+    "trip.settlement_forecast_hint": "For forecasting only. Leave blank if the date is unknown.",
+    "trip.settlement_forecast_undated": "No due date",
+    "trip.settlement_forecast_save": "Save date",
+    "trip.settlement_forecast_saved": "Settlement date saved.",
+    "trip.settlement_forecast_save_error": "Unable to save the settlement date.",
+    "trip.title": "Split",
       "trip.match.title": "Similar transaction found",
       "trip.match.body": "You can link the Trip expense to an existing Budget transaction to avoid a duplicate, or create a new transaction.",
       "trip.match.recommended": "Recommended if this transaction is the payment already entered.",
