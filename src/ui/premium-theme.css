@@ -1666,6 +1666,12 @@ body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
 .tb-treasury-legend li:first-child::before { border-top-style: solid; }
 .tb-treasury-legend li::before { content: ""; display: inline-block; width: 15px; margin-inline-end: 5px; vertical-align: middle; border-top: 2px dashed var(--cf-key); }
 .tb-treasury-status { display: grid; gap: 3px; }
+.tb-treasury-target { margin-top: 6px; }
+.tb-treasury-target > summary { width: fit-content; cursor: pointer; min-height: 44px; }
+.tb-treasury-target > div { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--tb-line); border-radius: 12px; }
+.tb-treasury-target ul { list-style: none; display: grid; gap: 8px; padding: 0; margin: 8px 0 0; }
+.tb-treasury-target li { display: grid; gap: 2px; }
+.tb-treasury-target p { margin: 0; }
 .tb-treasury-status[data-state="ahead"] strong { color: #137344; }
 .tb-treasury-status[data-state="behind"] strong { color: #B91C1C; }
 .theme-dark .tb-treasury-status[data-state="ahead"] strong { color: #75DFA6; }

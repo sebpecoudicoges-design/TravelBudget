@@ -147,6 +147,13 @@
       "cashflow.actual_start": "Solde réel disponible à partir du {date}.",
       "cashflow.actual_missing": "Solde réel indisponible pour les dates sélectionnées.",
       "cashflow.actual_interrupted": "Le solde réel ne peut pas être reconstitué pour certains jours de la période.",
+      "cashflow.target.open": "Voir ma cible",
+      "cashflow.target.gap": "Écart à rattraper",
+      "cashflow.target.original": "Budget prévu par jour",
+      "cashflow.target.daily": "Cible par jour",
+      "cashflow.target.ended": "Il ne reste aucun jour pour rattraper l’écart sur cette période.",
+      "cashflow.target.missing": "Il manque un budget ou un taux de change pour calculer la cible.",
+      "cashflow.target.insufficient": "Même sans dépense supplémentaire, le budget restant ne suffit pas à rattraper tout l’écart.",
       "cashflow.history_gap": "Des données de budget ou de conversion manquent pour une partie de la période ou de la prévision.",
       "cashflow.series.forecast": "Prévision",
 

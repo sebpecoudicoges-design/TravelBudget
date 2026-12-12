@@ -137,6 +137,13 @@
       "cashflow.actual_start": "Actual balance available from {date}.",
       "cashflow.actual_missing": "Actual balance unavailable for the selected dates.",
       "cashflow.actual_interrupted": "The actual balance cannot be reconstructed for some days in this period.",
+      "cashflow.target.open": "See my target",
+      "cashflow.target.gap": "Gap to close",
+      "cashflow.target.original": "Planned per day",
+      "cashflow.target.daily": "Target per day",
+      "cashflow.target.ended": "No days remain to close the gap in this period.",
+      "cashflow.target.missing": "A budget or exchange rate is missing, so a target cannot be calculated.",
+      "cashflow.target.insufficient": "The remaining budget is too small to close the gap, even with no further spending.",
       "cashflow.history_gap": "Budget or exchange-rate data is missing for part of the period or forecast.",
       "cashflow.series.forecast": "Forecast",
 

@@ -32,7 +32,7 @@ function model({ transactions = [], balance = 100, pending = true, snapshot, wal
   vm.runInContext(code.slice(code.indexOf('  function _toISODate('), code.indexOf('  let chart'))
     + code.slice(code.indexOf('  function round2('), code.indexOf('  function buildSeries(')), context);
   const result = context.buildTreasury(date(start), date(end), date(today), 'EUR');
-  return { ...result, split: context.splitTreasuryCrossings(result.points) };
+  return { ...result, buildCatchUp: (gap, endDay) => context.buildCatchUp(date(today), date(endDay), gap, 'EUR'), split: context.splitTreasuryCrossings(result.points) };
 }
 
 it('uses each historical segment and only adjusts budget-eligible rows, preserving income and off-budget expenses', () => {
@@ -127,4 +127,20 @@ it('a recent reconciliation does not erase dates before a wallet joined, but lea
   const r = model({ wallets:[wallet, savings], today:5 });
   expect(r.points.map(p => p.real)).toEqual([100, null, null, 125, 125]);
   expect(r.interrupted).toBe(true);
+});
+
+it('calculates the catch-up target from tomorrow through the final day, without changing the budget', () => {
+  const r = model({ today: 1, end: 3, segment: day => ({ baseCurrency:'EUR', dailyBudgetBase: day.endsWith('02') ? 20 : 50 }) });
+  const result = JSON.parse(JSON.stringify(r.buildCatchUp(10, 3)));
+  expect(result.groups.map(({ budget, target }) => [budget,target])).toEqual([[20,15],[50,45]]);
+  expect(result.gap).toBe(10);
+});
+
+it('reallocates the cut if a day has little room and accounts for each cent', () => {
+  const r = model({ today: 1, end: 4, segment: day => ({ baseCurrency:'EUR', dailyBudgetBase: day.endsWith('02') ? 1 : 10 }) });
+  const result = JSON.parse(JSON.stringify(r.buildCatchUp(10.01, 4)));
+  expect(result.groups.map(({ budget, target }) => [budget,target])).toEqual([[1,0],[10,5.49],[10,5.5]]);
+  expect(r.buildCatchUp(22, 4)).toMatchObject({ reason: 'insufficient' });
+  expect(r.buildCatchUp(1, 1)).toMatchObject({ reason: 'ended' });
+  expect(model({ today: 1, segment: () => null }).buildCatchUp(1, 3)).toMatchObject({ reason: 'missing' });
 });

@@ -66,6 +66,19 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
       expect(dates[2][0]).toBe('2026-10-22');
       expect(dates[2][1]).not.toBeNull();
     }
+    await page.evaluate(async () => {
+      const segment = window.state.budgetSegments[0];
+      segment.start = '2026-10-20';
+      segment.dailyBudgetBase = 25;
+      window.state.wallets[0].balanceSnapshotAt = null;
+      await window.renderCashflowChart();
+    });
+    const target = chart.locator('.tb-treasury-target');
+    await expect(target.locator('summary')).toHaveText(lang === 'fr' ? 'Voir ma cible' : 'See my target');
+    await expect(target.locator('li')).toBeHidden();
+    await target.locator('summary').click();
+    await expect(target.locator('li')).toContainText(lang === 'fr' ? /Cible par jour : 20/ : /Target per day : €20/);
+    expect(await page.evaluate(() => window.state.budgetSegments[0].dailyBudgetBase)).toBe(25);
     expect(fixture.failures).toEqual([]);
   });
 }

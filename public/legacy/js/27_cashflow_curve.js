@@ -507,6 +507,47 @@ function getKpiScope() {
     return result;
   }
 
+  function allocateCatchUp(gap, budgets) {
+    if (!budgets.length) return { reason: 'ended' };
+    if (budgets.some(value => !Number.isFinite(value) || value < 0)) return { reason: 'missing' };
+    const cents = budgets.map(value => Math.round(value * 100));
+    const need = Math.round(gap * 100);
+    if (cents.reduce((sum, value) => sum + value, 0) < need) return { reason: 'insufficient' };
+    // Spread the reduction evenly, capped at each day's budget. Redistribute any
+    // shortfall from low-budget days and allocate the last cents exactly once.
+    let low = 0, high = need;
+    while (low < high) {
+      const trial = Math.ceil((low + high) / 2);
+      if (cents.reduce((sum, value) => sum + Math.min(value, trial), 0) <= need) low = trial;
+      else high = trial - 1;
+    }
+    let extra = need - cents.reduce((sum, value) => sum + Math.min(value, low), 0);
+    return { targets: cents.map(value => {
+      const remainder = value - Math.min(value, low);
+      if (remainder > 0 && extra > 0) { extra--; return (remainder - 1) / 100; }
+      return remainder / 100;
+    }) };
+  }
+
+  function buildCatchUp(today, end, gap, currency) {
+    const days = [], budgets = [];
+    const iso = window.toLocalISODate || _toISODate;
+    for (let d = _addDays(today, 1); d <= end; d = _addDays(d, 1)) {
+      const date = iso(d);
+      days.push(Date.parse(date));
+      budgets.push(getDailyBudgetInRenderCurrency(date, currency));
+    }
+    const { targets, reason } = allocateCatchUp(gap, budgets);
+    if (reason) return { gap, reason };
+    const groups = [];
+    for (let i = 0; i < days.length; i++) {
+      const previous = groups.at(-1), budget = round2(budgets[i]), target = targets[i];
+      if (previous?.budget === budget && previous?.target === target) previous.end = days[i];
+      else groups.push({ start: days[i], end: days[i], budget, target });
+    }
+    return { gap, groups };
+  }
+
   function buildSeries() {
     const scope = getKpiScope(), period = window.state?.period;
     const startISO = String(scope?.start || period?.start || '').slice(0, 10);
@@ -518,10 +559,13 @@ function getKpiScope() {
     const unsignedThreshold = Number(localStorage.getItem(window.TB_CONST?.LS_KEYS?.cashflow_threshold_eur || 'travelbudget_cashflow_threshold_eur_v1'));
     const threshold = window.fxConvert?.(unsignedThreshold > 0 ? unsignedThreshold : 500, 'EUR', currency);
     const lastActual = points.findLast(p => p.real !== null);
+    const delta = lastActual?.budget != null ? round2(lastActual.real - lastActual.budget) : null;
+    const todayX = Date.parse(todayISO);
+    const catchUp = delta < 0 && lastActual?.x === todayX ? buildCatchUp(today, end, -delta, currency) : null;
     return {
       points: splitTreasuryCrossings(points), current, currency, firstActual, actualGap, interrupted, budgetGap,
       threshold: Number.isFinite(threshold) ? threshold : null,
-      delta: lastActual?.budget != null ? round2(lastActual.real - lastActual.budget) : null,
+      delta, catchUp,
       lastActual, forecast: points.at(-1)?.forecast ?? null,
       today: Date.parse(todayISO), start: Date.parse(startISO), end: Date.parse(endISO),
     };
@@ -626,6 +670,21 @@ function getKpiScope() {
     const danger = dark ? '#FF899A' : '#DC2626';
     const controlsOpen = container.querySelector('.tb-treasury-filters')?.open;
     const categoriesOpen = container.querySelector('.cashflow-cats')?.open;
+    const catchUpOpen = container.querySelector('.tb-treasury-target')?.open;
+    const catchUp = built.catchUp;
+    const targetDetails = catchUp ? `
+      <details class="tb-treasury-target" ${catchUpOpen ? 'open' : ''}>
+        <summary class="btn" id="cf-catch-up">${escapeHTML(T('cashflow.target.open'))}</summary>
+        <div>
+          <p>${escapeHTML(T('cashflow.target.gap'))} : <b>${escapeHTML(format(catchUp.gap))}</b></p>
+          ${catchUp.reason ? `<p class="muted">${escapeHTML(T('cashflow.target.' + catchUp.reason))}</p>` : `
+            <ul>${catchUp.groups.map(g => `<li>
+              <span class="muted">${escapeHTML(shortDate.formatRange(g.start, g.end))} · ${escapeHTML(T('cashflow.target.original'))} : ${escapeHTML(format(g.budget))}</span>
+              <b>${escapeHTML(T('cashflow.target.daily'))} : ${escapeHTML(format(g.target))}</b>
+            </li>`).join('')}</ul>
+          `}
+        </div>
+      </details>` : '';
     container.innerHTML = `
       <section class="card tb-treasury" aria-labelledby="cf-heading">
         <div class="tb-cashflow-toolbar">
@@ -658,6 +717,7 @@ function getKpiScope() {
             ${status ? `<strong>${escapeHTML(T('cashflow.status.' + status))}</strong><span>${escapeHTML(signedMoney.format(built.delta))} · ${escapeHTML(shortDate.format(built.lastActual.x))}</span>` : ''}
             ${built.actualGap ? `<p class="muted">${escapeHTML(actualGapText)}</p>` : ''}
             ${built.budgetGap ? `<p class="muted">${escapeHTML(T('cashflow.history_gap'))}</p>` : ''}
+            ${targetDetails}
           </div>
         </div>
       </section>
