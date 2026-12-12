@@ -602,8 +602,8 @@
         keep = false;
         form.reset();
         resetPreview();
-        status.textContent = data.status === "archived" ? "Cette annonce a déjà été publiée puis archivée."
-          : `Publié dans Annonces pour ${data.in_app} compte(s). ${data.android_queued} alerte(s) Android en file pour le prochain passage horaire (ou les suivants si nécessaire).`;
+        status.textContent = data.status === "archived" ? "Cette notification a déjà été publiée puis archivée."
+          : `Notification publiée dans l’app pour ${data.in_app} compte(s). ${data.android_queued} alerte(s) Android en file pour le prochain passage horaire (ou les suivants si nécessaire).`;
       } catch (_) {
         status.textContent = "Publication non confirmée. Réutilise le même bouton pour vérifier sans doublon.";
       } finally {
@@ -643,8 +643,8 @@
       </div>
       ${CACHE.error ? `<div class="notice warn">${esc(CACHE.error)}</div>` : ""}
       <div class="tb-notif-card" style="margin:12px 0;">
-        <h3>Annonces What’s Left</h3>
-        <p class="muted">Annonce dans le tableau de bord, avec alerte Android facultative pour les comptes qui l’ont activée.</p>
+        <h3>Envoyer une notification</h3>
+        <p class="muted">Le message apparaît dans la cloche Notifications. Le push Android est facultatif et réservé aux appareils Google Play ayant autorisé les notifications.</p>
         <form id="admin-announcement" class="form-row">
           <div class="field"><label for="aa-target">Destinataires</label><select id="aa-target" name="target">
             <option value="test">Test : mon compte</option><option value="members">Membres</option><option value="testers">Testeurs</option><option value="admins">Administrateurs</option><option value="all">Tous les comptes</option>

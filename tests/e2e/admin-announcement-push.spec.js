@@ -30,10 +30,11 @@ test('optional Android audience is verified, counted and distinguished from deli
   });
   await page.addScriptTag({ url: '/legacy/js/30_members_admin.js' });
   await page.evaluate(() => window._ensureMembersAdminDOM());
-  await expect(page.locator('#view-members').getByText('Annonces What’s Left')).toHaveCount(0);
+  await expect(page.locator('#view-members').locator('#admin-announcement')).toHaveCount(0);
   await page.addScriptTag({ url: '/legacy/js/49_notifications_ui.js' });
   await page.evaluate(() => window.renderNotifications());
   const form = page.locator('#notifications-root #admin-announcement');
+  await expect(page.locator('#notifications-root').getByRole('heading', {name:'Envoyer une notification'})).toBeVisible();
   const verify = form.getByRole('button', {name:'Vérifier et prévisualiser'});
   await form.getByLabel('Titre', {exact:true}).fill('Annonce');
   await form.getByLabel('Emoji (facultatif)').fill('📣');
@@ -44,23 +45,18 @@ test('optional Android audience is verified, counted and distinguished from deli
   await expect(form.getByRole('status')).toContainText('Push Android non activé');
   await expect(form.locator('[data-aa-confirm]')).toBeHidden();
   await page.evaluate(() => {window.pilot = true;});
+  const target = form.getByLabel('Destinataires');
+  await expect(target.locator('option')).toHaveText(['Test : mon compte','Membres','Testeurs','Administrateurs','Tous les comptes']);
+  await target.selectOption('members');
   await verify.click();
   await expect(form.locator('[data-aa-confirm]')).toHaveText('Publier : 1 compte(s), 1 éligible(s) au push');
   await expect(form.locator('[data-aa-link]')).toHaveText('Cliquer ici : https://example.test/');
   expect(await page.evaluate(() => window.calls.filter(call => call.name==='admin_publish_announcement'))).toHaveLength(0);
+  expect(await page.evaluate(() => window.calls.filter(call => call.name==='admin_preview_announcement').at(-1).payload)).toEqual({p_target:'members'});
   await form.locator('[data-aa-confirm]').click();
   await expect(form.getByRole('status')).toContainText('alerte(s) Android en file pour le prochain passage horaire');
   const [call] = await page.evaluate(() => window.calls.filter(call => call.name==='admin_publish_announcement'));
-  expect(call.payload).toMatchObject({p_target:'test',p_android:true,p_expected_in_app:1,p_expected_android:1});
-  const target = form.getByLabel('Destinataires');
-  await expect(target.locator('option')).toHaveText(['Test : mon compte','Membres','Testeurs','Administrateurs','Tous les comptes']);
-  await target.selectOption('members');
-  await form.getByLabel('Titre', {exact:true}).fill('Annonce membres');
-  await form.getByLabel('Message', {exact:true}).fill('Message de test.');
-  await form.getByRole('checkbox').check();
-  await verify.click();
-  await expect(form.locator('[data-aa-confirm]')).toBeVisible();
-  expect(await page.evaluate(() => window.calls.filter(call => call.name==='admin_preview_announcement').at(-1).payload)).toEqual({p_target:'members'});
+  expect(call.payload).toMatchObject({p_target:'members',p_android:true,p_expected_in_app:1,p_expected_android:1});
 
 });
 
@@ -117,6 +113,36 @@ test('recipient owns the Android opt-in without access to admin Notifications', 
   await expect(dialog.getByRole('link',{name:'Ouvrir'})).toHaveAttribute('rel','noopener noreferrer');
   await expect(dialog.getByRole('link',{name:'Lien refusé'})).toHaveCount(0);
   await expect(dialog.locator('form')).toHaveCount(0);
+});
+
+test('member’s authorized device reports its native install source with its token', async ({ page }) => {
+  await shell(page, 390, '<div id="app-root" data-tb-nav-ready></div>');
+  await page.evaluate(() => {
+    const listeners = {};
+    window.Capacitor = {getPlatform:()=> 'android', Plugins:{
+      TravelBudgetDistribution:{inspect:async()=>({source:'google_play'})},
+      PushNotifications:{
+        addListener:async (name, fn) => { listeners[name] = fn; },
+        checkPermissions:async()=>({receive:'granted'}),
+        requestPermissions:async()=>({receive:'granted'}),
+        register:async()=>listeners.registration({value:'fake-token'}),
+      },
+    }};
+    window.sbUser={id:'fixture-member'};
+    window.sbRole='user';
+    window.TB_VERSION='10.5.411';
+    window.state={user:{notificationPrefs:{serverPush:true,announcementAndroid:true}}};
+    window.sb={from:name=>({upsert:async payload=>{
+      window.savedPushToken={name,payload};
+      return {error:null};
+    }})};
+  });
+  await page.addScriptTag({url:'/legacy/js/44_inbox_ui.js'});
+  expect(await page.evaluate(() => window.tbInitMobilePushNotifications(true))).toBe(true);
+  expect(await page.evaluate(() => window.savedPushToken)).toMatchObject({name:'mobile_push_tokens',payload:{
+    user_id:'fixture-member', token:'fake-token', platform:'android', installation_source:'google_play',
+    app_version:'10.5.411', revoked_at:null,
+  }});
 });
 
 test('a cold Android tap waits for auth, then opens the exact announcement and discards changed-session results', async ({ page }) => {
