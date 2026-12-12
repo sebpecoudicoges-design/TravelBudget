@@ -38,6 +38,8 @@
   }
 
   let chart = null;
+  let targetMode = "period", targetDate = "", targetBudgetKey = null;
+  let targetCountryCache;
 
   // UI state
   let includePendingExpenses = (localStorage.getItem("cashflow_include_pending_exp_v1") ?? "1") === "1";
@@ -373,11 +375,22 @@ function getKpiScope() {
     return !txTravelId || txTravelId === activeTravelId;
   }
 
+  function estimateFx(amount, from, to, day) {
+    if (!Number.isFinite(amount)) return null;
+    if (!amount || from === to) return amount;
+    if (!from || !to) return null;
+    const segment = window.getBudgetSegmentForDate?.(day);
+    const rates = segment ? window.fxRatesForSegment?.(segment) : null;
+    if (!rates || (from !== 'EUR' && !(Number(rates[from]) > 0)) || (to !== 'EUR' && !(Number(rates[to]) > 0))) return null;
+    const result = window.fxConvert?.(amount, from, to, rates);
+    return Number.isFinite(result) ? result : null;
+  }
+
   function buildTreasury(start, end, today, target) {
     const state = window.state;
     const wallets = new Map((state.wallets || []).map(w => [String(w.id), w]));
     const txs = (state.transactions || []).filter(t => t && txMatchesActiveTravel(t));
-    const histories = new Map(), pendingByDay = new Map(), transferOpenings = new Map();
+    const histories = new Map(), pendingByDay = new Map(), transferOpenings = new Map(), transferLegs = new Map();
     const iso = window.toLocalISODate || _toISODate;
     const each = window.forEachDateInclusive || _forEachDateInclusive;
     const todayISO = iso(today), tomorrow = _addDays(today, 1);
@@ -387,10 +400,15 @@ function getKpiScope() {
       const snapshot = stamp(wallet.balanceSnapshotAt ?? wallet.balance_snapshot_at);
       const opened = Number.isFinite(opening) ? iso(new Date(opening)) : null;
       const floor = Number.isFinite(snapshot) ? iso(new Date(snapshot)) : opened;
+      const reference = window.tbGetWalletBalanceRow?.(id)?.baselineBalance ?? wallet.balance;
+      const effective = Number(window.tbGetWalletEffectiveBalance?.(id) ?? wallet.balance);
       histories.set(id, {
         snapshot, floor: floor || todayISO, opened,
-        value: toRenderForDate(Number(window.tbGetWalletEffectiveBalance?.(id) ?? wallet.balance), wallet.currency, todayISO, target),
-        moves: new Map(),
+        value: toRenderForDate(effective, wallet.currency, todayISO, target),
+        native: effective, currency: String(wallet.currency || '').toUpperCase(),
+        reference: reference == null || reference === '' ? null : Number(reference),
+        moves: new Map(), nativeMoves: new Map(), estimatedMoves: new Map(),
+        hasEvidence: false,
       });
     }
     const transferId = t => t.internalTransferId ?? t.internal_transfer_id;
@@ -399,6 +417,9 @@ function getKpiScope() {
     for (const t of txs) {
       const id = transferId(t);
       if (!id) continue;
+      const known = transferLegs.get(id) || [];
+      known.push(t);
+      transferLegs.set(id, known);
       const opened = histories.get(String(t.walletId ?? t.wallet_id ?? ''))?.opened;
       if (opened && opened > (transferOpenings.get(id) || '')) transferOpenings.set(id, opened);
     }
@@ -406,22 +427,40 @@ function getKpiScope() {
       const total = map.has(k) ? map.get(k) : 0;
       map.set(k, total === null || value === null ? null : total + value);
     }
+    const walletId = t => String(t.walletId ?? t.wallet_id ?? '');
+    const paid = t => (t.payNow ?? t.pay_now) !== false;
     for (const t of txs) {
-      const type = String(t.type || '').toLowerCase();
-      if ((type !== 'expense' && type !== 'income') || shouldHideFromBudgetViews(t)) continue;
+      const type = String(t.type || '').toLowerCase(), internal = shouldHideFromBudgetViews(t);
+      if (type !== 'expense' && type !== 'income') continue;
+      const paired = transferLegs.get(transferId(t));
+      const validPair = paired?.length === 2 && paired.every(leg => paid(leg) && histories.has(walletId(leg)))
+        && walletId(paired[0]) !== walletId(paired[1])
+        && paired.map(leg => String(leg.type).toLowerCase()).sort().join('/') === 'expense/income';
+      if (internal && !validPair) continue;
       const range = txCashDateRange(t);
       if (!range) continue;
       const amount = safeNum(t.amount) * (type === 'expense' ? -1 : 1);
-      if ((t.payNow ?? t.pay_now) !== false) {
-        const history = histories.get(String(t.walletId ?? t.wallet_id ?? ''));
+      if (paid(t)) {
+        const history = histories.get(walletId(t));
         if (!history) continue;
         const recordedDay = iso(range.start);
         const day = [recordedDay, history.opened, transferOpenings.get(transferId(t))]
           .reduce((latest, date) => date && date > latest ? date : latest, recordedDay);
         const paidAt = stamp(t.paidAt ?? t.paid_at ?? t.createdAt ?? t.created_at);
-        if (Number.isFinite(history.snapshot) && Number.isFinite(paidAt) && paidAt < history.snapshot) continue;
+        const knownAmount = t.amount !== '' && t.amount != null && Number.isFinite(Number(t.amount));
+        const source = String(t.currency || '').toUpperCase();
+        const preReference = Number.isFinite(history.snapshot) && (Number.isFinite(paidAt) ? paidAt < history.snapshot : day < history.floor);
+        if (preReference && day <= history.floor && history.opened && day >= history.opened && t.affectsCash !== false && !isTripBudgetOnlyTx(t)) {
+          add(history.estimatedMoves, day, knownAmount ? estimateFx(amount, source, history.currency, day) : null);
+          history.hasEvidence = true;
+        }
+        if (day <= todayISO && !preReference && !internal) {
+          add(history.nativeMoves, day, knownAmount ? estimateFx(amount, source, history.currency, day) : null);
+        }
+        // The established real curve must be identical, including legacy timestamp treatment.
+        if (internal || (Number.isFinite(history.snapshot) && Number.isFinite(paidAt) && paidAt < history.snapshot)) continue;
         if (day <= todayISO) add(history.moves, day, toRenderForDate(amount, t.currency, day, target));
-      } else if ((t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
+      } else if (!internal && (t.affectsCash ?? !isTripBudgetOnlyTx(t)) &&
                  (type === 'expense' ? includePendingExpenses : includePendingIncomes)) {
         const first = range.start < start && start <= today ? start : range.start;
         const last = range.end > end ? end : range.end;
@@ -431,20 +470,39 @@ function getKpiScope() {
         });
       }
     }
-    const past = new Map();
+    const past = new Map(), estimatedPast = new Map();
     const firstCashDay = start < today ? start : today;
     for (let d = today; d >= firstCashDay; d = _addDays(d, -1)) {
       const k = iso(d);
       let total = histories.size ? 0 : null;
+      let estimated = total, usesEstimate = false;
       for (const history of histories.values()) {
         const beforeOpening = history.opened && k < history.opened;
         if (beforeOpening) continue;
         const value = k !== todayISO && k < history.floor ? null : history.value;
         total = total === null || value === null ? null : total + value;
+        const beforeReference = k < history.floor;
+        usesEstimate ||= beforeReference && value === null;
+        let estimate;
+        if (beforeReference) {
+          estimate = history.opened && history.hasEvidence
+            ? estimateFx(history.estimatedNative, history.currency, target, k) : null;
+        } else {
+          estimate = estimateFx(history.native, history.currency, target, k);
+        }
+        estimated = estimated === null || estimate === null ? null : estimated + estimate;
+        if (k === history.floor) history.estimatedNative = history.reference;
+        if (k <= history.floor) {
+          const change = history.estimatedMoves.get(k);
+          history.estimatedNative = Number.isFinite(history.estimatedNative) && change !== null ? history.estimatedNative - (change || 0) : null;
+        }
+        const nativeChange = history.nativeMoves.get(k);
+        history.native = Number.isFinite(history.native) && nativeChange !== null ? history.native - (nativeChange || 0) : null;
         const change = history.moves.get(k);
         history.value = history.value === null || change === null ? null : history.value - (change || 0);
       }
       past.set(k, total);
+      if (usesEstimate && total === null && estimated !== null) estimatedPast.set(k, round2(estimated));
     }
     const current = past.get(todayISO) ?? null;
     const budgetExpenses = prepareBudgetExpenses();
@@ -478,7 +536,7 @@ function getKpiScope() {
       }
       if (d >= start) {
         if (d <= today ? budgetDelta === null : forecast === null) budgetGap = true;
-        points.push({ x: Date.parse(k), real, budget, forecast });
+        points.push({ x: Date.parse(k), real, budget, forecast, estimated: estimatedPast.get(k) ?? null });
       }
     });
     const historical = points.filter(p => p.x <= Date.parse(todayISO));
@@ -512,7 +570,8 @@ function getKpiScope() {
     if (budgets.some(value => !Number.isFinite(value) || value < 0)) return { reason: 'missing' };
     const cents = budgets.map(value => Math.round(value * 100));
     const need = Math.round(gap * 100);
-    if (cents.reduce((sum, value) => sum + value, 0) < need) return { reason: 'insufficient' };
+    const capacity = cents.reduce((sum, value) => sum + value, 0);
+    if (capacity < need) return { reason: 'insufficient', remaining: (need - capacity) / 100 };
     // Spread the reduction evenly, capped at each day's budget. Redistribute any
     // shortfall from low-budget days and allocate the last cents exactly once.
     let low = 0, high = need;
@@ -529,21 +588,107 @@ function getKpiScope() {
     }) };
   }
 
+  const segmentEnd = seg => String(seg?.end || seg?.end_date || seg?.endDate || '').slice(0, 10);
+  const segmentStart = seg => String(seg?.start || seg?.start_date || seg?.startDate || '').slice(0, 10);
+
+  const isTargetISO = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && _toISODate(_parseISODate(value)) === value;
+
+  function catchUpBounds(today, selectedEnd, period, segments, current) {
+    const todayISO = _toISODate(today);
+    const first = _toISODate(_addDays(today, 1));
+    const periodEnd = segmentEnd(current);
+    const configuredEnds = [segmentEnd(period), ...segments.filter(seg => !period?.id || !(seg.periodId || seg.period_id) || String(seg.periodId || seg.period_id) === String(period.id)).map(segmentEnd)].filter(d => isTargetISO(d) && d >= first);
+    const last = configuredEnds.sort().at(-1) || selectedEnd;
+    const monthEnd = _toISODate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
+    return {
+      first, last,
+      periodEnd: isTargetISO(periodEnd) && periodEnd >= todayISO ? periodEnd : selectedEnd,
+      monthEnd: monthEnd < last ? monthEnd : last,
+    };
+  }
+
+  function validateTargetDate(value, bounds) {
+    return isTargetISO(value) && value >= bounds.first && value <= bounds.last;
+  }
+
+  // Load only configured captions when the disclosure is opened, not at startup.
+  async function loadTargetCountries(key) {
+    const state = window.state;
+    const travel = String(state?.activeTravelId || '');
+    const period = String(state?.period?.id || '');
+    const ids = getSegments().filter(s => String(s.periodId ?? s.period_id ?? period) === period).map(s => s.id).filter(Boolean);
+    const client = typeof _tbGetSB === 'function' ? _tbGetSB() : null;
+    if (!client || !travel || !period || !ids.length || window.tbIsOfflineMode?.() || window.navigator?.onLine === false) return;
+    const fingerprint = JSON.stringify([key, ids]);
+    if (targetCountryCache?.fingerprint === fingerprint) return targetCountryCache.pending;
+    const entry = { key, fingerprint, rows: {} };
+    targetCountryCache = entry;
+    entry.pending = (async () => {
+      try {
+        const cfg = window.TB_CONST.TABLES;
+        const { data, error } = await client.from(cfg.budget_segment_budget_reference_override)
+          .select('budget_segment_id,country_code').eq('travel_id', travel).eq('period_id', period)
+          .eq('is_enabled', true).in('budget_segment_id', ids);
+        if (error || targetCountryCache !== entry || !data?.length) return;
+        const codes = [...new Set(data.map(row => row.country_code).filter(c => /^[A-Z]{2,3}$/.test(c)))];
+        if (!codes.length) return;
+        const localCatalog = window.__tbBudgetReferenceCache?.countries ?? [];
+        const names = Object.fromEntries(localCatalog.filter(row => codes.includes(row.country_code)).map(row => [row.country_code, row.country_name]));
+        const missingNames = codes.filter(code => !names[code]);
+        if (missingNames.length) {
+          const catalog = await client.from(cfg.v_country_budget_reference_latest)
+            .select('country_code,country_name').in('country_code', missingNames);
+          for (const row of catalog.data || []) names[row.country_code] ||= row.country_name;
+        }
+        if (targetCountryCache === entry) {
+          entry.rows = Object.fromEntries(data.map(row => [row.budget_segment_id,
+            { code: row.country_code, name: names[row.country_code] }]));
+        }
+      } catch (_) { /* Captions are optional; the daily target still works offline. */ }
+    })();
+    return entry.pending;
+  }
+
+  function catchUpSegmentMetadata(date) {
+    const segment = window.getBudgetSegmentForDate?.(date);
+    const id = String(segment?.id || '');
+    const key = id || [segmentStart(segment), segmentEnd(segment)].join('/');
+    const cache = window.__tbBudgetReferenceCache;
+    const scoped = cache && cache.travelId && String(cache.travelId) === String(window.state?.activeTravelId || '');
+    const override = scoped && id ? cache.segmentOverrides?.[id] : null;
+    const resolved = scoped && id ? cache.segmentResolved?.[id] : null;
+    const fallback = targetCountryCache?.key === targetBudgetKey ? targetCountryCache.rows[id] : null;
+    const countryCode = override?.country_code || segment?.country_code || resolved?.resolved_country_code
+      || resolved?.reference_country_code || resolved?.country_code || fallback?.code || '';
+    const catalog = scoped && Array.isArray(cache.countries) ? cache.countries : [];
+    const match = catalog.find(row => String(row.country_code).toUpperCase() === String(countryCode).toUpperCase());
+    // Prefer explicit labels/codes on the segment; no country may be inferred from FX.
+    return {
+      key, label: segment?.label || segment?.name || '',
+      countryName: override?.country_name || segment?.country_name || resolved?.country_name || match?.country_name
+        || (fallback?.code === countryCode ? fallback?.name : '') || '',
+      countryCode,
+    };
+  }
+
   function buildCatchUp(today, end, gap, currency) {
-    const days = [], budgets = [];
-    const iso = window.toLocalISODate || _toISODate;
+    const days = [], budgets = [], metadata = [];
     for (let d = _addDays(today, 1); d <= end; d = _addDays(d, 1)) {
-      const date = iso(d);
+      const date = _toISODate(d);
       days.push(Date.parse(date));
       budgets.push(getDailyBudgetInRenderCurrency(date, currency));
+      metadata.push(catchUpSegmentMetadata(date));
     }
-    const { targets, reason } = allocateCatchUp(gap, budgets);
-    if (reason) return { gap, reason };
+    const { targets, reason, remaining } = allocateCatchUp(gap, budgets);
+    if (reason) return { gap, reason, remaining };
     const groups = [];
     for (let i = 0; i < days.length; i++) {
-      const previous = groups.at(-1), budget = round2(budgets[i]), target = targets[i];
-      if (previous?.budget === budget && previous?.target === target) previous.end = days[i];
-      else groups.push({ start: days[i], end: days[i], budget, target });
+      const previous = groups.at(-1), budget = round2(budgets[i]), target = targets[i], meta = metadata[i];
+      if (previous?.key === meta.key && previous.budget === budget) {
+        previous.end = days[i];
+        previous.target = Math.min(previous.target, target);
+        previous.targetMax = Math.max(previous.targetMax, target);
+      } else groups.push({ start: days[i], end: days[i], budget, target, targetMax: target, ...meta });
     }
     return { gap, groups };
   }
@@ -561,7 +706,8 @@ function getKpiScope() {
     const lastActual = points.findLast(p => p.real !== null);
     const delta = lastActual?.budget != null ? round2(lastActual.real - lastActual.budget) : null;
     const todayX = Date.parse(todayISO);
-    const catchUp = delta < 0 && lastActual?.x === todayX ? buildCatchUp(today, end, -delta, currency) : null;
+    const catchUp = delta < 0 && lastActual?.x === todayX ? { today, gap: -delta,
+      bounds: catchUpBounds(today, endISO, period, getSegments(), getTodaySegment()) } : null;
     return {
       points: splitTreasuryCrossings(points), current, currency, firstActual, actualGap, interrupted, budgetGap,
       threshold: Number.isFinite(threshold) ? threshold : null,
@@ -663,6 +809,9 @@ function getKpiScope() {
     const format = v => v == null ? '—' : money.format(v);
     const status = built.delta === null ? '' : built.delta > 0 ? 'ahead' : built.delta < 0 ? 'behind' : 'even';
     const labels = ['actual', 'budget', 'forecast', 'threshold'].map(k => T('cashflow.series.' + k));
+    const estimateLabel = T('cashflow.series.estimated');
+    const hasEstimate = built.points.some(p => p.estimated != null);
+    const estimateColor = document.body.classList.contains('theme-dark') ? '#C7B8ED' : '#67528C';
     const focused = container.contains(document.activeElement) ? document.activeElement : null;
     const chartTheme = document.body.classList.contains("theme-dark") ? "dark" : "light";
     const dark = chartTheme === 'dark';
@@ -672,17 +821,45 @@ function getKpiScope() {
     const categoriesOpen = container.querySelector('.cashflow-cats')?.open;
     const catchUpOpen = container.querySelector('.tb-treasury-target')?.open;
     const catchUp = built.catchUp;
+    const targetKey = JSON.stringify([window.state?.activeTravelId, window.state?.period?.id]);
+    if (targetKey !== targetBudgetKey) { targetMode = 'period'; targetDate = ''; targetBudgetKey = targetKey; }
+    const targetText = key => T('cashflow.target.' + key);
+    const bounds = catchUp?.bounds;
+    const customAvailable = bounds && bounds.first <= bounds.last;
+    if (!customAvailable && targetMode === 'custom') targetMode = 'period';
+    let countryDisplay;
+    try { countryDisplay = new Intl.DisplayNames([lang], { type: 'region' }); } catch (_) {}
+    const targetResults = () => {
+      const deadline = targetMode === 'period' ? bounds.periodEnd : targetMode === 'month' ? bounds.monthEnd : targetDate;
+      if (targetMode === 'custom' && !validateTargetDate(deadline, bounds)) {
+        return `<p class="muted">${escapeHTML(targetText(deadline ? 'invalid_date' : 'choose_date'))}</p>`;
+      }
+      const result = buildCatchUp(catchUp.today, _parseISODate(deadline), catchUp.gap, built.currency);
+      const cutoff = `<p class="muted">${escapeHTML(targetText('deadline'))} · ${escapeHTML(fullDate.format(Date.parse(deadline)))}</p>`;
+      if (result.reason === 'insufficient') return `${cutoff}<p>${escapeHTML(targetText('remaining').replace('{amount}', format(result.remaining)))}</p>`;
+      if (result.reason) return `${cutoff}<p class="muted">${escapeHTML(targetText(result.reason))}</p>`;
+      return `${cutoff}<ul>${result.groups.map(g => {
+        const country = g.countryName || (/^[A-Z]{2}$/i.test(g.countryCode) ? countryDisplay?.of(g.countryCode.toUpperCase()) : '');
+        const caption = [shortDate.formatRange(g.start, g.end), g.label, country].filter(Boolean).join(' · ');
+        const target = g.target === g.targetMax ? format(g.target) : `${format(g.target)} – ${format(g.targetMax)}`;
+        return `<li><div><b>${escapeHTML(caption)}</b><small>${escapeHTML(targetText('original'))} · ${escapeHTML(format(g.budget))}</small></div>
+          <div><b>${escapeHTML(target)}</b><small>${escapeHTML(targetText('daily'))}</small></div></li>`;
+      }).join('')}</ul>`;
+    };
     const targetDetails = catchUp ? `
       <details class="tb-treasury-target" ${catchUpOpen ? 'open' : ''}>
-        <summary class="btn" id="cf-catch-up">${escapeHTML(T('cashflow.target.open'))}</summary>
-        <div>
-          <p>${escapeHTML(T('cashflow.target.gap'))} : <b>${escapeHTML(format(catchUp.gap))}</b></p>
-          ${catchUp.reason ? `<p class="muted">${escapeHTML(T('cashflow.target.' + catchUp.reason))}</p>` : `
-            <ul>${catchUp.groups.map(g => `<li>
-              <span class="muted">${escapeHTML(shortDate.formatRange(g.start, g.end))} · ${escapeHTML(T('cashflow.target.original'))} : ${escapeHTML(format(g.budget))}</span>
-              <b>${escapeHTML(T('cashflow.target.daily'))} : ${escapeHTML(format(g.target))}</b>
-            </li>`).join('')}</ul>
-          `}
+        <summary id="cf-catch-up">${escapeHTML(targetText('open'))}</summary>
+        <div class="tb-treasury-target-panel">
+          <div class="tb-treasury-target-head"><b>${escapeHTML(targetText('objective'))}</b>
+            <span>${escapeHTML(targetText('gap'))} · <b>${escapeHTML(format(catchUp.gap))}</b></span></div>
+          <fieldset><legend>${escapeHTML(targetText('deadline'))}</legend><div class="tb-treasury-target-options">
+            ${['period', 'month', 'custom'].map(mode => `<label><input type="radio" name="cf-target-deadline" id="cf-target-${mode}" value="${mode}" ${targetMode === mode ? 'checked' : ''} ${mode === 'custom' && !customAvailable ? 'disabled' : ''}>${escapeHTML(targetText(mode))}</label>`).join('')}
+          </div></fieldset>
+          <label class="tb-treasury-target-date" ${targetMode !== 'custom' ? 'hidden' : ''}>${escapeHTML(targetText('custom'))}
+            <input id="cf-target-date" type="date" min="${bounds.first}" max="${bounds.last}" value="${validateTargetDate(targetDate, bounds) ? targetDate : ''}">
+          </label>
+          <div class="tb-treasury-target-result" aria-live="polite">${targetResults()}</div>
+          <p class="muted">${escapeHTML(targetText('estimate'))}</p>
         </div>
       </details>` : '';
     container.innerHTML = `
@@ -712,16 +889,41 @@ function getKpiScope() {
         <div class="tb-treasury-footer">
           <ul class="tb-treasury-legend">
             ${labels.map((label, i) => `<li style="--cf-key:${i === 3 ? danger : colors[i]}">${escapeHTML(label)}</li>`).join('')}
+            ${hasEstimate ? `<li style="--cf-key:${estimateColor}">${escapeHTML(estimateLabel)}</li>` : ''}
           </ul>
           <div class="tb-treasury-status" data-state="${status}" aria-live="polite">
             ${status ? `<strong>${escapeHTML(T('cashflow.status.' + status))}</strong><span>${escapeHTML(signedMoney.format(built.delta))} · ${escapeHTML(shortDate.format(built.lastActual.x))}</span>` : ''}
+            ${hasEstimate ? `<p class="muted">${escapeHTML(T('cashflow.estimate_note'))}</p>` : ''}
             ${built.actualGap ? `<p class="muted">${escapeHTML(actualGapText)}</p>` : ''}
             ${built.budgetGap ? `<p class="muted">${escapeHTML(T('cashflow.history_gap'))}</p>` : ''}
-            ${targetDetails}
           </div>
         </div>
+        ${targetDetails}
       </section>
     `;
+    const targetPanel = container.querySelector('.tb-treasury-target-panel');
+    const targetDisclosure = targetPanel?.closest('details');
+    const hydrateCountryCaptions = async () => {
+      if (!targetDisclosure?.open) return;
+      await loadTargetCountries(targetKey);
+      if (targetDisclosure.isConnected && targetDisclosure.open && targetKey === targetBudgetKey) {
+        targetPanel.querySelector('.tb-treasury-target-result').innerHTML = targetResults();
+      }
+    };
+    targetDisclosure?.addEventListener('toggle', hydrateCountryCaptions);
+    if (targetDisclosure?.open) void hydrateCountryCaptions();
+    targetPanel?.addEventListener('change', event => {
+      const input = event.target;
+      if (input.name === 'cf-target-deadline') targetMode = input.value;
+      else if (input.id === 'cf-target-date') targetDate = input.value;
+      else return;
+      targetPanel.querySelector('.tb-treasury-target-date').hidden = targetMode !== 'custom';
+      const dateInput = targetPanel.querySelector('#cf-target-date');
+      if (targetMode === 'custom' && dateInput.value && !validateTargetDate(dateInput.value, bounds)) {
+        dateInput.setAttribute('aria-invalid', 'true');
+      } else dateInput.removeAttribute('aria-invalid');
+      targetPanel.querySelector('.tb-treasury-target-result').innerHTML = targetResults();
+    });
     if (categoriesOpen) container.querySelector('.cashflow-cats')?.setAttribute('open', '');
     if (focused?.id) document.getElementById(focused.id)?.focus({ preventScroll: true });
     else if (focused?.dataset.cat) container.querySelector(`[data-cat="${CSS.escape(focused.dataset.cat)}"]`)?.focus({ preventScroll: true });
@@ -739,7 +941,14 @@ function getKpiScope() {
         })),
       });
     }
-    const values = built.points.flatMap(p => [p.real, p.budget, p.forecast]).concat(built.threshold).filter(Number.isFinite);
+    if (hasEstimate) {
+      // Append so the stable indices of the real, budget, forecast and fills never change.
+      series.push({ name: estimateLabel, type: 'line', data: built.points.map((p, i, points) => ({
+        x: p.x, y: p.estimated ?? (points[i - 1]?.estimated != null && p.real !== null ? p.real : null),
+      })) });
+      colors.push(estimateColor);
+    }
+    const values = built.points.flatMap(p => [p.real, p.budget, p.forecast, p.estimated]).concat(built.threshold).filter(Number.isFinite);
     const lo = values.reduce((a, v) => Math.min(a, v), Infinity), hi = values.reduce((a, v) => Math.max(a, v), -Infinity);
     const pad = lo === hi ? Math.max(1, Math.abs(lo) * 0.05) : (hi - lo) * 0.07;
     const axis = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 });
@@ -759,13 +968,13 @@ function getKpiScope() {
         max: Number.isFinite(hi) ? hi + pad : undefined,
         tickAmount: 4, labels: { formatter: v => axis.format(v) },
       },
-      stroke: { width: [3, 2, 3, 0, 0], dashArray: [0, 6, 7, 0, 0], curve: 'straight' },
-      fill: { opacity: [1, 1, 1, 0.3, 0.18] },
+      stroke: { width: [3, 2, 3, 0, 0, 2], dashArray: [0, 6, 7, 0, 0, 4], curve: 'straight' },
+      fill: { opacity: [1, 1, 1, 0.3, 0.18, 1] },
       markers: { size: 0, hover: { sizeOffset: 3 } },
       legend: { show: false },
       dataLabels: { enabled: false },
       tooltip: {
-        theme: chartTheme, shared: true, intersect: false, enabledOnSeries: [0, 1, 2],
+        theme: chartTheme, shared: true, intersect: false, enabledOnSeries: hasEstimate ? [0, 1, 2, 5] : [0, 1, 2],
         x: { formatter: ts => fullDate.format(ts) },
         y: { formatter: format },
       },

@@ -1666,11 +1666,34 @@ body.tb-capacitor-app .tb-wallet-list-tools{grid-column:1/-1}
 .tb-treasury-legend li:first-child::before { border-top-style: solid; }
 .tb-treasury-legend li::before { content: ""; display: inline-block; width: 15px; margin-inline-end: 5px; vertical-align: middle; border-top: 2px dashed var(--cf-key); }
 .tb-treasury-status { display: grid; gap: 3px; }
-.tb-treasury-target { margin-top: 6px; }
-.tb-treasury-target > summary { width: fit-content; cursor: pointer; min-height: 44px; }
-.tb-treasury-target > div { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--tb-line); border-radius: 12px; }
-.tb-treasury-target ul { list-style: none; display: grid; gap: 8px; padding: 0; margin: 8px 0 0; }
-.tb-treasury-target li { display: grid; gap: 2px; }
+/* Native disclosure and controls, styled with the brand accents. */
+.tb-treasury-target { margin-top: 8px; }
+.tb-treasury-target summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--tb-line); border-radius: 9px; font-weight: 700; cursor: pointer;
+}
+.tb-treasury-target summary::after { content: "⌄" / ""; }
+.tb-treasury-target[open] summary::after { transform: rotate(180deg); }
+.tb-treasury-target-panel {
+  display: grid; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--tb-line); border-radius: 12px;
+}
+.tb-treasury-target-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.tb-treasury-target fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.tb-treasury-target-options { display: flex; gap: 6px; flex-wrap: wrap; }
+.tb-treasury-target-options label {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; padding: 0 8px;
+  border: 1px solid var(--tb-line); border-radius: 8px; cursor: pointer;
+}
+.tb-treasury-target-options label:has(:checked) { background: #8CEB9B; color: #04343D; }
+.tb-treasury-target input { width: auto; }
+.tb-treasury-target-date[hidden] { display: none; }
+.tb-treasury-target ul { list-style: none; padding: 0; }
+.tb-treasury-target li {
+  display: grid; grid-template-columns: 1fr auto; gap: 5px; padding-block: 6px;
+  border-bottom: 1px solid var(--tb-line); overflow-wrap: anywhere;
+}
+.tb-treasury-target small { display: block; }
+.tb-treasury-target li > :last-child { text-align: right; }
 .tb-treasury-target p { margin: 0; }
 .tb-treasury-status[data-state="ahead"] strong { color: #137344; }
 .tb-treasury-status[data-state="behind"] strong { color: #B91C1C; }

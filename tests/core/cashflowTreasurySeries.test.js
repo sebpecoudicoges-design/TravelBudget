@@ -10,10 +10,11 @@ const expense = (day, amount, extra = {}) => ({
   walletId: 'eur', type: 'expense', amount, dateStart: `2026-12-${String(day).padStart(2, '0')}`, currency: 'EUR', ...extra,
 });
 
-function model({ transactions = [], balance = 100, pending = true, snapshot, wallets, effective, segment, start = 1, today = 3, end = 5 } = {}) {
+function model({ transactions = [], balance = 100, pending = true, snapshot, wallets, effective, segment, cache, datePrefix = '2026-12-', start = 1, today = 3, end = 5 } = {}) {
   const context = vm.createContext({
     window: {
       state: { activeTravelId: 'active', wallets: wallets || [{ id: 'eur', balance, currency: 'EUR', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: snapshot }], transactions },
+      __tbBudgetReferenceCache: cache,
       tbGetWalletEffectiveBalance: effective && (id => effective[id]),
       parseISODateOrNull: parse,
       getBudgetSegmentForDate: segment || (iso => iso >= '2026-12-03'
@@ -25,14 +26,16 @@ function model({ transactions = [], balance = 100, pending = true, snapshot, wal
       tbShouldHideFromBudgetViews: dailyBudgetRules.isInternalMovement,
       Core: { dailyBudgetRules },
     },
+    targetCountryCache: null, targetBudgetKey: null,
     excludedCats: new Set(['excluded']),
     includePendingExpenses: pending,
     includePendingIncomes: pending,
   });
   vm.runInContext(code.slice(code.indexOf('  function _toISODate('), code.indexOf('  let chart'))
     + code.slice(code.indexOf('  function round2('), code.indexOf('  function buildSeries(')), context);
-  const result = context.buildTreasury(date(start), date(end), date(today), 'EUR');
-  return { ...result, buildCatchUp: (gap, endDay) => context.buildCatchUp(date(today), date(endDay), gap, 'EUR'), split: context.splitTreasuryCrossings(result.points) };
+  const modelDate = day => parse(datePrefix + String(day).padStart(2, '0'));
+  const result = context.buildTreasury(modelDate(start), modelDate(end), modelDate(today), 'EUR');
+  return { ...result, bounds: (selectedEnd, period, segments, current) => context.catchUpBounds(date(today), selectedEnd, period, segments, current), validDate: context.validateTargetDate, buildCatchUp: (gap, endDay) => context.buildCatchUp(date(today), date(endDay), gap, 'EUR'), split: context.splitTreasuryCrossings(result.points) };
 }
 
 it('uses each historical segment and only adjusts budget-eligible rows, preserving income and off-budget expenses', () => {
@@ -139,8 +142,68 @@ it('calculates the catch-up target from tomorrow through the final day, without 
 it('reallocates the cut if a day has little room and accounts for each cent', () => {
   const r = model({ today: 1, end: 4, segment: day => ({ baseCurrency:'EUR', dailyBudgetBase: day.endsWith('02') ? 1 : 10 }) });
   const result = JSON.parse(JSON.stringify(r.buildCatchUp(10.01, 4)));
-  expect(result.groups.map(({ budget, target }) => [budget,target])).toEqual([[1,0],[10,5.49],[10,5.5]]);
-  expect(r.buildCatchUp(22, 4)).toMatchObject({ reason: 'insufficient' });
+  expect(result.groups.map(({ budget, target, targetMax }) => [budget,target,targetMax])).toEqual([[1,0,0],[10,5.49,5.5]]);
+  expect(r.buildCatchUp(22, 4)).toMatchObject({ reason: 'insufficient', remaining: 1 });
   expect(r.buildCatchUp(1, 1)).toMatchObject({ reason: 'ended' });
   expect(model({ today: 1, segment: () => null }).buildCatchUp(1, 3)).toMatchObject({ reason: 'missing' });
+});
+
+it('bounds targets to the active segment, calendar month and known scope, not unrelated periods', () => {
+  const r = model({ today: 11 });
+  const current = { id: 'current', periodId: 'p', end: '2026-12-14' };
+  const bounds = r.bounds('2027-12-31', { id: 'p', end: '2027-01-31' }, [current, { periodId: 'other', end: '2030-01-31' }], current);
+  expect(bounds).toEqual({ first: '2026-12-12', last: '2027-01-31', periodEnd: '2026-12-14', monthEnd: '2026-12-31' });
+  expect(r.validDate('2027-01-09', bounds)).toBe(true);
+  for (const invalid of ['2026-12-11', '2026-12-32', '2027-02-01', '', '2027-01-09T00:00:00Z']) expect(r.validDate(invalid, bounds)).toBe(false);
+  expect(r.bounds('2026-12-15', null, [], null)).toMatchObject({ periodEnd: '2026-12-15', monthEnd: '2026-12-15' });
+});
+
+it('groups one-cent steps, but keeps distinct budget periods and explicit ISO3 country labels', () => {
+  const r = model({ today: 1, segment: day => ({
+    id: day < '2026-12-04' ? 'p1' : 'p2', label: day < '2026-12-04' ? 'Tahiti' : 'Next', baseCurrency: 'EUR', dailyBudgetBase: 20,
+  }), cache: { travelId: 'active', segmentOverrides: { p1: { country_code: 'PYF' } }, countries: [{ country_code: 'PYF', country_name: 'Polynésie française' }] } });
+  expect(r.buildCatchUp(9.01, 5).groups).toMatchObject([
+    { label: 'Tahiti', countryName: 'Polynésie française', countryCode: 'PYF', target: 17.74, targetMax: 17.75 },
+    { label: 'Next', countryCode: '', target: 17.75, targetMax: 17.75 },
+  ]);
+});
+
+
+it('reconstructs estimated paid history up to the day before a March 25 reference without rewriting verified totals', () => {
+  const wallet = { id: 'eur', balance: 100, currency: 'EUR', createdAt: '2026-03-21T00:00:00', balanceSnapshotAt: '2026-03-25T08:00:00' };
+  const move = (day, amount, extra = {}) => {
+    const dayISO = `2026-03-${day}`;
+    return { ...expense(day, amount), dateStart: dayISO, paidAt: dayISO + 'T06:00:00', ...extra };
+  };
+  const transactions = [move(23, 15), move(24, 5, { type: 'income' }), move(23, 999, { payNow: false }),
+    move(26, 10), move(24, 7, { paidAt: '2026-03-26T10:00:00' })];
+  const common = { wallets: [wallet], effective: { eur: 83 }, datePrefix: '2026-03-', start: 20, today: 27, end: 27 };
+  const result = model({ ...common, transactions });
+  expect(result.points.map(p => p.real)).toEqual([0, null, null, null, null, 93, 83, 83]);
+  expect(result.points.map(p => p.estimated)).toEqual([null, 110, 110, 95, 100, null, null, null]);
+  expect(result.current).toBe(83);
+  expect(result.firstActual).toBe(Date.parse('2026-03-20'));
+  expect(result.interrupted).toBe(true);
+});
+
+it('uses the exchange rate for each estimated day, never a fabricated rate', () => {
+  const wallet = { id: 'eur', balance: 100, currency: 'AUD', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: '2026-12-04T08:00:00' };
+  const result = model({ wallets:[wallet], today: 4, end: 4, segment: day => day.endsWith('02') ? null
+    : { dailyBudgetBase: 10, baseCurrency: day.endsWith('01') ? 'AUD' : 'EUR' },
+    transactions: [expense(3, 20, { currency:'AUD', paidAt: '2026-12-03T12:00:00' })] });
+  expect(result.points.map(p => p.estimated)).toEqual([60, null, 25, null]);
+  const noEvidence = model({ wallets: [wallet], today: 4, end: 4 });
+  expect(noEvidence.points.every(p => p.estimated === null)).toBe(true);
+});
+
+it('keeps paired internal movements neutral in the estimated total and never applies an orphan leg', () => {
+  const wallets = [
+    { id: 'eur', balance: 80, currency: 'EUR', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: '2026-12-04T10:00:00' },
+    { id: 'other', balance: 40, currency: 'EUR', createdAt: '2026-12-01T00:00:00', balanceSnapshotAt: '2026-12-04T10:00:00' },
+  ];
+  const transfer = (type, walletId) => expense(2, 20, { type, walletId, isInternal: true, internalTransferId: 'pair', paidAt:'2026-12-02T06:00:00' });
+  const transactions = [transfer('expense','eur'), transfer('income','other'), expense(3, 99, { isInternal:true, internalTransferId:'orphan', paidAt:'2026-12-03T06:00:00' })];
+  const result = model({ wallets, transactions, today: 4, end: 4 });
+  expect(result.points.map(p => p.estimated)).toEqual([120, 120, 120, null]);
+  expect(result.current).toBe(120);
 });

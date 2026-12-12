@@ -3,7 +3,7 @@ import { fixtureTables, fixtureUser, installConnectedFixture } from '../../scrip
 
 test.use({ serviceWorkers: 'block' });
 
-for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']]) {
+for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], [360, 'light', 'es']]) {
   test(`treasury displays both budget crossings and honest gaps (${width}px, ${theme})`, async ({ page, baseURL }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     const dates = { start_date: '2026-10-20', end_date: '2026-10-29' };
@@ -19,6 +19,11 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
       periods: [{ ...fixtureTables.periods[0], ...dates }],
       budget_segments: [{ ...fixtureTables.budget_segments[0], ...dates }],
     };
+    tables.budget_segment_budget_reference_override = [{
+      ...fixtureTables.budget_segments[0], budget_segment_id: fixtureTables.budget_segments[0].id,
+      country_code: 'PYF', is_enabled: true,
+    }];
+    tables.v_country_budget_reference_latest = [{ country_code: 'PYF', country_name: 'Polynésie française' }];
     const fixture = await installConnectedFixture(page, baseURL, { tables });
     await page.routeWebSocket(url => url.origin === baseURL.replace(/^http/, 'ws'), ws => ws.connectToServer());
     await page.addInitScript(({ user, lang }) => {
@@ -56,6 +61,7 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
     if (lang === 'fr') {
       await page.evaluate(async () => {
         window.state.budgetSegments[0].start = '2026-10-20';
+        window.state.wallets[0].createdAt = '2026-10-20T07:00:00';
         window.state.wallets[0].balanceSnapshotAt = '2026-10-22T12:00:00';
         await window.renderCashflowChart();
       });
@@ -65,6 +71,16 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
       expect(dates.slice(0,2)).toEqual([['2026-10-20',null],['2026-10-21',null]]);
       expect(dates[2][0]).toBe('2026-10-22');
       expect(dates[2][1]).not.toBeNull();
+      await expect(chart.getByText('Solde estimé', { exact: true })).toBeVisible();
+      await expect(chart.getByText(/mouvements enregistrés avant le relevé/)).toBeVisible();
+      const estimation = await page.evaluate(() => {
+        const config = window.__cashflowChart.w.config;
+        return { points: config.series[5].data.slice(0, 3).map(p => p.y), dash: config.stroke.dashArray[5] };
+      });
+      expect(estimation.points.every(Number.isFinite)).toBe(true);
+      expect(estimation.dash).toBeGreaterThan(0);
+      await chart.screenshot({ path: testInfo.outputPath('estimated-treasury-fr.png') });
+
     }
     await page.evaluate(async () => {
       const segment = window.state.budgetSegments[0];
@@ -74,10 +90,38 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en']])
       await window.renderCashflowChart();
     });
     const target = chart.locator('.tb-treasury-target');
-    await expect(target.locator('summary')).toHaveText(lang === 'fr' ? 'Voir ma cible' : 'See my target');
+    await expect(target.locator('summary')).toHaveText(({ fr: 'Voir ma cible', en: 'See my target', es: 'Ver mi objetivo' })[lang]);
     await expect(target.locator('li')).toBeHidden();
     await target.locator('summary').click();
-    await expect(target.locator('li')).toContainText(lang === 'fr' ? /Cible par jour : 20/ : /Target per day : €20/);
+    const radio = target.locator('#cf-target-period');
+    const month = target.locator('#cf-target-month');
+    const custom = target.locator('#cf-target-custom');
+    const date = target.locator('#cf-target-date');
+    const results = target.locator('.tb-treasury-target-result');
+    await expect(radio).toBeChecked();
+    await expect(date).toBeHidden();
+    await expect(target.locator('li')).toContainText(/20/);
+    await expect(target.locator('li')).toContainText('Polynésie française');
+    await month.focus();
+    await month.press('Space');
+    await expect(month).toBeChecked();
+    await expect(month).toBeFocused();
+    await expect(date).toBeHidden();
+    await custom.check();
+    await expect(date).toBeVisible();
+    await expect(target.locator('li')).toHaveCount(0);
+    await date.fill('2026-10-25');
+    await expect(date).toBeFocused();
+    await expect(results).toContainText(/25/);
+    await date.fill('2026-10-30');
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect(target.locator('li')).toHaveCount(0);
+    await date.fill('2026-10-29');
+    await expect(date).not.toHaveAttribute('aria-invalid');
+    await expect(target.locator('li')).toHaveCount(1);
+    await expect(target.locator('li')).toContainText(/20/);
+    expect(await target.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await target.screenshot({ path: testInfo.outputPath(`cible-${width}-${theme}-${lang}.png`) });
     expect(await page.evaluate(() => window.state.budgetSegments[0].dailyBudgetBase)).toBe(25);
     expect(fixture.failures).toEqual([]);
   });
