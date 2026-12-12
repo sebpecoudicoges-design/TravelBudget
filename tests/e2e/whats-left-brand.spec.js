@@ -4,7 +4,7 @@ test.use({ serviceWorkers: 'block' });
 test('project and signed-out app share What’s Left branding without changing onboarding links', async ({ page, request }) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const budgetHeadline = {
-    fr: 'Sache ce qu’il te reste.',
+    fr: 'Combien peux-tu encore dépenser ?',
     en: 'Know what you have left.',
     es: 'Descubre cuánto te queda.',
   };
@@ -37,8 +37,8 @@ test('project and signed-out app share What’s Left branding without changing o
     await expect.poll(() => page.locator('header .brand img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('[data-i18n="landing.web"]')).toHaveAttribute('href', '/');
     await expect(page.locator('form[name="travelbudget-alpha"]')).toHaveCount(1);
-    await expect(page.locator('[data-i18n="alpha.join"]')).toHaveAttribute('href', 'https://play.google.com/apps/testing/fr.pecloud.travelbudget');
-    await expect(page.locator('#apk-download')).toHaveAttribute('href', /travelbudget-10\.5\.409.*\.apk$/);
+    await expect(page.locator('.hero [data-i18n="landing.play"]')).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=fr.pecloud.travelbudget');
+    await expect(page.locator('#apk-download')).toHaveAttribute('href', /travelbudget-10\.5\.411.*\.apk$/);
   }
   await page.locator('[data-i18n="landing.web"]').click();
   await expect(page).toHaveTitle('What’s Left');
