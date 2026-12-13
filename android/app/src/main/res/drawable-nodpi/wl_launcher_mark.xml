@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transparent WL mark only: the adaptive system supplies the mask and the background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.65" android:scaleY="0.65"
+        android:translateX="86.35" android:translateY="80.18">
+        <path android:fillColor="#FFF8EA"
+            android:pathData="M66,158h42l34,121 39,-121h37l39,121 34,-121h42l-57,172h-40l-37,-110 -38,110h-39z M339,158h40v129h77v34H339z"/>
+        <path android:fillColor="#52BA78"
+            android:pathData="M347,349v15c0,10 24,19 54,19s54,-9 54,-19v-15z"/>
+        <path android:fillColor="#76D28A" android:strokeColor="#0C4842" android:strokeWidth="4"
+            android:pathData="M455,349 A54,15 0,1 1,347 349 A54,15 0,1 1,455 349 Z"/>
+    </group>
+</vector>
