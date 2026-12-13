@@ -38,7 +38,8 @@
   }
 
   let chart = null;
-  let targetMode = "period", targetDate = "", targetBudgetKey = null;
+  const targetModes = ['period', 'month', 'three_months', 'six_months', 'custom'];
+  let targetMode = "period", targetDate = "", savedTargetDate = "", targetBudgetKey = null, targetPreferenceKey = null;
   let targetCountryCache;
 
   // UI state
@@ -637,6 +638,33 @@ function getKpiScope() {
 
   const isTargetISO = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && _toISODate(_parseISODate(value)) === value;
 
+  function loadTargetPreference() {
+    const account = window.sbUser?.id;
+    const budget = window.state?.activeTravelId;
+    const key = account && budget ? 'tb_cashflow_target_v1:' + JSON.stringify([account, budget]) : '';
+    if (key === targetPreferenceKey) return;
+    targetPreferenceKey = key;
+    let saved;
+    try { if (key) saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+    targetMode = targetModes.includes(saved?.mode) ? saved.mode : 'period';
+    targetDate = savedTargetDate = isTargetISO(saved?.date) ? saved.date : '';
+  }
+
+  function saveTargetPreference() {
+    try {
+      if (targetPreferenceKey) {
+        localStorage.setItem(targetPreferenceKey, JSON.stringify({ mode: targetMode, date: savedTargetDate }));
+      }
+    } catch (_) { /* The simulator remains usable without local storage. */ }
+  }
+
+  function addTargetMonths(today, count) {
+    const date = new Date(today.getFullYear(), today.getMonth() + count, 1);
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(today.getDate(), lastDay));
+    return _toISODate(date);
+  }
+
   function catchUpBounds(today, selectedEnd, period, segments, current) {
     const todayISO = _toISODate(today);
     const first = _toISODate(_addDays(today, 1));
@@ -648,6 +676,8 @@ function getKpiScope() {
       first, last,
       periodEnd: isTargetISO(periodEnd) && periodEnd >= todayISO ? periodEnd : selectedEnd,
       monthEnd: monthEnd < last ? monthEnd : last,
+      threeMonths: addTargetMonths(today, 3),
+      sixMonths: addTargetMonths(today, 6),
     };
   }
 
@@ -868,20 +898,43 @@ function getKpiScope() {
     const catchUpOpen = container.querySelector('.tb-treasury-target')?.open;
     const catchUp = built.catchUp;
     const targetKey = JSON.stringify([window.state?.activeTravelId, window.state?.period?.id]);
-    if (targetKey !== targetBudgetKey) { targetMode = 'period'; targetDate = ''; targetBudgetKey = targetKey; }
+    targetBudgetKey = targetKey;
+    loadTargetPreference();
     const targetText = key => T('cashflow.target.' + key);
     const bounds = catchUp?.bounds;
     const customAvailable = bounds && bounds.first <= bounds.last;
-    if (!customAvailable && targetMode === 'custom') targetMode = 'period';
     let countryDisplay;
     try { countryDisplay = new Intl.DisplayNames([lang], { type: 'region' }); } catch (_) {}
-    const targetResults = () => {
-      const deadline = targetMode === 'period' ? bounds.periodEnd : targetMode === 'month' ? bounds.monthEnd : targetDate;
-      if (targetMode === 'custom' && !validateTargetDate(deadline, bounds)) {
-        return `<p class="muted">${escapeHTML(targetText(deadline ? 'invalid_date' : 'choose_date'))}</p>`;
+    const presetDeadlines = bounds ? { period: bounds.periodEnd, month: bounds.monthEnd,
+      three_months: bounds.threeMonths, six_months: bounds.sixMonths } : {};
+    const simulations = new Map();
+    const simulate = deadline => {
+      if (!simulations.has(deadline)) {
+        simulations.set(deadline, buildCatchUp(catchUp.today, _parseISODate(deadline), catchUp.gap, built.currency));
       }
-      const result = buildCatchUp(catchUp.today, _parseISODate(deadline), catchUp.gap, built.currency);
-      const cutoff = `<p class="muted">${escapeHTML(targetText('deadline'))} · ${escapeHTML(fullDate.format(Date.parse(deadline)))}</p>`;
+      return simulations.get(deadline);
+    };
+    // An already-zero budget does not make the simulation invalid. Only hide
+    // horizons which would reduce a previously positive period to zero.
+    const reducesPeriodToZero = result => result.groups?.some(g => g.budget > 0 && g.targetCents === 0);
+    const visibleModes = catchUp ? targetModes.filter(mode => mode === 'custom'
+      || !reducesPeriodToZero(simulate(presetDeadlines[mode]))) : [];
+    const currentTargetMode = () => {
+      const available = visibleModes.filter(mode => mode !== 'custom' || customAvailable);
+      return available.includes(targetMode) ? targetMode : available[0];
+    };
+    const selectedTargetMode = currentTargetMode();
+    const targetHint = key => `<p class="muted">${escapeHTML(targetText(key))}</p>`;
+    const targetResults = () => {
+      const mode = currentTargetMode();
+      if (!mode) return targetHint('zero_period');
+      const deadline = mode === 'custom' ? targetDate : presetDeadlines[mode];
+      if (mode === 'custom' && !validateTargetDate(deadline, bounds)) {
+        return targetHint(deadline ? 'invalid_date' : 'choose_date');
+      }
+      const result = simulate(deadline);
+      if (mode === 'custom' && reducesPeriodToZero(result)) return targetHint('zero_period');
+      const cutoff = `<p class="muted" data-cashflow-target-deadline="${escapeHTML(deadline)}">${escapeHTML(targetText('deadline'))} · ${escapeHTML(fullDate.format(Date.parse(deadline)))}</p>`;
       if (!result.groups) return `${cutoff}<p class="muted">${escapeHTML(targetText(result.reason))}</p>`;
       const insufficient = result.reason === 'insufficient';
       const shortfall = insufficient
@@ -905,10 +958,10 @@ function getKpiScope() {
           <div class="tb-treasury-target-head"><b>${escapeHTML(targetText('objective'))}</b>
             <span>${escapeHTML(targetText('gap'))} · <b>${escapeHTML(format(catchUp.gap))}</b></span></div>
           <fieldset><legend>${escapeHTML(targetText('deadline'))}</legend><div class="tb-treasury-target-options">
-            ${['period', 'month', 'custom'].map(mode => `<label><input type="radio" name="cf-target-deadline" id="cf-target-${mode}" value="${mode}" ${targetMode === mode ? 'checked' : ''} ${mode === 'custom' && !customAvailable ? 'disabled' : ''}>${escapeHTML(targetText(mode))}</label>`).join('')}
+            ${visibleModes.map(mode => `<label><input type="radio" name="cf-target-deadline" id="cf-target-${mode}" value="${mode}" ${selectedTargetMode === mode ? 'checked' : ''} ${mode === 'custom' && !customAvailable ? 'disabled' : ''}>${escapeHTML(targetText(mode))}</label>`).join('')}
           </div></fieldset>
-          <label class="tb-treasury-target-date" ${targetMode !== 'custom' ? 'hidden' : ''}>${escapeHTML(targetText('custom'))}
-            <input id="cf-target-date" type="date" min="${bounds.first}" max="${bounds.last}" value="${validateTargetDate(targetDate, bounds) ? targetDate : ''}">
+          <label class="tb-treasury-target-date" ${selectedTargetMode !== 'custom' ? 'hidden' : ''}>${escapeHTML(targetText('custom'))}
+            <input id="cf-target-date" type="date" min="${bounds.first}" max="${bounds.last}" value="${isTargetISO(targetDate) ? targetDate : ''}" ${selectedTargetMode === 'custom' && targetDate && (!validateTargetDate(targetDate, bounds) || reducesPeriodToZero(simulate(targetDate))) ? 'aria-invalid="true"' : ''}>
           </label>
           <div class="tb-treasury-target-result" aria-live="polite">${targetResults()}</div>
           <p class="muted">${escapeHTML(targetText('estimate'))}</p>
@@ -959,6 +1012,7 @@ function getKpiScope() {
       if (!targetDisclosure?.open) return;
       await loadTargetCountries(targetKey);
       if (targetDisclosure.isConnected && targetDisclosure.open && targetKey === targetBudgetKey) {
+        simulations.clear();
         targetPanel.querySelector('.tb-treasury-target-result').innerHTML = targetResults();
       }
     };
@@ -966,12 +1020,18 @@ function getKpiScope() {
     if (targetDisclosure?.open) void hydrateCountryCaptions();
     targetPanel?.addEventListener('change', event => {
       const input = event.target;
-      if (input.name === 'cf-target-deadline') targetMode = input.value;
-      else if (input.id === 'cf-target-date') targetDate = input.value;
-      else return;
+      if (input.name === 'cf-target-deadline' && targetModes.includes(input.value)) {
+        targetMode = input.value;
+      } else if (input.id === 'cf-target-date') {
+        targetMode = 'custom';
+        targetDate = input.value;
+        if (!targetDate || validateTargetDate(targetDate, bounds)) savedTargetDate = targetDate;
+      } else return;
+      saveTargetPreference();
       targetPanel.querySelector('.tb-treasury-target-date').hidden = targetMode !== 'custom';
       const dateInput = targetPanel.querySelector('#cf-target-date');
-      if (targetMode === 'custom' && dateInput.value && !validateTargetDate(dateInput.value, bounds)) {
+      if (targetMode === 'custom' && dateInput.value &&
+          (!validateTargetDate(dateInput.value, bounds) || reducesPeriodToZero(simulate(dateInput.value)))) {
         dateInput.setAttribute('aria-invalid', 'true');
       } else dateInput.removeAttribute('aria-invalid');
       targetPanel.querySelector('.tb-treasury-target-result').innerHTML = targetResults();

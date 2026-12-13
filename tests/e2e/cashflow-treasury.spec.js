@@ -49,7 +49,9 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
       };
     });
     expect(result).toMatchObject({ bridge: [700, 700], futureBudget: true, area: [true, true], overflow: false });
-    expect(result.validPaths).toBe(3);
+    await expect.poll(() => chart.locator('#cashflowCurve').evaluate(el =>
+      [...el.querySelectorAll('.apexcharts-rangeArea')].filter(p => p.getAttribute('d') && !p.getAttribute('d').includes('NaN')).length
+    )).toBe(3);
     await chart.screenshot({ path: testInfo.outputPath(`tresorerie-${width}-${theme}.png`) });
     await page.evaluate(async () => {
       window.state.budgetSegments[0].start = '2026-10-22';
@@ -95,6 +97,8 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
     await target.locator('summary').click();
     const radio = target.locator('#cf-target-period');
     const month = target.locator('#cf-target-month');
+    const threeMonths = target.locator('#cf-target-three_months');
+    const sixMonths = target.locator('#cf-target-six_months');
     const custom = target.locator('#cf-target-custom');
     const date = target.locator('#cf-target-date');
     const results = target.locator('.tb-treasury-target-result');
@@ -107,12 +111,30 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
     await expect(month).toBeChecked();
     await expect(month).toBeFocused();
     await expect(date).toBeHidden();
+    await threeMonths.check();
+    await expect(results.locator('p').first()).toContainText('2027');
+    await expect(target.locator('li')).toHaveCount(0);
+    await sixMonths.check();
+    await expect(sixMonths).toBeChecked();
+    await expect(date).toBeHidden();
+    const expectedCutoffs = await page.evaluate(() => {
+      const today = window.getDisplayDateISO().slice(0, 10);
+      const [year, month, day] = today.split('-').map(Number);
+      return [3,6].map(n => new Date(Date.UTC(year, month + n - 1, day)).toISOString().slice(0, 10));
+    });
+    // The exact date is shown even when there is no budget at that horizon.
+    await expect(results.locator('p').first()).toHaveAttribute('data-cashflow-target-deadline', expectedCutoffs[1]);
+    const sixCutoff = await results.locator('p').first().textContent();
+    await threeMonths.check();
+    await expect(results.locator('p').first()).toHaveAttribute('data-cashflow-target-deadline', expectedCutoffs[0]);
+    expect(await results.locator('p').first().textContent()).not.toBe(sixCutoff);
     await custom.check();
     await expect(date).toBeVisible();
     await expect(target.locator('li')).toHaveCount(0);
     await date.fill('2026-10-25');
     await expect(date).toBeFocused();
-    await expect(results).toContainText(/25/);
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect(target.locator('li')).toHaveCount(0);
     await date.fill('2026-10-30');
     await expect(date).toHaveAttribute('aria-invalid', 'true');
     await expect(target.locator('li')).toHaveCount(0);
@@ -131,11 +153,34 @@ for (const [width, theme, lang] of [[1440, 'light', 'fr'], [390, 'dark', 'en'], 
         window.state.transactions[0].amount = 5000;
         await window.renderCashflowChart();
       });
-      await expect(target.locator('.tb-treasury-target-shortfall')).toBeVisible();
-      await expect(target.locator('li')).toContainText('Polynésie française');
-      await expect(target.locator('li')).toContainText('Budget prévu par jour');
-      await expect(target.locator('li')).toContainText('Scénario sans dépense');
+      await expect(radio).toHaveCount(0);
+      await expect(month).toHaveCount(0);
+      await expect(custom).toBeChecked();
+      await expect(date).toBeVisible();
+      await expect(date).toHaveAttribute('aria-invalid', 'true');
+      await expect(target.locator('li')).toHaveCount(0);
+      await expect(results).toContainText(/Essaie une date plus lointaine/);
       await target.screenshot({ path: testInfo.outputPath('cible-ecart-restant.png') });
+      await page.reload();
+      await expect(chart.locator('#cashflowCurve svg').first()).toBeVisible();
+      await page.evaluate(async () => {
+        window.state.budgetSegments[0].dailyBudgetBase = 25;
+        await window.renderCashflowChart();
+      });
+      await target.locator('summary').click();
+      await expect(custom).toBeChecked();
+      await expect(date).toHaveValue('2026-10-27');
+      await sixMonths.check();
+      await page.reload();
+      await expect(chart.locator('#cashflowCurve svg').first()).toBeVisible();
+      await page.evaluate(async () => {
+        window.state.budgetSegments[0].dailyBudgetBase = 25;
+        await window.renderCashflowChart();
+      });
+      await target.locator('summary').click();
+      await expect(sixMonths).toBeChecked();
+      await custom.check();
+      await expect(date).toHaveValue('2026-10-27');
     }
     expect(fixture.failures).toEqual([]);
   });

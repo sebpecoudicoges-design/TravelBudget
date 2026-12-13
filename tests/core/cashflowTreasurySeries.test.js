@@ -173,7 +173,7 @@ it('bounds targets to the active segment, calendar month and known scope, not un
   const r = model({ today: 11 });
   const current = { id: 'current', periodId: 'p', end: '2026-12-14' };
   const bounds = r.bounds('2027-12-31', { id: 'p', end: '2027-01-31' }, [current, { periodId: 'other', end: '2030-01-31' }], current);
-  expect(bounds).toEqual({ first: '2026-12-12', last: '2027-01-31', periodEnd: '2026-12-14', monthEnd: '2026-12-31' });
+  expect(bounds).toEqual({ first: '2026-12-12', last: '2027-01-31', periodEnd: '2026-12-14', monthEnd: '2026-12-31', threeMonths: '2027-03-11', sixMonths: '2027-06-11' });
   expect(r.validDate('2027-01-09', bounds)).toBe(true);
   for (const invalid of ['2026-12-11', '2026-12-32', '2027-02-01', '', '2027-01-09T00:00:00Z']) expect(r.validDate(invalid, bounds)).toBe(false);
   expect(r.bounds('2026-12-15', null, [], null)).toMatchObject({ periodEnd: '2026-12-15', monthEnd: '2026-12-15' });
