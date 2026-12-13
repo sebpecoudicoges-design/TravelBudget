@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "047ab7fcdc4ee7b57f969d782d8fae02e60e5292",
-  "snapshotFingerprint": "e7edb33b922dda257928139855ed7293fe78cc3cff87cb1700260726ae80d967",
-  "generatedAt": "2026-12-13T06:15:02.670Z",
+  "commit": "5e8f2ee27cff402b9c6807d693a809371bb5cb34",
+  "snapshotFingerprint": "27d48c21848a63b0a23450583134e3026728148733bc60d3e367d809ebc9d5c0",
+  "generatedAt": "2026-12-13T06:52:24.900Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -408,6 +408,7 @@
     "tests/e2e/member-plus.spec.js",
     "tests/e2e/mobile-quick-transaction.spec.js",
     "tests/e2e/mobile-shell-review.spec.js",
+    "tests/e2e/module-video-guides.spec.js",
     "tests/e2e/nav-wallet-language.spec.js",
     "tests/e2e/nutrition-edit-storage.spec.js",
     "tests/e2e/nutrition-pending-persistence.spec.js",
@@ -682,6 +683,7 @@
     "tests/e2e/member-plus.spec.js",
     "tests/e2e/mobile-quick-transaction.spec.js",
     "tests/e2e/mobile-shell-review.spec.js",
+    "tests/e2e/module-video-guides.spec.js",
     "tests/e2e/nav-wallet-language.spec.js",
     "tests/e2e/nutrition-edit-storage.spec.js",
     "tests/e2e/nutrition-pending-persistence.spec.js",

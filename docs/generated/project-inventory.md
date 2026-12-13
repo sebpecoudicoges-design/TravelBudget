@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `047ab7fcdc4ee7b57f969d782d8fae02e60e5292`
-> Empreinte du snapshot : `e7edb33b922dda257928139855ed7293fe78cc3cff87cb1700260726ae80d967`
-> Généré le : `2026-12-13T06:15:02.670Z`
+> Commit analysé : `5e8f2ee27cff402b9c6807d693a809371bb5cb34`
+> Empreinte du snapshot : `27d48c21848a63b0a23450583134e3026728148733bc60d3e367d809ebc9d5c0`
+> Généré le : `2026-12-13T06:52:24.900Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 79 |
-| Fichiers de tests | 278 |
+| Fichiers de tests | 279 |
 | Migrations Supabase | 197 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -434,6 +434,7 @@ Modules :
 - `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
+- `tests/e2e/module-video-guides.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`
 - `tests/e2e/nutrition-pending-persistence.spec.js`
@@ -564,6 +565,7 @@ Modules :
 - `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
+- `tests/e2e/module-video-guides.spec.js`
 - `tests/e2e/nav-wallet-language.spec.js`
 - `tests/e2e/nutrition-edit-storage.spec.js`
 - `tests/e2e/nutrition-pending-persistence.spec.js`
