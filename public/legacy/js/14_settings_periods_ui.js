@@ -2773,9 +2773,12 @@ async function tbOpenGuidedAccountSetup({ onReady, resume } = {}) {
           isCurrent,
           showView: view => window.showView?.(view),
           hasBudget: () => Boolean(state.period?.id),
-          getWallet: () => (state.wallets || []).find(wallet => !wallet.archived && (!state.activeTravelId || wallet.travelId === state.activeTravelId)),
+          getWallet: id => (state.wallets || []).find(wallet => !wallet.archived && (!id || String(wallet.id) === String(id)) && (!state.activeTravelId || String(wallet.travelId) === String(state.activeTravelId))),
           createWallet: () => window.createWallet(undefined,true),
           openTransaction: openFirstTransaction,
+          onTransactionChoice: walletId => remember('transaction', walletId),
+          onDefer: () => remember(null),
+          resumeWalletId: resume?.walletId,
           editPeriod() {
             const segment = document.querySelector('#seg-list .tb-period-card');
             const edit = segment?.querySelector('[data-act="edit-seg"]');
@@ -2789,14 +2792,7 @@ async function tbOpenGuidedAccountSetup({ onReady, resume } = {}) {
           fromStep, resumeBudget,
         });
         if (start === "wallets") { showGuide("wallets"); return; }
-        if (start === "transaction") {
-          const wallet = (state.wallets || []).find(w => w.id === resume.walletId && !w.archived);
-          if (wallet) {
-            window.showView?.("transactions");
-            openFirstTransaction(wallet.id);
-          } else showGuide("wallets");
-          return;
-        }
+        if (start === "transaction") { showGuide("transaction"); return; }
         const marker = tbFirstBudgetDraft(uid);
         if (!marker || state.period?.id !== marker.periodId || state.activeTravelId !== marker.travelId) {
           if (resume) remember("wallets");

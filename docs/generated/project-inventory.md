@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `422130d90f9315b503d39100e5752df19c1c95d0`
-> Empreinte du snapshot : `d26e4ea13e1980c507a0592902735b996fb9db09b0c13b59f393fe1134c822a1`
-> Généré le : `2026-12-12T20:33:55.831Z`
+> Commit analysé : `fbd15fafc2f14bfec458dba5dfe18d401239cc41`
+> Empreinte du snapshot : `0a4dc9fd1b26b0301629c63b0056dd1fd19542ddfecad74f124a6e73cf4b2bcc`
+> Généré le : `2026-12-13T04:51:44.247Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 79 |
-| Fichiers de tests | 274 |
+| Fichiers de tests | 276 |
 | Migrations Supabase | 196 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -439,6 +439,7 @@ Modules :
 - `tests/e2e/nutrition-storage-recovery.spec.js`
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
+- `tests/e2e/onboarding-feedback.spec.js`
 - `tests/e2e/project-demo.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
@@ -566,6 +567,7 @@ Modules :
 - `tests/e2e/nutrition-storage-recovery.spec.js`
 - `tests/e2e/offline-queue-revision.spec.js`
 - `tests/e2e/offline-queue-tabs.spec.js`
+- `tests/e2e/onboarding-feedback.spec.js`
 - `tests/e2e/project-demo.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
@@ -690,6 +692,7 @@ Modules :
 - `tests/ui/documentsDomainContract.test.js`
 - `tests/ui/errorBusContract.test.js`
 - `tests/ui/feedbackContract.test.js`
+- `tests/ui/guidedPhonePicker.test.js`
 - `tests/ui/helpPopoverContract.test.js`
 - `tests/ui/helpViewContract.test.js`
 - `tests/ui/inboxDomainContract.test.js`

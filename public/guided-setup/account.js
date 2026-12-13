@@ -1,5 +1,6 @@
 import { mountCurrencyCombobox } from './currency-combobox.js';
 import { accountQuestions, normalizePhone, validBirthDate } from './account-questions.js';
+import { mountPhonePicker } from './phone-picker.js';
 import { loadRealStartStyles } from './real-start.js';
 
 const errors = {
@@ -98,7 +99,7 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       </div>
       <details class="tb-setup-disclosure" data-account-options>
         <summary>${t("Réglages facultatifs", "Optional settings")}</summary>
-      <div class="tb-quiz-field"><label class="field">${q.fields[2]}<input name="phone" type="tel" autocomplete="tel" placeholder="${q.phonePlaceholder}" aria-describedby="tb-optional-phone"></label><p class="muted tb-optional-help" id="tb-optional-phone">${q.hints[2]}</p></div>
+      <div class="tb-quiz-field"><label class="field" for="tb-guided-phone">${q.fields[2]}</label><div class="tb-phone-picker" data-phone-picker><input id="tb-guided-phone" name="phone" type="tel" autocomplete="tel-national" inputmode="tel" maxlength="28" aria-describedby="tb-optional-phone tb-phone-error"></div><p id="tb-phone-error" role="status"></p><p class="muted tb-optional-help" id="tb-optional-phone">${q.hints[2]}</p></div>
       <div class="tb-quiz-field" ><label class="field">${q.fields[3]}<input name="birth" type="date" autocomplete="bday" aria-describedby="tb-optional-birth"></label><p class="muted tb-optional-help" id="tb-optional-birth">${q.hints[3]}</p></div>
       <div class="tb-quiz-field" >
         <label class="field">${q.fields[4]}
@@ -124,7 +125,13 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
     const initial = await readGuidedAccount(sb, tables, uid);
     if (!dialog.isConnected || getUid() !== uid) return;
     dialog.querySelector('[data-account-email]').textContent = initial.email || '—';
-    form.elements.phone.value = initial.phone;
+    const phoneInput = form.elements.phone;
+    const phoneStatus = form.querySelector('#tb-phone-error');
+    const phonePicker = mountPhonePicker({root:form.querySelector('[data-phone-picker]'), input:phoneInput, initial:initial.phone, language});
+    form.querySelector('[data-phone-picker]').addEventListener('input', () => {
+      phoneStatus.textContent = '';
+      phoneInput.removeAttribute('aria-invalid');
+    });
     form.elements.birth.value = initial.birthDate;
     const field = form.elements.threshold;
     const unit = form.querySelector('#tb-guided-threshold-unit');
@@ -168,10 +175,12 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       event.preventDefault();
       if (saving || getUid() !== uid) return;
       if (!picker.confirm()) return;
-      if (form.elements.phone.value.trim() && !/^\+[1-9]\d{6,14}$/.test(normalizePhone(form.elements.phone.value))) {
-        status.textContent = q.invalidPhone;
+      const phone = phonePicker.value();
+      if (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) {
+        phoneStatus.textContent = phonePicker.invalid;
         options.open = true;
-        form.elements.phone.focus();
+        phoneInput.setAttribute('aria-invalid','true');
+        phoneInput.focus();
         return;
       }
       if (form.elements.birth.validity.badInput || !validBirthDate(form.elements.birth.value)) {
@@ -193,7 +202,7 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
           nextThreshold = String(Math.max(1, Math.round(eur)));
         }
         const saved = await saveGuidedAccount(sb, tables, uid, initial, {
-          baseCurrency: picker.currency(), birthDate: form.elements.birth.value, phone: form.elements.phone.value,
+          baseCurrency: picker.currency(), birthDate: form.elements.birth.value, phone,
         });
         if (!dialog.isConnected || getUid() !== uid) return;
         if (nextThreshold !== null) {

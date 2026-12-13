@@ -223,6 +223,53 @@ function tbAuthLogError(section, error, details) {
   } catch (_) {}
 }
 
+const TB_SIGNUP_PASSWORD_MIN = 8;
+function tbSignupPasswordFeedback({submitted = false, server = ""} = {}) {
+  const pass = document.getElementById("auth-pass");
+  const confirm = document.getElementById("auth-pass-confirm");
+  const policy = document.getElementById("auth-pass-policy");
+  const error = document.getElementById("auth-pass-error");
+  const feedback = document.getElementById("auth-pass-feedback");
+  if (!pass || !confirm || !policy || !error || !feedback) return true;
+  const signup = tbAuthMode === "signup";
+  policy.hidden = !signup;
+  error.hidden = !signup;
+  feedback.hidden = !signup;
+  if (!signup) {
+    for (const field of [pass, confirm]) {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
+    error.textContent = "";
+    feedback.textContent = "";
+    return true;
+  }
+  policy.textContent = tbAuthText(
+    "8 caractères minimum. Choisis un mot de passe unique.",
+    "At least 8 characters. Choose a unique password.",
+    "Al menos 8 caracteres. Elige una contraseña única."
+  );
+  const short = pass.value.length < TB_SIGNUP_PASSWORD_MIN;
+  const mismatch = pass.value !== confirm.value;
+  const invalidPass = Boolean(server || (short && (submitted || pass.value)));
+  const invalidConfirm = mismatch && (submitted || !!confirm.value);
+  pass.setAttribute("aria-describedby", "auth-pass-policy auth-pass-error");
+  confirm.setAttribute("aria-describedby", "auth-pass-feedback");
+  for (const [field, invalid] of [[pass, invalidPass], [confirm, invalidConfirm]]) {
+    if (invalid) field.setAttribute("aria-invalid", "true");
+    else field.removeAttribute("aria-invalid");
+  }
+  error.textContent = server || (invalidPass
+    ? tbAuthText("Mot de passe trop court.", "Password is too short.", "La contraseña es demasiado corta.") : "");
+  feedback.textContent = invalidConfirm
+    ? !confirm.value
+      ? tbAuthText("Retape le même mot de passe pour le confirmer.", "Re-enter the same password to confirm it.", "Vuelve a escribir la misma contraseña para confirmarla.")
+      : tbAuthText("Les deux mots de passe ne correspondent pas.", "Passwords do not match.", "Las contraseñas no coinciden.")
+    : "";
+  if (submitted && (invalidPass || invalidConfirm)) (invalidPass ? pass : confirm).focus();
+  return !short && !mismatch;
+}
+
 function tbEnsureAuthMarkup() {
   const box = document.querySelector("#auth-overlay .auth-box");
   if (!box || box.dataset.tbAuthEnhanced === "1") return;
@@ -254,7 +301,7 @@ function tbEnsureAuthMarkup() {
           <button id="auth-tab-signup" class="auth-tab" type="button" onclick="setAuthMode('signup')"></button>
           <button id="auth-tab-recovery" class="auth-tab" type="button" onclick="setAuthMode('recovery')"></button>
         </div>
-        <div id="auth-msg" class="auth-msg"></div>
+        <div id="auth-msg" class="auth-msg" role="status"></div>
         <form class="auth-form" onsubmit="return submitAuthForm(event)">
           <div class="auth-field">
             <label for="auth-email">Email</label>
@@ -263,10 +310,13 @@ function tbEnsureAuthMarkup() {
           <div id="auth-password-row" class="auth-field">
             <label for="auth-pass"></label>
             <input id="auth-pass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <small id="auth-pass-policy" class="auth-muted" hidden></small>
+            <small id="auth-pass-error" class="auth-feedback" role="status" hidden></small>
           </div>
           <div id="auth-confirm-row" class="auth-field" style="display:none;">
             <label for="auth-pass-confirm"></label>
             <input id="auth-pass-confirm" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <small id="auth-pass-feedback" class="auth-feedback" role="status" hidden></small>
           </div>
           <p id="auth-helper" class="auth-muted"></p>
           <p id="auth-edge-note" class="auth-muted"></p>
@@ -281,6 +331,8 @@ function tbEnsureAuthMarkup() {
         <p class="auth-muted auth-provider-note"></p>
       </section>
     </div>`;
+  box.querySelectorAll("#auth-pass, #auth-pass-confirm").forEach(field =>
+    field.addEventListener("input", () => tbSignupPasswordFeedback()));
   const language = box.querySelector("#tbAuthLanguage");
   language.addEventListener("change", () => window.tbSetLang(language.value).then(tbRefreshAuthLanguage));
   (window.tbOnLangChange || []).push(tbRefreshAuthLanguage);
@@ -333,7 +385,7 @@ function setAuthMode(mode, msg, { preserveMessage = false } = {}) {
     },
     signup: {
       title: tbAuthText("Creer ton compte", "Create your account", "Crea tu cuenta"),
-      helper: tbAuthText("Utilise un mot de passe d'au moins 8 caracteres. Selon la config Supabase, un email de confirmation peut etre envoye.", "Use a password with at least 8 characters. Depending on Supabase settings, a confirmation email may be sent.", "Usa una contraseña de al menos 8 caracteres. Según la configuración, podrías recibir un correo de confirmación."),
+      helper: tbAuthText("Tu pourras recevoir un e-mail pour confirmer ton adresse après l’inscription.", "You may receive an email to confirm your address after signing up.", "Puedes recibir un correo para confirmar tu dirección después de registrarte."),
       submit: tbAuthText("Creer compte", "Create account", "Crear cuenta"),
       secondary: tbAuthText("J'ai deja un compte", "I already have an account", "Ya tengo una cuenta"),
       secondaryMode: "signin",
@@ -376,6 +428,7 @@ function setAuthMode(mode, msg, { preserveMessage = false } = {}) {
     pass.required = tbAuthMode !== "recovery";
   }
   if (passConfirm) passConfirm.required = tbAuthMode === "signup";
+  tbSignupPasswordFeedback();
   if (edgeNote) {
     edgeNote.textContent = tbAuthMode === "signin"
       ? tbAuthText("Google rattache le meme compte si Supabase recoit le meme email verifie.", "Google links to the same account when Supabase receives the same verified email.", "Si Google proporciona el mismo correo verificado, se vincula a la misma cuenta.")
@@ -446,14 +499,21 @@ async function signUp() {
   const { email, pass, confirm } = tbAuthValues();
   if (!email || !pass) return showAuth(true, tbAuthText("Email et mot de passe requis.", "Email and password are required.", "El correo y la contraseña son obligatorios."));
   if (!tbIsValidAuthEmail(email)) return showAuth(true, tbAuthText("Adresse email invalide.", "Invalid email address.", "La dirección de correo electrónico no es válida."));
-  if (pass.length < 8) return showAuth(true, tbAuthText("Mot de passe trop court : 8 caracteres minimum.", "Password too short: 8 characters minimum.", "Contraseña demasiado corta: se requieren al menos 8 caracteres."));
-  if (pass !== confirm) return showAuth(true, tbAuthText("Les deux mots de passe ne correspondent pas.", "Passwords do not match.", "Las contraseñas no coinciden."));
+  if (!tbSignupPasswordFeedback({submitted:true}) || pass.length < TB_SIGNUP_PASSWORD_MIN || pass !== confirm) return;
 
   tbSetAuthBusy(true);
   const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: tbAuthWebRedirectUrl() } });
   tbSetAuthBusy(false);
   if (error) {
     tbAuthLogError("signUp", error, { emailDomain: email.split("@")[1] || "", emailLength: email.length, passwordLength: pass.length });
+    if (error.code === "weak_password" || /password should be|weak password/.test(String(error.message || "").toLowerCase())) {
+      const reasons = Array.isArray(error.reasons) ? error.reasons : [];
+      const detail = reasons.includes("pwned")
+        ? tbAuthText("Ce mot de passe est trop courant ou a été compromis. Choisis-en un autre.", "This password is too common or has been compromised. Pick a different one.", "Esta contraseña es demasiado común o se ha filtrado. Elige otra.")
+        : tbAuthText("Ce mot de passe est refusé. Essaie une phrase plus longue ou mélange lettres, chiffres et symboles.", "This password was rejected. Try a longer phrase or mix letters, numbers and symbols.", "Se ha rechazado esta contraseña. Prueba una frase más larga o combina letras, números y símbolos.");
+      tbSignupPasswordFeedback({submitted:true, server:detail});
+      return;
+    }
     return showAuth(true, tbFriendlyAuthError(error));
   }
 

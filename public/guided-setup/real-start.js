@@ -12,23 +12,26 @@ const copy = {
     badge: 'Premiers pas', exit: 'Quitter le guide', edit: 'Choisir mon budget par jour', editUnavailable: 'Ouvre ta période dans Budget pour la modifier.',
     budget: ['Ajuste ton budget', 'Combien veux-tu pouvoir dépenser par jour ? Une seule période suffit pour commencer. Enregistre tes changements avant de continuer.', 'Continuer vers les wallets'],
     wallets: ["Crée ton premier wallet", "Choisis où tu gardes ton argent. Tu indiqueras ensuite son nom, sa devise et son solde de départ.", "Continuer vers les transactions"],
+    transaction: ["Veux-tu ajouter ta première transaction ?", "Ton wallet est prêt. Une dépense incluse dans ton budget réduit ce qu’il te reste à dépenser. Si tu la marques comme payée, elle est aussi déduite du solde du wallet. Tu peux le faire maintenant ou plus tard depuis Transactions.", "Ajouter ma première transaction"], later: "Plus tard",
     walletError: 'Le formulaire Wallet n’a pas pu s’ouvrir.', noBudget: 'Crée un budget avant de continuer.',
   },
   en: {
     badge: 'First steps', exit: 'Leave setup', edit: 'Set my daily budget', editUnavailable: 'Open your period in Budget to edit it.',
     budget: ['Set up your budget', 'Check the dates and how much you want to spend each day. One period is enough to get started. Save any changes in the form before continuing.', 'Continue to wallets'],
     wallets: ["Create your first wallet", "Choose where you keep your money, then enter its name, currency and starting balance.", "Continue to transactions"],
+    transaction: ["Ready to add your first transaction?", "Your wallet is ready. An expense included in your budget reduces what you have left to spend. If you mark it as paid, it also reduces the wallet balance. You can do it now or later from Transactions.", "Add my first transaction"], later: "Later",
     walletError: 'The wallet form could not open.', noBudget: 'Create a budget before continuing.',
   },
   es: {
     badge: 'Primeros pasos', exit: 'Salir de la guía', edit: 'Elegir mi presupuesto diario', editUnavailable: 'Abre tu periodo en Presupuesto para editarlo.',
     budget: ['Ajusta tu presupuesto', 'Revisa las fechas y cuánto quieres gastar al día. Para empezar basta con un periodo. Guarda los cambios en el formulario antes de continuar.', 'Continuar a carteras'],
     wallets: ["Crea tu primera cartera", "Elige dónde guardas tu dinero. Después indica su nombre, moneda y saldo inicial.", "Continuar a transacciones"],
+    transaction: ["¿Quieres añadir tu primera transacción?", "Tu cartera está lista. Un gasto incluido en tu presupuesto reduce lo que te queda por gastar. Si lo marcas como pagado, también se descuenta del saldo de la cartera. Puedes hacerlo ahora o más tarde desde Transacciones.", "Añadir mi primera transacción"], later: "Más tarde",
     walletError: 'No se pudo abrir el formulario de carteras.', noBudget: 'Crea un presupuesto antes de continuar.',
   },
 };
 
-export function openRealStart({language, isCurrent, showView, hasBudget, getWallet, createWallet, openTransaction, editPeriod, fromStep = "budget", resumeBudget}) {
+export function openRealStart({language, isCurrent, showView, hasBudget, getWallet, createWallet, openTransaction, editPeriod, fromStep = "budget", resumeBudget, resumeWalletId, onTransactionChoice, onDefer}) {
   if (!isCurrent()) return;
   loadRealStartStyles();
   document.querySelectorAll('.tb-start-step').forEach(el => el.remove());
@@ -63,14 +66,14 @@ export function openRealStart({language, isCurrent, showView, hasBudget, getWall
     actions.append(control);
     return control;
   };
-  const display = (step, startImmediately = false) => {
+  const display = (step, startImmediately = false, selectedWallet = null) => {
     if (!isCurrent()) { panel.remove(); return; }
-    const view = {budget:'budget',wallets:'dashboard'}[step];
+    const view = {budget:'budget',wallets:'dashboard',transaction:'dashboard'}[step];
     showView(view);
     const root = document.getElementById('view-' + view);
     if (!root) { panel.remove(); return; }
     root.prepend(panel);
-    const stepNumber = {budget:2,wallets:3}[step];
+    const stepNumber = {budget:2,wallets:3,transaction:4}[step];
     label.textContent = t.badge + ' · ' + stepNumber + '/4';
     [...track.children].forEach((el,i) => el.classList.toggle('filled',i < stepNumber));
     const [title, body, first] = t[step];
@@ -89,9 +92,8 @@ export function openRealStart({language, isCurrent, showView, hasBudget, getWall
     } else if (step === 'wallets') {
       let working = false;
       const next = wallet => {
-        panel.remove();
-        showView('transactions');
-        openTransaction(wallet.id);
+        onTransactionChoice?.(wallet.id);
+        display('transaction', false, wallet);
       };
       const startWallet = async () => {
         if (!active() || working) return;
@@ -111,17 +113,25 @@ export function openRealStart({language, isCurrent, showView, hasBudget, getWall
       const addWallet = language === 'en' ? 'Add a wallet' : language === 'es' ? 'Añadir una cartera' : 'Ajouter un wallet';
       const create = button(addWallet, startWallet, !wallet);
       if (wallet) {
-        const addTransaction = language === 'en' ? 'Add a transaction' : language === 'es' ? 'Añadir una transacción' : 'Ajouter une transaction';
-        button(addTransaction, () => { const current = getWallet(); if (current) next(current); }, true);
+        button(first, () => { const current = getWallet(); if (current) next(current); }, true);
       } else if (startImmediately) {
         queueMicrotask(() => {
           if (create.isConnected && active()) void startWallet();
         });
       }
+    } else if (step === 'transaction') {
+      const wallet = selectedWallet || getWallet(resumeWalletId);
+      if (!wallet) { display('wallets'); return; }
+      button(first, () => {
+        panel.remove();
+        showView('transactions');
+        openTransaction(wallet.id);
+      }, true);
+      button(t.later, () => { onDefer?.(); panel.remove(); });
     }
-    button(t.exit, () => panel.remove());
+    if (step !== 'transaction') button(t.exit, () => panel.remove());
     heading.focus({preventScroll:true});
     panel.scrollIntoView({block:'start'});
   };
-  display(fromStep==='wallets'?'wallets':'budget', fromStep==='wallets');
+  display(['wallets','transaction'].includes(fromStep) ? fromStep : 'budget', fromStep==='wallets');
 }

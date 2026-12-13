@@ -107,3 +107,26 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
 .tb-setup-disclosure[open] summary{margin-bottom:.65rem}
 .tb-guided-account .tb-optional-help{font-size:.85rem;margin-top:.35rem}
 .tb-wallet-guide [data-wallet-card-network][hidden],.tb-wallet-guide [data-wallet-savings-lock][hidden]{display:none!important}
+
+/* Guided dialogs remain vertically scrollable with a narrow or short viewport. */
+.tb-guided-account[open]{
+  max-block-size:calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom)));
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scroll-padding-block:.7rem;touch-action:pan-y;
+}
+.tb-guided-account [data-account-email]{overflow-wrap:anywhere}
+.tb-phone-picker{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.45rem;align-items:start}
+.tb-phone-picker:has(details[open]){grid-template-columns:1fr}
+.tb-phone-choice{min-width:0;color:var(--start-ink)}
+.tb-phone-choice summary{display:flex;align-items:center;min-height:44px;cursor:pointer;padding:.35rem .6rem;box-sizing:border-box;border:1px solid var(--start-edge);border-radius:.7rem;background:var(--start-soft);white-space:nowrap}
+.tb-phone-choice summary::after{content:'⌄';margin-inline-start:auto;padding-inline-start:.4rem}
+.tb-phone-choice > div{padding-top:.4rem}
+.tb-phone-choice ul{max-height:min(10rem,28dvh);overflow:auto;margin:.4rem 0 0;padding:.2rem;list-style:none;border:1px solid var(--start-edge);border-radius:.7rem}
+.tb-phone-choice li button{display:block;width:100%;min-height:44px;padding:.3rem .5rem;border:0;border-radius:.35rem;background:transparent;color:inherit;text-align:start;white-space:normal;cursor:pointer}
+.tb-phone-choice li button:is(:hover,[aria-current=true]){background:var(--start-soft)}
+.tb-guided-account #tb-phone-error{color:#a1281d}
+:is(body.theme-dark,html[data-theme="dark"]) .tb-guided-account #tb-phone-error{color:#ffb6a4}
+@media(max-width:480px){
+  .tb-guided-account{width:calc(100% - 1rem);padding:1rem}
+  .tb-guided-account .tb-quiz-actions .btn{width:100%}
+}
