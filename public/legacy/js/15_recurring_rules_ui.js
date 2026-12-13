@@ -414,7 +414,7 @@
     const r = rule || {};
     return {
       label: String(r.label || r.name || "").trim(),
-      tracking_only: rule ? !!(r.trackingOnly ?? r.tracking_only) : true,
+      tracking_only: !!(r.trackingOnly ?? r.tracking_only),
       type: String(r.type || "expense").trim() || "expense",
       amount: Number(r.amount || 0) || 0,
       currency: String(r.currency || fallbackCurrency || "EUR").trim().toUpperCase(),
@@ -684,8 +684,8 @@
         <div class="field field--span-2">
           <label>${escapeHTML(rrT("recurring.label.mode"))}</label>
           <select id="rr-tracking-mode">
-            <option value="tracking" ${defaults.tracking_only ? "selected" : ""}>${escapeHTML(rrT("recurring.mode.tracking"))}</option>
             <option value="automatic" ${defaults.tracking_only ? "" : "selected"}>${escapeHTML(rrT("recurring.mode.automatic"))}</option>
+            <option value="tracking" ${defaults.tracking_only ? "selected" : ""}>${escapeHTML(rrT("recurring.mode.tracking"))}</option>
           </select>
           <small class="muted" id="rr-mode-help"></small>
         </div>

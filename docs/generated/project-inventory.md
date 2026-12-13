@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `626876cfbb3bf09d4dcb7186b42253bdea526d5e`
-> Empreinte du snapshot : `d41137bc66fe8c84f16e127bd603bbcc2f50f6515fb64ea167d33fff1f7a968a`
-> Généré le : `2026-12-13T05:01:40.197Z`
+> Commit analysé : `21eebf3611dc4260868409658a75450a7db216e8`
+> Empreinte du snapshot : `496e84966dd7374ec1f15df2f171ea0cfa407271866870cd0e56ee53b597b80c`
+> Généré le : `2026-12-13T05:27:10.513Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 79 |
-| Fichiers de tests | 277 |
+| Fichiers de tests | 278 |
 | Migrations Supabase | 196 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -444,6 +444,7 @@ Modules :
 - `tests/e2e/project-demo.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
+- `tests/e2e/subscription-default-mode.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
@@ -573,6 +574,7 @@ Modules :
 - `tests/e2e/project-demo.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
+- `tests/e2e/subscription-default-mode.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
