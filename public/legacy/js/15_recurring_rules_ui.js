@@ -463,7 +463,9 @@
   async function _rrChangeLifecycle(id, action) {
     const client = _rrGetSB();
     if (!client || !_rrIsUuid(id)) throw new Error("Règle indisponible.");
-    const { error } = await client.rpc("manage_subscription_lifecycle", { p_rule_id: id, p_action: action });
+    const { error } = action === "delete"
+      ? await client.rpc("delete_subscription_keep_paid", { p_rule_id: id })
+      : await client.rpc("manage_subscription_lifecycle", { p_rule_id: id, p_action: action });
     if (error) throw error;
     const matches = () => {
       const rule = (state?.recurringRules || []).find(row => String(row?.id || "") === id);
@@ -1033,7 +1035,7 @@
         const consequences = {
           close: "Clôturer la règle ? Les échéances futures générées et non payées seront retirées. Les opérations payées, modifiées ou rattachées ailleurs restent, ainsi que l’historique.",
           archive: "Archiver la règle ? Elle n’engendrera plus d’échéances. Toutes les opérations existantes restent.",
-          delete: "Supprimer définitivement la règle ? Possible uniquement si aucune transaction ne lui est liée. Aucune transaction ne sera supprimée.",
+          delete: "Supprimer définitivement cet abonnement et ses échéances non payées ? Les transactions déjà payées resteront dans Transactions.",
         };
         if (Object.hasOwn(consequences, act)) {
           if (!confirm(consequences[act])) return;
@@ -1045,11 +1047,11 @@
             if (destination) filters.openGroups = [...new Set([...(filters.openGroups || []), destination])];
             if (act === "delete" && filters.detailRuleId === id) filters.detailRuleId = "";
             filters.feedback = { message: refreshed
-              ? { close: "Règle clôturée.", archive: "Règle archivée.", delete: "Règle supprimée." }[act]
+              ? { close: "Règle clôturée.", archive: "Règle archivée.", delete: "Abonnement supprimé. Les transactions payées sont conservées." }[act]
               : "Action enregistrée, mais la liste n’a pas pu être actualisée. Recharge la page pour voir le nouvel état." };
           } catch (error) {
             if (act !== "delete" || String(error?.code) !== "23503") throw error;
-            filters.feedback = { error: true, message: "Suppression impossible : cette règle a des opérations liées, y compris les échéances créées automatiquement. Clôture-la pour arrêter les futures échéances automatiques, ou archive-la pour conserver toutes les opérations. Rien n’a été supprimé." };
+            filters.feedback = { error: true, message: "Une échéance non payée est liée à un autre module. Retire d’abord ce lien, ou clôture l’abonnement pour arrêter les nouvelles échéances. Rien n’a été supprimé." };
           } finally {
             el.disabled = false;
           }

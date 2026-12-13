@@ -20,6 +20,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       const rule = { id: rid, label: 'Forfait', type: 'expense', currency: 'AUD', amount: 50 };
       const emptyRuleId = 'fa9671fd-0b9e-469e-b463-8f0220385137';
       const archivedRuleId = 'dcd42ec3-cdd0-4b06-bd26-cf317450a1be';
+      let blockMainRemoval = true;
       let serverRules = [
         rule,
         { id: emptyRuleId, label: 'Fiche vide', type: 'expense', currency: 'AUD', amount: 50 },
@@ -40,10 +41,13 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
         },
         _tbGetSB: () => ({ rpc: async (name, body) => {
           window.lastSubscriptionCall = { name, body };
-          if (body.p_action === 'delete') {
-            if (body.p_rule_id === rid) return { error: { code: '23503' } };
+          if (name === 'delete_subscription_keep_paid') {
+            if (body.p_rule_id === rid && blockMainRemoval) return { error: { code: '23503' } };
             serverRules = serverRules.filter(row => row.id !== body.p_rule_id);
+            window.state.transactions = window.state.transactions.flatMap(row => row.recurringRuleId !== body.p_rule_id
+              ? [row] : row.payNow ? [{ ...row, recurringRuleId: null, generatedByRule: false }] : []);
           } else if (body.p_action === 'close') {
+            blockMainRemoval = false;
             rule.closedAt = '2026-11-26';
             rule.isActive = false;
             window.state.transactions = window.state.transactions.filter(row => row.payNow);
@@ -80,7 +84,8 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
     await expect(recurring).toBeVisible();
     page.once('dialog', dialog => dialog.accept());
     await empty.locator('[data-rr-act=delete]').click();
-    await expect(page.getByRole('status')).toContainText('Règle supprimée');
+    await expect(page.getByRole('status')).toContainText('Abonnement supprimé');
+    expect(await page.evaluate(() => window.lastSubscriptionCall)).toMatchObject({ name: 'delete_subscription_keep_paid', body: { p_rule_id: 'fa9671fd-0b9e-469e-b463-8f0220385137' } });
     await expect(empty).toHaveCount(0);
     page.once('dialog', dialog => dialog.accept());
     await recurring.locator('[data-rr-act=close]').click();
@@ -97,6 +102,16 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
     await expect(page.locator('#subscriptions-payment')).toHaveValue('unpaid');
     await page.locator('#subscriptions-payment').selectOption('paid');
     await expect(page.locator('[data-subscription-open-transaction=paid-row]')).toHaveCount(1);
+    await page.locator('nav [data-subscription-tab=rules]').click();
+    let confirmation;
+    page.once('dialog', dialog => { confirmation = dialog.message(); return dialog.dismiss(); });
+    await recurring.locator('[data-rr-act=delete]').click();
+    expect(confirmation).toContain('Les transactions déjà payées resteront');
+    await expect(recurring).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await recurring.locator('[data-rr-act=delete]').click();
+    await expect(recurring).toHaveCount(0);
+    expect(await page.evaluate(() => window.state.transactions.find(row => row.id === 'paid-row'))).toMatchObject({recurringRuleId:null, amount:50, payNow:true});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
