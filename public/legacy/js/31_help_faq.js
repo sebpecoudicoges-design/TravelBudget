@@ -1068,6 +1068,22 @@
       root.insertBefore(guides, root.querySelector(".form-row"));
     }
     const l = _lang();
+    if (!window.Capacitor?.isNativePlatform?.()) {
+      let videoGuides = document.getElementById("help-video-guides");
+      if (!videoGuides) {
+        videoGuides = document.createElement("section");
+        videoGuides.id = "help-video-guides";
+        guides.before(videoGuides);
+      }
+      if (videoGuides.dataset.language !== l) {
+        void import(new URL("guided-setup/module-videos.js", document.baseURI).href)
+          .then(({ mountModuleVideos }) => {
+            if (videoGuides.isConnected && _lang() === l) {
+              mountModuleVideos(videoGuides, l, { observeView: root.closest("#view-help") });
+            }
+          }).catch(() => {});
+      }
+    }
     const tx = (fr, en, es) => l === "es" ? es : l === "en" ? en : fr;
     const sections = [
       ["analysis", "▥", tx("Lire son budget", "Read your budget", "Consultar tu presupuesto"), tx("Comparer le budget et les dépenses de la même période.", "Compare budget and spending over the same period.", "Compara el presupuesto y los gastos del mismo periodo.")],

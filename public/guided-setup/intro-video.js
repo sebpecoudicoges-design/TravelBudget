@@ -1,4 +1,5 @@
 import { loadRealStartStyles } from "./real-start.js";
+import { mountModuleVideos } from "./module-videos.js";
 
 // This optional introduction is separate from the account setup milestones.
 const active = new Map();
@@ -38,6 +39,9 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
   dialog.querySelector('#tb-welcome-video-description').textContent = description;
   dialog.querySelector('summary').textContent = read;
   dialog.querySelector('details p').textContent = transcript;
+  const moduleGuides = document.createElement('section');
+  dialog.append(moduleGuides);
+  mountModuleVideos(moduleGuides, language);
   watchButton.textContent = watch;
   nextButton.textContent = skip;
   let video;
@@ -55,6 +59,11 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
       video.pause();
       video.removeAttribute('src');
       video.load();
+    }
+    for (const player of moduleGuides.querySelectorAll('video')) {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
     }
     window.removeEventListener('tb:auth_scope_changed', onScopeChange);
     dialog.remove();
@@ -81,6 +90,7 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
       nextButton.focus();
     });
     video.addEventListener('ended', () => nextButton.focus());
+    video.addEventListener('play', () => { for (const player of moduleGuides.querySelectorAll('video')) player.pause(); });
     dialog.querySelector('details').before(video);
     watchButton.hidden = true;
     nextButton.textContent = next;

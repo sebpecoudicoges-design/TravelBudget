@@ -99,6 +99,8 @@ async function networkFirst(request) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (isPrivateRequest(request)) return;
+  // Let the browser handle full and partial video downloads without service worker caching.
+  if (/^\/media\/guides\/[^/]+\.mp4$/.test(new URL(request.url).pathname)) return;
   if (request.mode === "navigate") {
     event.respondWith(networkFirstNavigation(request));
     return;
