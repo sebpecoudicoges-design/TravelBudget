@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `21eebf3611dc4260868409658a75450a7db216e8`
-> Empreinte du snapshot : `496e84966dd7374ec1f15df2f171ea0cfa407271866870cd0e56ee53b597b80c`
-> Généré le : `2026-12-13T05:27:10.513Z`
+> Commit analysé : `1f8bf3cdbe3ba7dcbba12b2b635b6b632d47887a`
+> Empreinte du snapshot : `e0c412bff9c2bbee3f1dcf2652ec14d75a979514e7e2e6cb04ba5ec90ccfde48`
+> Généré le : `2026-12-13T05:52:45.636Z`
 
 # Inventaire du projet TravelBudget
 
@@ -18,7 +18,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules data | 14 |
 | Modules features | 79 |
 | Fichiers de tests | 278 |
-| Migrations Supabase | 196 |
+| Migrations Supabase | 197 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -958,6 +958,7 @@ Modules :
 - `supabase/migrations/20261212194742_member_plus_daily_modules.sql`
 - `supabase/migrations/20261212202912_accounting_debt_books.sql`
 - `supabase/migrations/20261212203339_recurring_budget_spread.sql`
+- `supabase/migrations/20261213054200_delete_subscription_keep_paid.sql`
 
 ## Android et budgets de modules
 

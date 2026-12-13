@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "21eebf3611dc4260868409658a75450a7db216e8",
-  "snapshotFingerprint": "496e84966dd7374ec1f15df2f171ea0cfa407271866870cd0e56ee53b597b80c",
-  "generatedAt": "2026-12-13T05:27:10.513Z",
+  "commit": "1f8bf3cdbe3ba7dcbba12b2b635b6b632d47887a",
+  "snapshotFingerprint": "e0c412bff9c2bbee3f1dcf2652ec14d75a979514e7e2e6cb04ba5ec90ccfde48",
+  "generatedAt": "2026-12-13T05:52:45.636Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -903,7 +903,8 @@
     "supabase/migrations/20261212065100_trip_expected_settlement_date.sql",
     "supabase/migrations/20261212194742_member_plus_daily_modules.sql",
     "supabase/migrations/20261212202912_accounting_debt_books.sql",
-    "supabase/migrations/20261212203339_recurring_budget_spread.sql"
+    "supabase/migrations/20261212203339_recurring_budget_spread.sql",
+    "supabase/migrations/20261213054200_delete_subscription_keep_paid.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",
