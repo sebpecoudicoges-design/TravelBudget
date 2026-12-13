@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `fbd15fafc2f14bfec458dba5dfe18d401239cc41`
-> Empreinte du snapshot : `0a4dc9fd1b26b0301629c63b0056dd1fd19542ddfecad74f124a6e73cf4b2bcc`
-> Généré le : `2026-12-13T04:51:44.247Z`
+> Commit analysé : `626876cfbb3bf09d4dcb7186b42253bdea526d5e`
+> Empreinte du snapshot : `d41137bc66fe8c84f16e127bd603bbcc2f50f6515fb64ea167d33fff1f7a968a`
+> Généré le : `2026-12-13T05:01:40.197Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 79 |
-| Fichiers de tests | 276 |
+| Fichiers de tests | 277 |
 | Migrations Supabase | 196 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -419,6 +419,7 @@ Modules :
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-push-opt-in.spec.js`
 - `tests/e2e/first-setup.spec.js`
+- `tests/e2e/first-steps-intro.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
@@ -547,6 +548,7 @@ Modules :
 - `tests/e2e/financial-trip-budget.spec.js`
 - `tests/e2e/first-push-opt-in.spec.js`
 - `tests/e2e/first-setup.spec.js`
+- `tests/e2e/first-steps-intro.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`
 - `tests/e2e/help-support-direct.spec.js`

@@ -545,7 +545,16 @@ window.tbMaybeOpenFirstSteps = async function (uid) {
   if (!uid || window.sbUser?.id !== uid || !window.state?.period?.id || !window.tbOpenGuidedAccountSetup) return;
   const pending = tbGetFirstSteps(uid);
   if (!pending || (pending.travelId && pending.travelId !== state.activeTravelId)) return;
-  await window.tbOpenGuidedAccountSetup({ resume: pending });
+  const isCurrent = () => window.sbUser?.id === uid;
+  if (pending.stage === "account" && navigator.onLine !== false && !window.Capacitor?.isNativePlatform?.()) {
+    try {
+      const { offerFirstStepsVideo } = await import(new URL('guided-setup/intro-video.js', document.baseURI).href);
+      await offerFirstStepsVideo({ uid, isCurrent, language: window.tbGetLang?.() || 'fr' });
+    } catch (_) { /* Continue setup even when the optional introduction is unavailable. */ }
+  }
+  if (isCurrent() && tbGetFirstSteps(uid)?.stage === pending.stage) {
+    await window.tbOpenGuidedAccountSetup({ resume: pending });
+  }
 };
 
 async function ensureBootstrap(opts = {}) {

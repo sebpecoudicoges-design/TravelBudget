@@ -130,3 +130,10 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
   .tb-guided-account{width:calc(100% - 1rem);padding:1rem}
   .tb-guided-account .tb-quiz-actions .btn{width:100%}
 }
+
+.tb-welcome-video{width:min(32rem,calc(100% - 1.25rem));overflow:auto;overscroll-behavior:contain}
+.tb-welcome-video .tb-quiz-actions{justify-content:flex-start;margin:.85rem 0}
+.tb-welcome-video [hidden]{display:none!important}
+.tb-welcome-video video{display:block;margin:.65rem auto;width:min(100%,21rem,32dvh);aspect-ratio:9/16;border-radius:var(--tb-radius-sm,12px);background:#102d25}
+.tb-welcome-video details{margin-top:.7rem}
+.tb-welcome-video summary{cursor:pointer;font-weight:650;min-height:44px;align-content:center}
