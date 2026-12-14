@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fixtureUser, installConnectedFixture } from '../../scripts/fixtures/connectedStartup.mjs';
 
 test.use({ serviceWorkers: 'block', locale: 'fr-FR' });
-const newClip = /\/media\/guides\/(budget|subscriptions)-fr\.mp4$/;
+const newClip = /\/media\/guides\/(budget|subscriptions|partage)-fr\.mp4$/;
 const widths = { 'mobile-chromium': 390, 'desktop-chromium': 1440 };
 
 test('the Project page offers both playable clips without downloading ahead', async ({page}, info) => {
@@ -13,7 +13,7 @@ test('the Project page offers both playable clips without downloading ahead', as
   await page.goto('/projet.html#guides-video');
   const section = page.locator('#guides-video');
   await expect(section.getByRole('heading', {name: 'Guides vidéo'})).toBeVisible();
-  await expect(section.locator('video')).toHaveCount(2);
+  await expect(section.locator('video')).toHaveCount(3);
   expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(requests).toEqual([]);
   for (const player of await section.locator('video').all()) {
@@ -67,4 +67,24 @@ test('Help replays either clip and still offers its interactive guides', async (
   await expect.poll(() => player.evaluate(el => el.currentTime)).toBeGreaterThan(0);
   await page.evaluate(() => window.showView('dashboard'));
   await expect(player).toHaveJSProperty('paused', true);
+});
+
+test('Partage shows its own optional video and pauses it on navigation', async ({page,baseURL}) => {
+  await installConnectedFixture(page,baseURL);
+  const media = [];
+  page.on('request',req=>{if(newClip.test(req.url())) media.push(req.url());});
+  await page.goto('/');
+  await expect(page.locator('#tab-help')).toBeEnabled({timeout:20_000});
+  await page.evaluate(() => window.showView('trip'));
+  const section=page.locator('#trip-video-guide');
+  await expect(section.locator('summary')).toContainText('Partage');
+  await expect(section.locator('video')).toHaveCount(0);
+  expect(media).toEqual([]);
+  await section.locator('summary').click();
+  await expect(section.locator('p')).toContainText('pilote web');
+  const player=section.locator('video');
+  await player.evaluate(async el=>{el.muted=true;await el.play();});
+  await expect.poll(()=>player.evaluate(el=>el.currentTime)).toBeGreaterThan(0);
+  await page.evaluate(()=>window.showView('dashboard'));
+  await expect(player).toHaveJSProperty('paused',true);
 });

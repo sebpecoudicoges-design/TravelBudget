@@ -94,16 +94,13 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
         </div>
       </div>
       <div class="tb-quiz-field"><label class="field">${language==="es"?"Nombre (opcional)":t("Prénom (facultatif)", "First name (optional)")}<input name="firstName" autocomplete="given-name" maxlength="80"></label></div>
-      <div class="tb-quiz-field"><label class="field">${language==="es"?"Fecha de nacimiento":t("Date de naissance", "Date of birth")}<input name="birth" type="date" required autocomplete="bday"></label></div>
-      <details class="tb-setup-disclosure" data-account-options>
-        <summary>${t("Réglages facultatifs", "Optional settings")}</summary>
+      <div class="tb-quiz-field"><label class="field">${language==="es"?"Fecha de nacimiento":t("Date de naissance", "Date of birth")}<input name="birth" type="date" required autocomplete="bday" aria-describedby="tb-guided-birth-error"></label><p id="tb-guided-birth-error" class="tb-guided-inline-error" role="alert"></p></div>
       <div class="tb-quiz-field" >
         <label class="field">${q.fields[4]}
           <span class="tb-settings-threshold-input"><input name="threshold" type="number" min="1" step="1" aria-describedby="tb-optional-threshold tb-guided-threshold-unit"><span id="tb-guided-threshold-unit"></span></span>
         </label><p class="muted tb-optional-help" id="tb-optional-threshold">${q.hints[4]}</p>
         <p class="muted" data-threshold-fx hidden>${q.fxNote}</p>
       </div>
-      </details>
       <div class="tb-quiz-actions">
         <button class="btn primary" type="submit">${q.save}</button>
       </div>
@@ -154,6 +151,12 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
     updateThreshold(picker.currency());
     const submit = form.querySelector('button[type="submit"]');
     const heading = dialog.querySelector('h2');
+    const birthField = form.elements.birth;
+    const birthError = form.querySelector('#tb-guided-birth-error');
+    birthField.addEventListener('input', () => {
+      birthError.textContent = '';
+      birthField.removeAttribute('aria-invalid');
+    });
     let saving = false;
     form.hidden = false;
     heading.textContent = q.titles[1];
@@ -164,12 +167,13 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (saving || getUid() !== uid) return;
-      if (!picker.confirm()) return;
-      if (!form.elements.birth.value || form.elements.birth.validity.badInput || !validBirthDate(form.elements.birth.value)) {
-        status.textContent = q.invalidDate;
-        form.elements.birth.focus();
+      if (!birthField.value || birthField.validity.badInput || !validBirthDate(birthField.value)) {
+        birthField.setAttribute('aria-invalid', 'true');
+        birthError.textContent = q.invalidDate;
+        birthField.focus();
         return;
       }
+      if (!picker.confirm()) return;
       saving = close.disabled = submit.disabled = true;
       status.textContent = t("Enregistrement…", "Saving…");
       try {

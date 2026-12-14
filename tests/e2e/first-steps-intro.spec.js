@@ -68,3 +68,31 @@ test('the hosted clip plays only after a tap and can be left before it ends', as
   await expect(dialog.locator('video')).toHaveCount(0);
   await expect(page.locator('#tb-guided-account-quiz')).toBeVisible();
 });
+
+test('offers the introduction when the account opens in the native Android shell', async ({page, baseURL}) => {
+  await page.addInitScript(() => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {} };
+  });
+  let requests = 0;
+  const intro = await openPendingFirstSteps(page, baseURL, route => { requests++; return route.abort(); });
+  await expect(intro.getByRole('button', {name:'Voir la vidéo'})).toBeVisible();
+  await intro.getByRole('button', {name:'Commencer directement'}).click();
+  await expect(page.locator('#tb-guided-account-quiz')).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), introKey)).toBe('1');
+  expect(requests).toBe(0);
+});
+
+test('minimum balance is directly below birth date and future dates get a linked error', async ({page, baseURL}) => {
+  const intro = await openPendingFirstSteps(page, baseURL);
+  await intro.getByRole('button', {name:'Commencer directement'}).click();
+  const quiz = page.locator('#tb-guided-account-quiz');
+  const date = quiz.getByLabel('Date de naissance');
+  await expect(quiz.getByLabel('Montant minimum')).toBeVisible();
+  expect(await date.evaluate(el => el.closest('.tb-quiz-field').nextElementSibling.querySelector('[name=threshold]') !== null)).toBe(true);
+  await date.fill('2999-01-01');
+  await quiz.getByRole('button', {name:'Enregistrer et continuer'}).click();
+  await expect(date).toHaveAttribute('aria-invalid', 'true');
+  await expect(quiz.getByRole('alert')).toHaveText('Indique une date de naissance valide, pas dans le futur.');
+  await date.fill('1994-06-15');
+  await expect(date).not.toHaveAttribute('aria-invalid', 'true');
+});

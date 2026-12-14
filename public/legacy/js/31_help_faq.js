@@ -1079,7 +1079,7 @@
         void import(new URL("guided-setup/module-videos.js", document.baseURI).href)
           .then(({ mountModuleVideos }) => {
             if (videoGuides.isConnected && _lang() === l) {
-              mountModuleVideos(videoGuides, l, { observeView: root.closest("#view-help") });
+              mountModuleVideos(videoGuides, l, { observeView: root.closest("#view-help"), includeIntro: true });
             }
           }).catch(() => {});
       }

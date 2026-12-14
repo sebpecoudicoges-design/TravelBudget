@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `9a9eaeb7179371cc4c789eccd89f5ce201ef7b3e`
-> Empreinte du snapshot : `204ee81cb3b9bbc9c4e454a9fb88cd79584ffdd183108c9a3ccfc900e0acc2e1`
-> Généré le : `2026-12-14T19:04:04.320Z`
+> Commit analysé : `4d4b3dc3b03867fd3f7c044d506633e4cf5722f0`
+> Empreinte du snapshot : `89b6713d252935b74d4455bf131653825a76c15cc700f46487594464d7aa1839`
+> Généré le : `2026-12-14T22:15:34.664Z`
 
 # Inventaire du projet TravelBudget
 
@@ -16,8 +16,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
-| Modules features | 79 |
-| Fichiers de tests | 280 |
+| Modules features | 80 |
+| Fichiers de tests | 281 |
 | Migrations Supabase | 198 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -269,6 +269,7 @@ Modules :
 - `src/features/accounting/accountingView.js`
 - `src/features/analysis/analysisCashBreakdown.js`
 - `src/features/analysis/analysisChartOptions.js`
+- `src/features/analysis/analysisExpenseCommitments.js`
 - `src/features/analysis/analysisPeriodComparison.js`
 - `src/features/analysis/analysisPeriodRules.js`
 - `src/features/analysis/analysisRuntime.js`
@@ -443,6 +444,7 @@ Modules :
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/onboarding-feedback.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/rolling-horizon-settings.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscription-default-mode.spec.js`
@@ -574,6 +576,7 @@ Modules :
 - `tests/e2e/offline-queue-tabs.spec.js`
 - `tests/e2e/onboarding-feedback.spec.js`
 - `tests/e2e/project-demo.spec.js`
+- `tests/e2e/rolling-horizon-settings.spec.js`
 - `tests/e2e/settings-account-threshold.spec.js`
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscription-default-mode.spec.js`

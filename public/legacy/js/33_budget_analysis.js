@@ -1177,13 +1177,15 @@ const budgetRemaining = cashflowScope === 'out'
   ? 0
   : futureBudget + Math.max(0, todayBudget - todayBudgetConsumed);
 
-const expenseUnpaid = Math.max(0, spent - paidSpent);
-const expenseRemaining = expenseUnpaid;
+const plannedDetails = window.TBAnalysisCashBreakdown.splitPlannedDetails(unpaidTxDetails);
+const { cashPending: expenseRemaining, budgetPending } = window.TBAnalysisCashBreakdown.projectExpenseCommitments({
+  spent, paidSpent, estimatedTxDetails: plannedDetails.estimatedTxDetails,
+});
 
 const deltaProjectedWithBudget =
   (incomeRealAmount - cashExpenseRealAmount) +
   incomePlannedAmount -
-  expenseRemaining -
+  budgetPending -
   budgetRemaining;
 
 const cashBreakdown = window.TBAnalysisCashBreakdown?.buildCashBreakdown?.({
@@ -1228,7 +1230,7 @@ deltaProjectedWithBudget,
   nightCoveredTransportSpent, nightCoveredShareOfSpent, nightCoveredRows,
 categoryTxMap, subcategoryTxMap
   , ...cashBreakdown,
-  ...window.TBAnalysisCashBreakdown.splitPlannedDetails(unpaidTxDetails)
+  ...plannedDetails
 };
         }
   function _buildReferenceComparisonSeries(actualMap, referenceCategoryMap, comparableDays){

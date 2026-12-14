@@ -107,6 +107,7 @@
         "src/core/budgetAnalysisRules.js",
         "src/features/analysis/analysisChartOptions.js",
         "src/features/analysis/analysisRuntime.js",
+        "src/features/analysis/analysisExpenseCommitments.js",
         "src/features/analysis/analysisView.js"
       ]
     },

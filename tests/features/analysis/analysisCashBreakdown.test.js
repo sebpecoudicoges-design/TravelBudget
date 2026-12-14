@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isEstimatedTransferFee, splitPlannedDetails } from '../../../src/features/analysis/analysisCashBreakdown.js';
+import { projectExpenseCommitments } from '../../../src/features/analysis/analysisExpenseCommitments.js';
 import { applyBudgetOffsets, applyPaidBudgetOffsets, buildCashBreakdown, filterCashTransactions, isExpenseOffsetIncome, isTripBudgetIncomeShare, isTripCashExpense, isTripCashIncome } from '../../../src/features/analysis/analysisCashBreakdown.js';
 
 describe('analysis cash breakdown', () => {
@@ -95,5 +96,20 @@ describe('analysis cash breakdown', () => {
       allocate: () => ({ amount: 25, perDay: 25, visibleBudgetDays: ['2026-08-20'] }),
     })).toBe(-25);
     expect(paidMap['2026-08-20']).toBe(75);
+  });
+});
+
+
+describe('projectExpenseCommitments', () => {
+  it.each([
+    [0.73, 0, 0.73, 0, 0.73],
+    [9, 5, 0, 4, 4],
+    [9.73, 5, 0.73, 4, 4.73],
+  ])('separates cash and budget for %s spent, %s paid, %s estimated', (spent, paidSpent, estimated, cashPending, budgetPending) => {
+    const result = projectExpenseCommitments({
+      spent, paidSpent, estimatedTxDetails: estimated ? [{ visibleAmount: estimated }] : [],
+    });
+    expect(result.cashPending).toBeCloseTo(cashPending);
+    expect(result.budgetPending).toBeCloseTo(budgetPending);
   });
 });

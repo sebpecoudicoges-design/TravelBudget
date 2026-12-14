@@ -1,4 +1,4 @@
-import { loadRealStartStyles } from "./real-start.js";
+import { keepGuidedDialogInViewport, loadRealStartStyles } from "./real-start.js";
 import { mountModuleVideos } from "./module-videos.js";
 
 // This optional introduction is separate from the account setup milestones.
@@ -12,7 +12,7 @@ const copy = {
 };
 
 export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
-  if (!isCurrent() || seen.has(uid) || window.Capacitor?.isNativePlatform?.() ||
+  if (!isCurrent() || seen.has(uid) ||
       !HTMLDialogElement.prototype.showModal) return;
   try { if (localStorage.getItem(keyFor(uid)) === '1') return; } catch (_) {}
   // A second boot callback for the same account must not open another dialog.
@@ -66,6 +66,7 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
       player.load();
     }
     window.removeEventListener('tb:auth_scope_changed', onScopeChange);
+    if (dialog.open) dialog.close();
     dialog.remove();
     active.delete(uid);
     finish();
@@ -103,6 +104,7 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
     loadRealStartStyles();
     document.body.append(dialog);
     dialog.showModal();
+    keepGuidedDialogInViewport(dialog);
     heading.focus();
   } catch (_) { close(false); }
   return pending;

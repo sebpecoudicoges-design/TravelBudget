@@ -228,6 +228,14 @@ function showView(view, options) {
     if (typeof tbRequestRedrawCharts === "function") tbRequestRedrawCharts("10_navigation.js"); else redrawCharts();
   }
   if (view === "trip") {
+    const videoGuide = document.getElementById("trip-video-guide");
+    if (videoGuide) {
+      import("/guided-setup/module-videos.js").then(({ mountModuleVideos }) => {
+        if ((window.activeView || activeView) !== "trip") return;
+        mountModuleVideos(videoGuide, window.tbGetLang?.() || "fr", { only: "partage", observeView: videoGuide.closest("#view-trip") });
+        videoGuide.hidden = false;
+      }).catch(() => {}); // The optional guide must not prevent Partage from opening.
+    }
     if (typeof window.renderTrip === "function") window.renderTrip();
     else if (typeof window.tbLoadLegacyDomain === "function") {
       const root = document.getElementById("trip-root");

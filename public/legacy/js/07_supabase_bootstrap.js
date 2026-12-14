@@ -546,7 +546,7 @@ window.tbMaybeOpenFirstSteps = async function (uid) {
   const pending = tbGetFirstSteps(uid);
   if (!pending || (pending.travelId && pending.travelId !== state.activeTravelId)) return;
   const isCurrent = () => window.sbUser?.id === uid;
-  if (pending.stage === "account" && navigator.onLine !== false && !window.Capacitor?.isNativePlatform?.()) {
+  if (pending.stage === "account" && navigator.onLine !== false) {
     try {
       const { offerFirstStepsVideo } = await import(new URL('guided-setup/intro-video.js', document.baseURI).href);
       await offerFirstStepsVideo({ uid, isCurrent, language: window.tbGetLang?.() || 'fr' });
@@ -1632,6 +1632,8 @@ state.wallets = (w || []).map((x) => ({
   baseCurrency: x.base_currency,
   renewalDays:Number(x.renewal_days)||0,
   renewalAvailable:Object.hasOwn(x,"renewal_days"),
+  rolling12Months:x.rolling_12_months === true,
+  rollingAvailable:Object.hasOwn(x,"rolling_12_months"),
 }));
 
   const periodTravelMap = Object.fromEntries((periods || []).map((row) => [String(row.id), row.travel_id || null]));

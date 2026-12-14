@@ -1,5 +1,6 @@
 import { hasTripPaymentOrigin } from '../../core/tripPaymentOrigin.js';
 import { isBudgetOffsetIncome, isTripBudgetIncomeShare } from '../../core/dailyBudgetRules.js';
+export { projectExpenseCommitments } from './analysisExpenseCommitments.js';
 
 function num(value) {
   const parsed = Number(value);
@@ -10,8 +11,7 @@ function entries(map, limit) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
-// Scale the observed net pace by budget exposure (also supports variable daily budgets).
-// Known allocations are a floor: future commitments must never disappear from the forecast.
+// Project observed pace, with commitments as a floor.
 export function projectBudgetConsumption({ spent = 0, spentToToday = 0, targetToToday = 0, totalBudget = 0, start = '', end = '', today = '' } = {}) {
   if (end < today) return num(spent);
   if (start > today || num(targetToToday) <= 0) return num(totalBudget);

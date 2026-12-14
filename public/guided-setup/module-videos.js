@@ -1,6 +1,8 @@
+const introGuide = { id: 'intro', duration: '1:00', path: '../media/whats-left-premiers-pas-fr-v1.mp4', title: { fr: 'Découvre What’s Left en 1 minute', en: 'Meet What’s Left in one minute', es: 'Descubre What’s Left en un minuto' } };
 const guides = [
   { id: 'budget', duration: '1:45', title: { fr: 'Budget : d’où vient ton disponible ?', en: 'Budget: where does your daily allowance come from?', es: 'Presupuesto: ¿de dónde sale lo que te queda?' } },
   { id: 'subscriptions', duration: '2:00', title: { fr: 'Abonnements : ce qui revient chaque mois', en: 'Subscriptions: what comes in and goes out each month', es: 'Suscripciones: lo que entra y sale cada mes' } },
+  { id: 'partage', duration: '2:00', title: { fr: 'Partage : qui a payé, et qui doit quoi ?', en: 'Sharing: who paid, and who owes what?', es: 'Compartir: ¿quién pagó y quién debe qué?' }, note: { fr: 'La validation et la contestation présentées sont réservées au pilote web.', en: 'The approval and dispute features shown are limited to the web pilot.', es: 'La validación y las reclamaciones mostradas se limitan al piloto web.' } },
 ];
 const labels = {
   fr: ['Guides vidéo', 'Vidéos en français, avec sous-titres intégrés.', 'Ouvrir la vidéo séparément'],
@@ -13,16 +15,17 @@ const node = (tag, text) => {
   return el;
 };
 
-export function mountModuleVideos(section, language, { observeView } = {}) {
-  if (window.Capacitor?.isNativePlatform?.() || section.dataset.language === language) return;
+export function mountModuleVideos(section, language, { observeView, only, includeIntro = false } = {}) {
+  if (section.dataset.language === language) return;
   const [title, description, open] = labels[language] || labels.fr;
   section.dataset.language = language;
   section.classList.add('tb-module-videos');
-  const heading = node('h3', title);
+  const heading = only ? null : node('h3', title);
   const intro = node('p', description);
   intro.className = 'muted';
-  section.replaceChildren(heading, intro);
-  for (const guide of guides) {
+  section.replaceChildren(...(heading ? [heading, intro] : []));
+  const list = includeIntro ? [introGuide, ...guides] : guides;
+  for (const guide of only ? list.filter(g => g.id === only) : list) {
     const label = `${guide.title[language] || guide.title.fr} · ${guide.duration}`;
     const details = node('details');
     const summary = node('summary', label);
@@ -40,9 +43,9 @@ export function mountModuleVideos(section, language, { observeView } = {}) {
       video.preload = 'none';
       video.width = 360;
       video.height = 640;
-      video.poster = url.href + '.jpg';
+      if (!guide.path) video.poster = url.href + '.jpg';
       video.setAttribute('aria-label', label);
-      video.src = url.href + '.mp4';
+      video.src = guide.path ? new URL(guide.path, import.meta.url).href : url.href + '.mp4';
       video.addEventListener('play', () => {
         for (const player of section.querySelectorAll('video')) if (player !== video) player.pause();
         section.closest('dialog')?.querySelector(':scope > video')?.pause();
@@ -51,6 +54,7 @@ export function mountModuleVideos(section, language, { observeView } = {}) {
       link.href = video.src;
       link.target = '_blank';
       link.rel = 'noopener';
+      if (guide.note) body.append(node('p', guide.note[language] || guide.note.fr));
       body.append(video, link);
     });
   }

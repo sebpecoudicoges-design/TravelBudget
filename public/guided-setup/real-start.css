@@ -146,3 +146,7 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
     scrollbar-gutter:stable;
   }
 }
+
+.tb-guided-account .tb-guided-inline-error{margin:0;color:#a1281d}
+.tb-guided-account .tb-guided-inline-error:not(:empty){margin:.35rem 0 .65rem}
+:is(body.theme-dark,html[data-theme="dark"]) .tb-guided-account .tb-guided-inline-error{color:#ffb6a4}

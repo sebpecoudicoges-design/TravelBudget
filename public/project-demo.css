@@ -113,7 +113,7 @@
 .tb-video-grid .project-video figcaption { color: var(--tb-ink); font-weight: 800; font-size: .94rem; }
 @media (max-width: 780px) { .tb-video-grid { grid-template-columns: 1fr; } }
 
-.tb-project-guide-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; max-width: 760px; }
+.tb-project-guide-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; max-width: 1050px; }
 .tb-project-guide-grid .project-video { align-self: start; padding: clamp(12px,2vw,20px); }
 .tb-project-guide-grid figcaption { min-block-size: 4.25em; }
 .tb-project-guide-grid figcaption p { margin: .35rem 0 0; }
