@@ -758,6 +758,8 @@
       "settings.categories.sort_az": "Trier A–Z",
       "settings.account.guided_setup": "Relancer le paramétrage guidé",
       "settings.account.summary": "Devise de base, mode d’interface, seuil d’alerte et mot de passe.",
+      "settings.account.open_budget_horizon": "Régler l’horizon du budget et des périodes",
+    "settings.account.first_name": "Prénom",
       "settings.account.email": "Email",
       "settings.account.base_currency": "Devise de base",
       "settings.account.ui_mode": "Mode d’interface",

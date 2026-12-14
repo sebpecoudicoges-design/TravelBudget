@@ -8,6 +8,14 @@ export function budgetDraftDays(start,end) {
   return (ms(end)-ms(start))/86400000+1;
 }
 
+export function rollingBudgetEnd(today = new Date()) {
+  const year = today.getFullYear()+1;
+  const month = today.getMonth();
+  const lastDay = new Date(year, month+1, 0).getDate();
+  const pad = n => String(n).padStart(2,'0');
+  return Number.isFinite(lastDay) ? `${year}-${pad(month+1)}-${pad(Math.min(today.getDate(),lastDay))}` : '';
+}
+
 const cols = {
   travel:'id,user_id,name,start_date,end_date,base_currency',
   period:'id,user_id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base',
@@ -17,14 +25,18 @@ const fieldMatch=(a,b)=>Object.keys(b).every(key=>a&&String(a[key]??'')===String
 
 export async function readFirstBudgetDraft({sb,tables,uid,marker,isCurrent}) {
   if(!marker?.travelId||!marker?.periodId||!isCurrent()) return null;
+  const withRolling = async (query, columns) => {
+    const result=await query(columns+',rolling_12_months');
+    return result.error&&/rolling_12_months/i.test(String(result.error.message||'')) ? query(columns) : result;
+  };
   const fetchPeriod=async()=>{
     const query=(columns)=>sb.from(tables.periods).select(columns).eq('id',marker.periodId).eq('user_id',uid).maybeSingle();
-    const res=await query(cols.period+',renewal_days');
+    const res=await withRolling(query,cols.period+',renewal_days');
     if(res.error&&/renewal_days/i.test(String(res.error.message||'')))return query(cols.period);
     return res;
   };
   const [travel,period,segments,wallets,transactions,periods] = await Promise.all([
-    sb.from(tables.travels).select(cols.travel).eq('id',marker.travelId).eq('user_id',uid).maybeSingle(),
+    withRolling(columns=>sb.from(tables.travels).select(columns).eq('id',marker.travelId).eq('user_id',uid).maybeSingle(),cols.travel),
     fetchPeriod(),
     sb.from(tables.budget_segments).select(cols.segment).eq('period_id',marker.periodId).eq('user_id',uid).limit(2),
     sb.from(tables.wallets).select('id').eq('travel_id',marker.travelId).eq('user_id',uid).limit(1),
@@ -42,7 +54,7 @@ export async function readFirstBudgetDraft({sb,tables,uid,marker,isCurrent}) {
 
 export async function saveFirstBudgetDraft(context, initial, draft, getRate) {
   const {sb,tables,uid,isCurrent}=context;
-  const {name,start,end,currency,daily,autoRenew}=draft;
+  const {name,start,end,currency,daily,autoRenew,rolling12}=draft;
   if(!String(name).trim()||String(name).length>80||!Number.isFinite(budgetDraftDays(start,end))||budgetDraftDays(start,end)<1||
     !/^[A-Z]{3}$/.test(currency)||!Number.isFinite(daily)||daily<=0)throw Error('invalid');
   const current=await readFirstBudgetDraft(context);
@@ -52,10 +64,13 @@ export async function saveFirstBudgetDraft(context, initial, draft, getRate) {
   const dates={start_date:start,end_date:end,base_currency:currency};
   const renewalAvailable=Object.hasOwn(current.period,'renewal_days');
   if(autoRenew && !renewalAvailable)throw Error('renewal');
-  const renewal=renewalAvailable?{renewal_days:autoRenew?30:null}:{};
+  const rollingAvailable=Object.hasOwn(current.period,'rolling_12_months')&&Object.hasOwn(current.travel,'rolling_12_months');
+  if(rolling12 && !rollingAvailable)throw Error('renewal');
+  const rolling=rollingAvailable?{rolling_12_months:!!rolling12}:{};
+  const renewal=renewalAvailable?{renewal_days:!rolling12&&autoRenew?30:null}:{};
   const roles=[
-    [tables.travels,current.travel,{...dates,name}],
-    [tables.periods,current.period,{...dates,eur_base_rate:rate,daily_budget_base:daily,...renewal}],
+    [tables.travels,current.travel,{...dates,name,...rolling}],
+    [tables.periods,current.period,{...dates,eur_base_rate:rate,daily_budget_base:daily,...renewal,...rolling}],
     [tables.budget_segments,current.segment,{...dates,daily_budget_base:daily,fx_mode:currency==='EUR'?'fixed':'live_ecb',eur_base_rate_fixed:rate}],
   ];
   const narrow=(table,id,wanted,payload)=>{

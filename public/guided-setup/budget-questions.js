@@ -1,6 +1,6 @@
 import { mountCurrencyCombobox } from './currency-combobox.js';
-import { budgetDraftDays } from './budget-draft.js';
-import { loadRealStartStyles } from './real-start.js';
+import { budgetDraftDays, rollingBudgetEnd } from './budget-draft.js';
+import { loadRealStartStyles, keepGuidedDialogInViewport } from './real-start.js';
 import { accountQuestions } from './account-questions.js';
 
 const content = {
@@ -46,6 +46,12 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   loadRealStartStyles();
   const t=content[language]||content.fr;
   const labels=accountQuestions(language);
+  const rollingAvailable=Object.hasOwn(initial.period,'rolling_12_months')&&Object.hasOwn(initial.travel,'rolling_12_months');
+  const rollingCopy=({
+    fr:['Date de fin fixe','12 mois glissants','L’horizon avance chaque jour : toujours 12 mois à partir d’aujourd’hui.'],
+    en:['Fixed end date','Rolling 12 months','The horizon moves each day: always 12 months from today.'],
+    es:['Fecha de fin fija','12 meses móviles','El horizonte avanza cada día: siempre 12 meses desde hoy.'],
+  })[language]||['Date de fin fixe','12 mois glissants','L’horizon avance chaque jour : toujours 12 mois à partir d’aujourd’hui.'];
   const dialog=document.createElement('dialog');
   dialog.setAttribute('closedby','closerequest');
   dialog.className='card tb-guided-account tb-guided-budget';
@@ -62,13 +68,13 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
       <div class="tb-quiz-field" data-budget-question hidden>
         <fieldset class="tb-budget-end-mode">
           <legend>${t.endMode}</legend>
-          <label><input type="radio" name="end-mode" value="fixed" checked> ${t.fixed}</label>
-          <label><input type="radio" name="end-mode" value="open"> ${t.open}</label>
+          <label><input type="radio" name="end-mode" value="fixed" checked> ${rollingAvailable?rollingCopy[0]:t.fixed}</label>
+          <label><input type="radio" name="end-mode" value="open"> ${rollingAvailable?rollingCopy[1]:t.open}</label>
         </fieldset>
         <div class="tb-budget-quiz-dates">
           <label class="field">${t.names[1]}<input name="start" type="date" aria-describedby="tb-budget-hint"></label>
           <label class="field" data-budget-end-field>${t.names[2]}<input name="end" type="date" aria-describedby="tb-budget-hint"></label>
-        </div><p class="muted" data-budget-rolling hidden>${t.rolling}</p>
+        </div><p class="muted" data-budget-rolling hidden>${rollingAvailable?rollingCopy[2]:t.rolling}</p>
         <label class="tb-budget-renew-choice" data-budget-renew-field hidden><input name="renew" type="checkbox"> ${t.renew}</label>
         <p data-budget-days role="status"></p>
       </div>
@@ -118,12 +124,12 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     return date.toISOString().slice(0,10);
   }
   const inStarterMode=()=>form.elements['end-mode'].value==='open';
-  const periodEnd=()=>inStarterMode()?starterEnd():end.value;
+  const periodEnd=()=>inStarterMode()?(rollingAvailable?rollingBudgetEnd():starterEnd()):end.value;
   function renderSummary() {
     const rolling=inStarterMode();
     element('[data-budget-end-field]').hidden=rolling;
     element('[data-budget-rolling]').hidden=!rolling;
-    element('[data-budget-renew-field]').hidden=!rolling || !Object.hasOwn(initial.period,'renewal_days');
+    element('[data-budget-renew-field]').hidden=rollingAvailable || !rolling || !Object.hasOwn(initial.period,'renewal_days');
     const days=budgetDraftDays(start.value,periodEnd());
     const valid=Number.isFinite(days)&&days>0;
     const endLabel=valid ? new Intl.DateTimeFormat(language||'fr',{dateStyle:'long',timeZone:'UTC'}).format(new Date(periodEnd()+'T00:00:00Z')) : '';
@@ -137,6 +143,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   }
   function show(index) {
     step=index;
+    dialog.scrollTop=0;
     element('[data-budget-counter]').textContent=t.counter.replace('{n}',index+1);
     [...dialog.querySelectorAll('.tb-account-quiz-track > span')].forEach((el,i)=>el.classList.toggle('filled',i<=index));
     element('h2').textContent=t.titles[index===2?3:index];
@@ -168,7 +175,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     error.textContent='';
     button.textContent=t.saving;
     try {
-      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,autoRenew:inStarterMode()&&form.elements.renew.checked});
+      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,rolling12:rollingAvailable&&inStarterMode(),autoRenew:!rollingAvailable&&inStarterMode()&&form.elements.renew.checked});
       if(!isCurrent()){committed=true;dialog.close();return;}
       committed=true;
       dialog.close();
@@ -179,6 +186,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
       error.textContent=t.errors[key];
     } finally { saving=false;updateEnabled();button.textContent=t.save; }
   };
+  keepGuidedDialogInViewport(dialog);
   dialog.showModal();
   show(0);
 }

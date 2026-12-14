@@ -82,8 +82,8 @@ export function validateSettingsAccountDraft({
   const threshold = Number(cashflowThreshold);
   if (!isValidWhatsappPhone(phone)) return { ok: false, reason: 'Format WhatsApp invalide.' };
   if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(birth)) return { ok: false, reason: 'Date de naissance invalide.' };
-  if (!Number.isFinite(weight) || weight <= 0) return { ok: false, reason: 'Poids invalide.' };
-  if (!Number.isFinite(height) || height < 60) return { ok: false, reason: 'Taille invalide.' };
+  if (String(weightKg).trim() && (!Number.isFinite(weight) || weight <= 0)) return { ok: false, reason: 'Poids invalide.' };
+  if (String(heightCm).trim() && (!Number.isFinite(height) || height < 60)) return { ok: false, reason: 'Taille invalide.' };
   if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, reason: 'Devise invalide (ISO3 attendu).' };
   if (!['simple', 'advanced'].includes(mode)) return { ok: false, reason: 'Mode d’interface invalide.' };
   if (!Number.isFinite(threshold) || threshold <= 0) return { ok: false, reason: 'Seuil invalide.' };
@@ -206,6 +206,7 @@ export function bindSettingsAccountPanel({
       const uid = u?.id;
       if (!uid) return;
       setValue(box, '#tb-account-email', String(u?.email || '—'));
+      setValue(box, '#tb-account-first-name', String(u.user_metadata?.first_name || ''));
 
       const safeSettingsQuery = async () => {
         if (!tableSettings) return { data: null, error: null };
@@ -239,26 +240,6 @@ export function bindSettingsAccountPanel({
     }
   })();
 
-  const saveWhatsapp = async ({ notify = true } = {}) => {
-      if (offline()) throw new Error('Mode hors ligne : reconnecte-toi pour enregistrer WhatsApp.');
-      const raw = getValue(box, '#tb-account-whatsapp');
-      const phone = normalizeWhatsappPhone(raw);
-      if (!isValidWhatsappPhone(phone)) {
-        throw new Error('Format WhatsApp invalide. Utilise le format international, ex. +33612345678.');
-      }
-      const s = getSb();
-      const u = (await s.auth.getUser()).data?.user;
-      const uid = u?.id;
-      if (!uid) throw new Error('Non authentifie');
-      const { error } = await s.from(tableProfiles).update({ whatsapp_phone_e164: phone || null }).eq('id', uid);
-      if (error) throw error;
-      setValue(box, '#tb-account-whatsapp', phone);
-      rememberAccount(u, phone);
-      if (notify) alertFn('Numero WhatsApp enregistre.');
-  };
-  const btnWhatsapp = box.querySelector('#tb-user-whatsapp-save');
-  if (btnWhatsapp) btnWhatsapp.onclick = () => safeCall('Enregistrer numero WhatsApp', () => saveWhatsapp());
-
   const saveHealthProfile = async ({ notify = true, shouldRender = true } = {}) => {
       if (offline()) throw new Error('Mode hors ligne : reconnecte-toi pour enregistrer le profil santé.');
       const s = getSb();
@@ -269,13 +250,13 @@ export function bindSettingsAccountPanel({
       if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new Error('Date de naissance invalide.');
       const weightKg = Number(String(getValue(box, '#tb-account-body-weight')).replace(',', '.'));
       const heightCm = Number(String(getValue(box, '#tb-account-body-height')).replace(',', '.'));
-      if (!Number.isFinite(weightKg) || weightKg <= 0) throw new Error('Poids invalide.');
-      if (!Number.isFinite(heightCm) || heightCm < 60) throw new Error('Taille invalide.');
+      if (getValue(box, '#tb-account-body-weight').trim() && (!Number.isFinite(weightKg) || weightKg <= 0)) throw new Error('Poids invalide.');
+      if (getValue(box, '#tb-account-body-height').trim() && (!Number.isFinite(heightCm) || heightCm < 60)) throw new Error('Taille invalide.');
       const { error } = await s.from(tableSettings).upsert({
         user_id: uid,
         birth_date: raw || null,
-        body_weight_kg: Math.round(weightKg * 10) / 10,
-        body_height_cm: Math.round(heightCm),
+        ...(weightKg > 0 ? {body_weight_kg: Math.round(weightKg * 10) / 10} : {}),
+        ...(heightCm >= 60 ? {body_height_cm: Math.round(heightCm)} : {}),
         updated_at: new Date().toISOString(),
       }, { onConflict: 'user_id' });
       if (error) throw error;
@@ -464,7 +445,6 @@ export function bindSettingsAccountPanel({
   if (btnAccountSave) {
     btnAccountSave.onclick = () => safeCall('Enregistrer le compte', async () => {
       const draft = validateSettingsAccountDraft({
-        whatsapp: getValue(box, '#tb-account-whatsapp'),
         birthDate: getValue(box, '#tb-account-birthdate'),
         weightKg: getValue(box, '#tb-account-body-weight'),
         heightCm: getValue(box, '#tb-account-body-height'),
@@ -476,7 +456,15 @@ export function bindSettingsAccountPanel({
       const nextThreshold = thresholdChanged() ? thresholdInEur() : null;
       btnAccountSave.disabled = true;
       try {
-        await saveWhatsapp({ notify: false });
+        const firstName = getValue(box, '#tb-account-first-name').trim();
+        const s = getSb();
+        const {data, error} = await s.auth.getUser();
+        if(error || !data?.user?.id || offline()) throw new Error('Reconnecte-toi pour enregistrer le prénom.');
+        if(firstName.length>80) throw new Error('Prénom trop long.');
+        if(firstName!==String(data.user.user_metadata?.first_name||'')) {
+          const saved=await s.auth.updateUser({data:{first_name:firstName}});
+          if(saved.error || saved.data?.user?.id!==data.user.id) throw new Error('Prénom non confirmé.');
+        }
         await saveHealthProfile({ notify: false, shouldRender: false });
         await saveBaseCurrency({ shouldRender: false });
         await saveUiMode({ shouldRender: false });

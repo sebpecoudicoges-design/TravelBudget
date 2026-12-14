@@ -376,6 +376,20 @@ function renderSettings(){
     }
   } catch(_) {}
 
+  const accountSection=view.querySelector('#tb-account-card');
+  if (state.period?.rollingAvailable && accountSection && !accountSection.querySelector('[data-settings-open-budget-horizon]')) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn';
+    button.setAttribute('data-settings-open-budget-horizon','');
+    button.textContent=T("settings.account.open_budget_horizon");
+    button.onclick=()=>{
+      if(typeof showView==="function") showView("budget");
+      requestAnimationFrame(()=>document.getElementById("tb-budget-horizon-settings")?.scrollIntoView({block:"nearest"}));
+    };
+    accountSection.append(button);
+  }
+
   // voyage dates reflect real bounds from segments when available
   const startISO = segs.length ? _tbISO(segs[0].start) : _tbISO(p && p.start);
   const endISO   = segs.length ? _tbISO(segs[segs.length-1].end) : _tbISO(p && p.end);
@@ -450,7 +464,14 @@ function renderSettings(){
         lang: _tbSettingsLang(),
         esc: escapeHTML,
       }) || '';
-      if (state.period?.renewalAvailable && state.period?.id) {
+      const currentRollingTravel = state.travels?.find(row=>row.id===state.activeTravelId);
+      if (currentRollingTravel?.rollingAvailable && state.period?.rollingAvailable && state.period?.id) {
+        const id=state.period.id;
+        import('/guided-setup/rolling-settings.js').then(({mountRollingSettings})=>{
+          if(overview.isConnected&&state.period?.id===id&&!overview.querySelector('#tb-budget-horizon-settings'))
+            mountRollingSettings({overview,travel:currentRollingTravel,state,getSb:_tbGetSB,today:()=>toLocalISODate(new Date())});
+        }).catch(()=>{});
+      } else if (state.period?.renewalAvailable && state.period?.id) {
         const lang = window.tbGetLang?.() || "fr";
         const str = (fr,en,es) => lang==="en"?en:lang==="es"?es:fr;
         const periodId=state.period.id;

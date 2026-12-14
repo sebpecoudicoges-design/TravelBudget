@@ -1,3 +1,19 @@
+export function keepGuidedDialogInViewport(dialog) {
+  const viewport=window.visualViewport;
+  if(!viewport)return;
+  const sync=()=>{
+    dialog.style.setProperty('--tb-guide-viewport-height',viewport.height+'px');
+    dialog.style.setProperty('--tb-guide-viewport-top',viewport.offsetTop+'px');
+  };
+  viewport.addEventListener('resize',sync);
+  viewport.addEventListener('scroll',sync);
+  dialog.addEventListener('close',()=>{
+    viewport.removeEventListener('resize',sync);
+    viewport.removeEventListener('scroll',sync);
+  },{once:true});
+  sync();
+}
+
 export function loadRealStartStyles() {
   if (document.getElementById('tb-real-start-style')) return;
   const link = document.createElement('link');

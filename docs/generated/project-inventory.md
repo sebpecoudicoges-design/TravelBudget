@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `5e8f2ee27cff402b9c6807d693a809371bb5cb34`
-> Empreinte du snapshot : `27d48c21848a63b0a23450583134e3026728148733bc60d3e367d809ebc9d5c0`
-> Généré le : `2026-12-13T06:52:24.900Z`
+> Commit analysé : `9a9eaeb7179371cc4c789eccd89f5ce201ef7b3e`
+> Empreinte du snapshot : `204ee81cb3b9bbc9c4e454a9fb88cd79584ffdd183108c9a3ccfc900e0acc2e1`
+> Généré le : `2026-12-14T19:04:04.320Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,8 +17,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 79 |
-| Fichiers de tests | 279 |
-| Migrations Supabase | 197 |
+| Fichiers de tests | 280 |
+| Migrations Supabase | 198 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -619,6 +619,7 @@ Modules :
 - `tests/features/assistant/mcpExtendedReports.test.js`
 - `tests/features/assistant/mcpHttp.test.js`
 - `tests/features/assistant/mcpOAuth.test.js`
+- `tests/features/budget/rollingBudgetEnd.test.js`
 - `tests/features/dashboard/dashboardDailyBudgetToday.test.js`
 - `tests/features/dashboard/dashboardView.test.js`
 - `tests/features/dashboard/dashboardWalletRules.test.js`
@@ -961,6 +962,7 @@ Modules :
 - `supabase/migrations/20261212202912_accounting_debt_books.sql`
 - `supabase/migrations/20261212203339_recurring_budget_spread.sql`
 - `supabase/migrations/20261213054200_delete_subscription_keep_paid.sql`
+- `supabase/migrations/20261214185000_rolling_budget_horizon.sql`
 
 ## Android et budgets de modules
 

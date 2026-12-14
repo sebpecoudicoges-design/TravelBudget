@@ -1004,18 +1004,22 @@ const settingsPromise = perfPromise("supabase:q:settings", async () => {
   return res;
 });
 
-const travelsPromise = perfPromise("supabase:q:travels", () => sb
-  .from(TB_CONST.TABLES.travels)
-  .select("id,name,start_date,end_date,base_currency,created_at")
-  .eq("user_id", sbUser.id)
-  .order("start_date", { ascending: false }));
+const rollingColumnMissing = (result) => result.error && /rolling_12_months/i.test(String(result.error.message || ""));
+const travelColumns = "id,name,start_date,end_date,base_currency,created_at";
+const requestTravels = columns => sb.from(TB_CONST.TABLES.travels).select(columns)
+  .eq("user_id", sbUser.id).order("start_date", { ascending: false });
+const travelsPromise = perfPromise("supabase:q:travels", async () => {
+  const result = await requestTravels(travelColumns+",rolling_12_months");
+  return rollingColumnMissing(result) ? requestTravels(travelColumns) : result;
+});
 
+const periodColumns="id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at";
+const requestPeriods = columns => sb.from(TB_CONST.TABLES.periods).select(columns)
+  .eq("user_id", sbUser.id).order("start_date", { ascending: false });
 const periodsPromise = perfPromise("supabase:q:periods", async () => {
-  const columns="id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at";
-  const request = select => sb.from(TB_CONST.TABLES.periods).select(select)
-    .eq("user_id", sbUser.id).order("start_date", { ascending: false });
-  const result = await request(columns+",renewal_days");
-  return result.error && /renewal_days/i.test(String(result.error.message || "")) ? request(columns) : result;
+  let result = await requestPeriods(periodColumns+",renewal_days,rolling_12_months");
+  if (rollingColumnMissing(result)) result = await requestPeriods(periodColumns+",renewal_days");
+  return result.error && /renewal_days/i.test(String(result.error.message || "")) ? requestPeriods(periodColumns) : result;
 });
 
 const [
@@ -1116,6 +1120,22 @@ if (Number(renewalPeriod?.renewal_days)===30 && renewalPeriod.end_date && renewa
     }
   } catch (_) { console.warn("[Budget] renewal unavailable"); }
 }
+// Refresh only the open budget, before reading segments and computing dashboard totals.
+const rollingTravel = (travels||[]).find(row=>row.id===renewalTravelId);
+if (rollingTravel?.rolling_12_months || (periods||[]).some(row=>row.travel_id===renewalTravelId && row.rolling_12_months)) {
+  try {
+    const {data,error} = await sb.rpc("refresh_rolling_budget_horizon_v1",{p_travel_id:renewalTravelId,p_today:renewalToday});
+    if (error) console.warn("[Budget] rolling horizon not refreshed",error.code || "unknown");
+    else if (Number(data?.count)>0) {
+      const refreshed = await requestPeriods(periodColumns+",renewal_days,rolling_12_months");
+      if (!refreshed.error) {
+        periods.splice(0, periods.length, ...(refreshed.data || []));
+        if (typeof data.end_date==="string") rollingTravel.end_date=data.end_date;
+        renewedPeriod=true;
+      }
+    }
+  } catch (_) { console.warn("[Budget] rolling horizon unavailable"); }
+}
 const activeTravelId = pickActiveTravel(travels);
 if (!activeTravelId) throw new Error("Aucun voyage trouvé.");
 try {
@@ -1143,6 +1163,8 @@ try {
 state.travels = (travels || []).map((x) => ({
   id: x.id,
   name: x.name || "",
+  rolling12Months: x.rolling_12_months === true,
+  rollingAvailable: Object.hasOwn(x,"rolling_12_months"),
   start: x.start_date,
   end: x.end_date,
   baseCurrency: x.base_currency,
@@ -1480,6 +1502,8 @@ if (refreshToken !== Number(window.__TB_REFRESH_TOKEN__ || 0)) return;
   state.period.baseCurrency = p.base_currency;
   state.period.eurBaseRate = Number(p.eur_base_rate);
   state.period.dailyBudgetBase = Number(p.daily_budget_base);
+  state.period.rolling12Months = p.rolling_12_months === true;
+  state.period.rollingAvailable = Object.hasOwn(p,"rolling_12_months");
   state.period.renewalDays = Number(p.renewal_days)||0;
   state.period.renewalAvailable = Object.hasOwn(p,"renewal_days");
 

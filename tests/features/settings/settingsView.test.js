@@ -139,7 +139,7 @@ describe('Settings view helpers', () => {
     const html = renderSettingsAccountPanel({
       baseCurrency: 'aud',
       currencies: ['EUR', 'AUD', 'USD'],
-      savedBirthDate: '1997-06-22',
+      savedBirthDate: '1990-01-01',
       savedBodyWeight: '59',
       savedBodyHeight: '162',
       thresholdDisplay: '820',
@@ -149,8 +149,9 @@ describe('Settings view helpers', () => {
     });
 
     expect(html).toContain('id="tb-account-email"');
-    expect(html).toContain('id="tb-account-whatsapp"');
-    expect(html).toContain('value="1997-06-22"');
+    expect(html).toContain('id="tb-account-first-name"');
+    expect(html).not.toContain('id="tb-account-whatsapp"');
+    expect(html).toContain('value="1990-01-01"');
     expect(html).toContain('id="tb-account-body-weight"');
     expect(html).toContain('value="59"');
     expect(html).toContain('id="tb-account-body-height"');

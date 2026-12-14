@@ -134,15 +134,8 @@ export function renderSettingsAccountPanel({
           </div>
 
           <div class="field">
-            <label for="tb-account-whatsapp">WhatsApp</label>
-            <input
-              id="tb-account-whatsapp"
-              type="tel"
-              placeholder="+33612345678"
-              value=""
-              autocomplete="tel"
-            />
-            <small class="muted" style="display:block;margin-top:6px;line-height:1.3;">${account('phone_hint')}</small>
+            <label for="tb-account-first-name">${account('first_name')}</label>
+            <input id="tb-account-first-name" type="text" autocomplete="given-name" maxlength="80" />
           </div>
 
           <div class="field">
@@ -192,7 +185,6 @@ export function renderSettingsAccountPanel({
 
         <div class="tb-settings-account-proxies" hidden aria-hidden="true">
           <button id="tb-user-basecur-save" type="button" tabindex="-1">${account('save')}</button>
-          <button id="tb-user-whatsapp-save" type="button" tabindex="-1">${account('save_phone')}</button>
           <button id="tb-user-birthdate-save" type="button" tabindex="-1">${account('save_health')}</button>
           <button id="tb-user-uimode-save" type="button" tabindex="-1">${account('save_mode')}</button>
           <button id="tb-user-cfthr-save" type="button" tabindex="-1">${account('save_threshold')}</button>

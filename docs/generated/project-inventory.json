@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "5e8f2ee27cff402b9c6807d693a809371bb5cb34",
-  "snapshotFingerprint": "27d48c21848a63b0a23450583134e3026728148733bc60d3e367d809ebc9d5c0",
-  "generatedAt": "2026-12-13T06:52:24.900Z",
+  "commit": "9a9eaeb7179371cc4c789eccd89f5ce201ef7b3e",
+  "snapshotFingerprint": "204ee81cb3b9bbc9c4e454a9fb88cd79584ffdd183108c9a3ccfc900e0acc2e1",
+  "generatedAt": "2026-12-14T19:04:04.320Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.408"
@@ -462,6 +462,7 @@
     "tests/features/assistant/mcpExtendedReports.test.js",
     "tests/features/assistant/mcpHttp.test.js",
     "tests/features/assistant/mcpOAuth.test.js",
+    "tests/features/budget/rollingBudgetEnd.test.js",
     "tests/features/dashboard/dashboardDailyBudgetToday.test.js",
     "tests/features/dashboard/dashboardView.test.js",
     "tests/features/dashboard/dashboardWalletRules.test.js",
@@ -906,7 +907,8 @@
     "supabase/migrations/20261212194742_member_plus_daily_modules.sql",
     "supabase/migrations/20261212202912_accounting_debt_books.sql",
     "supabase/migrations/20261212203339_recurring_budget_spread.sql",
-    "supabase/migrations/20261213054200_delete_subscription_keep_paid.sql"
+    "supabase/migrations/20261213054200_delete_subscription_keep_paid.sql",
+    "supabase/migrations/20261214185000_rolling_budget_horizon.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",
