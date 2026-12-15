@@ -239,7 +239,7 @@ test('Direct APK and public Google Play release are distinct in both languages',
   await page.goto('/projet.html#app');
   await expect(page.locator('#app')).toContainText('Le téléchargement direct de l’APK reste une option distincte.');
   await expect(page.locator('#trust')).toContainText('Version publique Android');
-  await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /travelbudget-\d+\.\d+\.\d+(?:-\d{8}-\d{6})?-debug\.apk$/);
+  await expect(page.locator('a[data-latest-apk]').first()).toHaveAttribute('href', /(?:travelbudget-|Whats-Left-)(\d+\.\d+\.\d+)(?:-\d{8}-\d{6})?-(?:debug\.apk|APK\.apk)$/);
   await chooseProjectLanguage(page, 'en');
   await expect(page.locator('#app')).toContainText('The direct APK download remains a separate option.');
   await expect(page.locator('#trust')).toContainText('Public Android release');

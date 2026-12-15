@@ -7,10 +7,10 @@ describe('public release links contract', () => {
     const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
     const page = readFileSync('public/projet.html', 'utf8');
     const link = page.match(/<a[^>]*data-latest-apk[^>]*>[^<]*<\/a>/)?.[0];
-    const apkVersion = link?.match(/travelbudget-(\d+\.\d+\.\d+)-/)?.[1];
+    const apkVersion = link?.match(/(?:travelbudget-|Whats-Left-)(\d+\.\d+\.\d+)(?:-\d{8}-\d{6})?-(?:debug\.apk|APK\.apk)/)?.[1];
     expect(page).toContain(`<small data-i18n="status.release">Version web</small><strong>${version}</strong>`);
     expect(apkVersion).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(link).toContain(`APK ${apkVersion}`);
+    expect(link).toMatch(new RegExp(`APK(?: de test)? ${apkVersion.replaceAll('.', '\\.')}`));
     expect(link).toContain(`app.cta.button.${apkVersion.replaceAll('.', '')}`);
     expect(page).toContain(`app.apk.body.${apkVersion.replaceAll('.', '')}`);
   });

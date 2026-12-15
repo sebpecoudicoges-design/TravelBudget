@@ -9,7 +9,7 @@ async function chooseProjectLanguage(page, locale) {
 
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const projectPage = fs.readFileSync('public/projet.html', 'utf8');
-const apkVersion = projectPage.match(/travelbudget-(\d+\.\d+\.\d+)(?:-\d{8}-\d{6})?-debug\.apk/)[1];
+const apkVersion = projectPage.match(/(?:travelbudget-|Whats-Left-)(\d+\.\d+\.\d+)(?:-\d{8}-\d{6})?-(?:debug\.apk|APK\.apk)/)[1];
 
 for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
   test(`Android release link stays accessible ${width}px ${theme}`, async ({ page }) => {
@@ -17,8 +17,8 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/projet.html');
     const download = page.locator('[data-latest-apk]');
-    await expect(download).toHaveAttribute('href', /\/app-downloads\/apk\/travelbudget-\d+\.\d+\.\d+(?:-\d{8}-\d{6})?-debug\.apk$/);
-    await expect(download).toContainText(`APK ${apkVersion}`);
+    await expect(download).toHaveAttribute('href', /\/app-downloads\/apk\/(?:travelbudget-|Whats-Left-)(\d+\.\d+\.\d+)(?:-\d{8}-\d{6})?-(?:debug\.apk|APK\.apk)$/);
+    await expect(download).toContainText(apkVersion);
     await expect(page.locator('.hero [data-latest-apk]')).toBeInViewport();
     await expect(page.locator('.hero-actions a[href="/"]')).toBeVisible();
     const direct = await download.getAttribute('href');
@@ -39,6 +39,6 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await expect(download).toContainText(`APK ${apkVersion}`);
     await expect(page.locator('[data-i18n="release.uploadSafety"]')).toContainText('no longer deletes');
     await expect(page.locator('[data-i18n="release.edgeTypes"]')).toContainText('no server deployment');
-    await expect(page.locator('[data-i18n^="app.cta.body."]')).toContainText(`Install APK ${apkVersion}`);
+    await expect(page.locator('[data-i18n^="app.cta.body."]')).toContainText(apkVersion);
   });
 }
