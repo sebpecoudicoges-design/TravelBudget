@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixtureUser, installConnectedFixture } from '../../scripts/fixtures/connectedStartup.mjs';
+import { installConnectedFixture } from '../../scripts/fixtures/connectedStartup.mjs';
 
 test.use({ serviceWorkers: 'block', locale: 'fr-FR' });
 const newClip = /\/media\/guides\/(budget|subscriptions|partage)-fr\.mp4$/;
@@ -25,31 +25,6 @@ test('the Project page offers both playable clips without downloading ahead', as
   }
 });
 
-test('both optional guides are visible before setup and skipping still opens the account quiz', async ({page, baseURL}, info) => {
-  await page.setViewportSize({width: widths[info.project.name] || 820, height: 700});
-  await installConnectedFixture(page, baseURL);
-  await page.addInitScript(({uid, dark}) => {
-    localStorage.setItem('tb-first-steps-pending-v1:' + uid, JSON.stringify({stage: 'account'}));
-    if (dark) localStorage.setItem('travelbudget_theme_v1', 'dark');
-  }, { uid: fixtureUser, dark: info.project.name === 'mobile-chromium' });
-  const hits = [];
-  page.on('request', req => { if (newClip.test(req.url())) hits.push(req.url()); });
-  await page.goto('/');
-  const intro = page.locator('#tb-welcome-video');
-  await expect(intro.locator('summary').filter({hasText: /Budget.*1:45/})).toBeVisible({timeout:20_000});
-  await expect(intro.locator('summary').filter({hasText: /Abonnements.*2:00/})).toBeVisible();
-  expect(await intro.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect(hits).toEqual([]);
-  await intro.locator('summary').filter({hasText: /Budget.*1:45/}).click();
-  const player = intro.locator('.tb-module-videos video');
-  await expect(player).toHaveJSProperty('paused', true);
-  await expect(player).toHaveAttribute('preload','none');
-  await intro.getByRole('button', {name:'Commencer directement'}).click();
-  await expect(page.locator('#tb-guided-account-quiz')).toBeVisible();
-  await expect(intro).toHaveCount(0);
-  expect(hits).toEqual([]);
-});
-
 test('Help replays either clip and still offers its interactive guides', async ({page, baseURL}, info) => {
   await page.setViewportSize({width: widths[info.project.name] || 820, height: 850});
   await installConnectedFixture(page, baseURL);
@@ -69,22 +44,51 @@ test('Help replays either clip and still offers its interactive guides', async (
   await expect(player).toHaveJSProperty('paused', true);
 });
 
-test('Partage shows its own optional video and pauses it on navigation', async ({page,baseURL}) => {
+for (const [view, module, title] of [
+  ['budget', 'budget', 'Budget'],
+  ['subscriptions', 'subscriptions', 'Abonnements'],
+  ['trip', 'partage', 'Partage'],
+]) {
+  test(`${title} presents an inline player once and stops it on exit`, async ({page,baseURL}) => {
+    await installConnectedFixture(page,baseURL);
+    const media = [];
+    page.on('request',req=>{if(newClip.test(req.url())) media.push(req.url());});
+    await page.goto('/');
+    await expect(page.locator('#tab-help')).toBeEnabled({timeout:20_000});
+    await page.evaluate(view => window.showView(view), view);
+    const section=page.locator(`[data-module-guide-entry="${module}"]`);
+    await expect(section.getByRole('heading')).toContainText(title);
+    const player=section.locator('video');
+    await expect(player).toBeVisible();
+    await expect(player).toHaveJSProperty('paused',true);
+    await expect(player).toHaveAttribute('preload','none');
+    if (module === 'partage') await expect(section.getByText(/pilote web/)).toBeVisible();
+    expect(media).toEqual([]);
+    if (module === 'budget') {
+      await section.getByRole('button',{name:'Passer la vidéo'}).click();
+      await expect(section).toHaveCount(0);
+    } else {
+      await player.evaluate(async el=>{el.muted=true;await el.play();});
+      await expect.poll(()=>player.evaluate(el=>el.currentTime)).toBeGreaterThan(0);
+    }
+    await page.evaluate(() => window.showView('dashboard'));
+    await expect(section).toHaveCount(0);
+    await page.evaluate(view => window.showView(view), view);
+    await expect(section).toHaveCount(0);
+  });
+}
+
+test('Android Help offers all four existing guides', async ({page,baseURL}) => {
+  await page.addInitScript(() => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {} };
+  });
   await installConnectedFixture(page,baseURL);
-  const media = [];
-  page.on('request',req=>{if(newClip.test(req.url())) media.push(req.url());});
   await page.goto('/');
-  await expect(page.locator('#tab-help')).toBeEnabled({timeout:20_000});
-  await page.evaluate(() => window.showView('trip'));
-  const section=page.locator('#trip-video-guide');
-  await expect(section.locator('summary')).toContainText('Partage');
-  await expect(section.locator('video')).toHaveCount(0);
-  expect(media).toEqual([]);
-  await section.locator('summary').click();
-  await expect(section.locator('p')).toContainText('pilote web');
-  const player=section.locator('video');
-  await player.evaluate(async el=>{el.muted=true;await el.play();});
-  await expect.poll(()=>player.evaluate(el=>el.currentTime)).toBeGreaterThan(0);
-  await page.evaluate(()=>window.showView('dashboard'));
-  await expect(player).toHaveJSProperty('paused',true);
+  await expect(page.locator('#tab-help')).toBeAttached({timeout:20_000});
+  await page.evaluate(() => window.showView('help'));
+  const section = page.locator('#help-video-guides');
+  await expect(section.locator('summary')).toHaveCount(4);
+  await section.locator('summary').filter({hasText:/Abonnements/}).click();
+  await expect(section.locator('video')).toBeVisible();
+  await expect(section.locator('video')).toHaveJSProperty('paused',true);
 });

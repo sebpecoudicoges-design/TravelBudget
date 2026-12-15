@@ -21,7 +21,9 @@ test('shows the invitation before setup, never requests video when skipped, and 
   let videoRequests = 0;
   await page.setViewportSize({width:320,height:460});
   const dialog = await openPendingFirstSteps(page, baseURL, route => { videoRequests++; return route.abort(); });
-  await expect(dialog.locator('video')).toHaveCount(0);
+  await expect(dialog.locator('video')).toBeVisible();
+  await expect(dialog.locator('video')).toHaveJSProperty('paused', true);
+  await expect(dialog.locator('video')).toHaveAttribute('preload', 'none');
   await dialog.getByText('L’essentiel en texte', {exact:true}).click();
   await expect(dialog.locator('details p')).toContainText('Dans Transactions');
   await dialog.getByRole('button', {name:'Commencer directement'}).click();
@@ -34,14 +36,14 @@ test('shows the invitation before setup, never requests video when skipped, and 
   expect(videoRequests).toBe(0);
 });
 
-test('starts loading only on Watch; a failed video never blocks account setup', async ({page, baseURL}) => {
+test('starts loading only on playback; a failed video never blocks account setup', async ({page, baseURL}) => {
   let videoRequests = 0;
   const dialog = await openPendingFirstSteps(page, baseURL, route => { videoRequests++; return route.abort(); });
   expect(videoRequests).toBe(0);
-  await dialog.getByRole('button',{name:'Voir la vidéo'}).click();
+  await dialog.locator('video').evaluate(el => { el.muted = true; void el.play().catch(() => {}); });
   await expect(dialog.getByRole('status')).toContainText('La vidéo n’est pas disponible');
   expect(videoRequests).toBeGreaterThan(0);
-  await dialog.getByRole('button',{name:'Continuer vers Premiers pas'}).click();
+  await dialog.getByRole('button',{name:'Commencer directement'}).click();
   await expect(page.locator('#tb-guided-account-quiz')).toBeVisible();
 });
 
@@ -58,7 +60,7 @@ test('an existing account can reopen the setup without seeing the introduction',
 test('the hosted clip plays only after a tap and can be left before it ends', async ({page, baseURL}) => {
   const fetchVideo = page.waitForResponse(r => r.url().endsWith('/whats-left-premiers-pas-fr-v1.mp4'));
   const dialog = await openPendingFirstSteps(page, baseURL);
-  await dialog.getByRole('button',{name:'Voir la vidéo'}).click();
+  await dialog.locator('video').evaluate(el => { el.muted = true; void el.play().catch(() => {}); });
   const response = await fetchVideo;
   expect([200, 206]).toContain(response.status());
   expect(response.headers()['content-type']).toContain('video/mp4');
@@ -75,7 +77,8 @@ test('offers the introduction when the account opens in the native Android shell
   });
   let requests = 0;
   const intro = await openPendingFirstSteps(page, baseURL, route => { requests++; return route.abort(); });
-  await expect(intro.getByRole('button', {name:'Voir la vidéo'})).toBeVisible();
+  await expect(intro.locator('video')).toBeVisible();
+  await expect(intro.locator('video')).toHaveJSProperty('paused', true);
   await intro.getByRole('button', {name:'Commencer directement'}).click();
   await expect(page.locator('#tb-guided-account-quiz')).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), introKey)).toBe('1');

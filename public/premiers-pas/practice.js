@@ -45,6 +45,9 @@ const back = document.getElementById('back');
 const badge = document.getElementById('badge');
 const footer = document.getElementById('foot');
 const langControl = document.getElementById('practice-language');
+const langSummary = langControl.querySelector('summary');
+const langOptions = Array.from(langControl.querySelectorAll('[data-practice-lang]'));
+const embedded = window.parent !== window && document.referrer && new URL(document.referrer).origin === location.origin;
 if (query.get('theme') === 'dark') document.documentElement.dataset.theme='dark';
 let stage=0, incorrect=false;
 const money = value => new Intl.NumberFormat(formats[language], {style:'currency',currency:'EUR',maximumFractionDigits:0}).format(value);
@@ -64,12 +67,20 @@ const button = (parent, title, handler, primary=false) => {
 function render(moveFocus=false) {
   const guide=guides[chosen]();
   document.documentElement.lang=language;
-  document.title='TravelBudget · '+guide.title;
+  document.title='What’s Left · '+guide.title;
   badge.textContent=tr('Simulation · données fictives','Simulation · fictional data','Simulación · datos ficticios');
   footer.textContent=tr('Cette simulation ne lit et ne modifie aucune donnée de ton compte.','This simulation does not read or change your account data.','Esta simulación no lee ni modifica los datos de tu cuenta.');
-  back.textContent=tr('Retour à TravelBudget','Back to TravelBudget','Volver a TravelBudget');
-  langControl.setAttribute('aria-label',tr('Langue','Language','Idioma'));
-  langControl.value=language;
+  back.textContent=embedded ? tr('Retour à l’aide','Back to Help','Volver a Ayuda') :
+    tr('Retour à What’s Left','Back to What’s Left','Volver a What’s Left');
+  back.parentElement.setAttribute('aria-label',back.textContent);
+  for (const option of langOptions) {
+    const selected = option.dataset.practiceLang === language;
+    option.setAttribute('aria-pressed', String(selected));
+    if (selected) {
+      langSummary.setAttribute('aria-label', tr('Langue','Language','Idioma') + ' : ' + option.textContent.trim());
+      langSummary.querySelector('img').src = option.querySelector('img').src;
+    }
+  }
   const stages=[tr('Découvrir','Overview','Introducción'),tr('Essayer','Practise','Práctica'),tr('Comprendre','Takeaway','Resultado')];
   progress.setAttribute('aria-label',tr('Étapes du guide','Guide steps','Pasos de la guía'));
   progress.replaceChildren();
@@ -108,15 +119,33 @@ function render(moveFocus=false) {
   if(moveFocus)title.focus();
 }
 
-langControl.addEventListener('change',()=>{
-  if(!Object.hasOwn(formats,langControl.value)) return;
-  language=langControl.value;
+langControl.addEventListener('click',event=>{
+  const option=event.target.closest('[data-practice-lang]');
+  if(!option || !Object.hasOwn(formats,option.dataset.practiceLang)) return;
+  language=option.dataset.practiceLang;
   const url=new URL(location.href);
   url.searchParams.set('lang',language);
   history.replaceState(history.state,'',url);
+  langControl.open=false;
   render();
+  langSummary.focus();
+});
+const returnToHelp=()=>window.parent.postMessage('whats-left:practice-close',location.origin);
+document.addEventListener('keydown',event=>{
+  if (event.key!=='Escape') return;
+  if (langControl.open) {
+    langControl.open=false;
+    langSummary.focus();
+  } else if (embedded) {
+    returnToHelp();
+  }
 });
 back.addEventListener('click',event=>{
+  if (embedded) {
+    event.preventDefault();
+    returnToHelp();
+    return;
+  }
   if (!document.referrer || history.length<2) return;
   const previous=new URL(document.referrer);
   if(previous.origin===location.origin && !previous.pathname.startsWith('/premiers-pas/')){

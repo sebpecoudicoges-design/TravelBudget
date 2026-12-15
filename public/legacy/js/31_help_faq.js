@@ -1068,21 +1068,19 @@
       root.insertBefore(guides, root.querySelector(".form-row"));
     }
     const l = _lang();
-    if (!window.Capacitor?.isNativePlatform?.()) {
-      let videoGuides = document.getElementById("help-video-guides");
-      if (!videoGuides) {
-        videoGuides = document.createElement("section");
-        videoGuides.id = "help-video-guides";
-        guides.before(videoGuides);
-      }
-      if (videoGuides.dataset.language !== l) {
-        void import(new URL("guided-setup/module-videos.js", document.baseURI).href)
-          .then(({ mountModuleVideos }) => {
-            if (videoGuides.isConnected && _lang() === l) {
-              mountModuleVideos(videoGuides, l, { observeView: root.closest("#view-help"), includeIntro: true });
-            }
-          }).catch(() => {});
-      }
+    let videoGuides = document.getElementById("help-video-guides");
+    if (!videoGuides) {
+      videoGuides = document.createElement("section");
+      videoGuides.id = "help-video-guides";
+      guides.before(videoGuides);
+    }
+    if (videoGuides.dataset.language !== l) {
+      void import(new URL("guided-setup/module-videos.js", document.baseURI).href)
+        .then(({ mountModuleVideos }) => {
+          if (videoGuides.isConnected && _lang() === l) {
+            mountModuleVideos(videoGuides, l, { observeView: root.closest("#view-help"), includeIntro: true });
+          }
+        }).catch(() => {});
     }
     const tx = (fr, en, es) => l === "es" ? es : l === "en" ? en : fr;
     const sections = [
@@ -1126,7 +1124,31 @@
           url.searchParams.set("guide", btn.dataset.helpPractice);
           url.searchParams.set("lang", _lang());
           if (document.body.classList.contains("theme-dark")) url.searchParams.set("theme", "dark");
-          location.assign(url.href);
+          const dialog = document.createElement("dialog");
+          dialog.className = "tb-help-practice-dialog";
+          dialog.setAttribute("aria-label", tx("Guide interactif", "Interactive guide", "Guía interactiva"));
+          const close = document.createElement("button");
+          close.type = "button";
+          close.className = "btn";
+          close.textContent = tx("Fermer", "Close", "Cerrar");
+          close.autofocus = true;
+          close.addEventListener("click", () => dialog.close());
+          const frame = document.createElement("iframe");
+          frame.title = dialog.getAttribute("aria-label");
+          frame.src = url.href;
+          const onMessage = event => {
+            if (event.origin === url.origin && event.source === frame.contentWindow &&
+                event.data === "whats-left:practice-close" && dialog.open) dialog.close();
+          };
+          dialog.addEventListener("close", () => {
+            window.removeEventListener("message", onMessage);
+            dialog.remove();
+            if (btn.isConnected) btn.focus({ preventScroll: true });
+          }, { once: true });
+          dialog.append(close, frame);
+          document.body.append(dialog);
+          window.addEventListener("message", onMessage);
+          dialog.showModal();
         } else {
           const view = btn.dataset.helpAction;
           _runHelpAction(view, view === "analysis" ? "#analysis-summary" : "");

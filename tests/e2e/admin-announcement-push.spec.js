@@ -67,7 +67,7 @@ test('recipient owns the Android opt-in without access to admin Notifications', 
     window.Capacitor = {getPlatform: () => 'android', Plugins: { PushNotifications: {
       addListener: async (event, callback) => { if (event === 'pushNotificationActionPerformed') window.announcementTap=callback; },
       requestPermissions: async () => {window.registrationAttempted=true;return {receive:'denied'};}, register: () => {},
-      checkPermissions: async () => ({receive:'denied'}),
+      checkPermissions: async () => ({receive:window.registrationAttempted ? 'denied' : 'prompt'}),
     } }};
     window.sbRole = 'user';
     window.tbGetLang = () => 'fr';

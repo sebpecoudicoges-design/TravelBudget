@@ -6,3 +6,7 @@
 .tb-module-videos details>div{display:grid;justify-items:center;gap:.5rem;padding-bottom:.65rem}
 .tb-module-videos video{display:block;width:min(100%,18rem,29vh);height:auto;aspect-ratio:9/16;border-radius:var(--tb-radius-sm);background:var(--tb-ink)}
 .tb-module-videos a{color:inherit;text-decoration:underline}
+
+.tb-module-guide-actions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.tb-module-guide-entry video{margin:.6rem auto 0}
+.tb-module-guide-entry [hidden]{display:none!important}

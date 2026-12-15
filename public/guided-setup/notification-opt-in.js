@@ -1,6 +1,16 @@
 // Optional Android-only prompt after a confirmed first transaction.
 const promptable = status => status === "prompt" || status === "prompt-with-rationale";
 const KEY = "tb-first-push-offer-v1:";
+const pendingKey = uid => "tb-first-push-pending-v1:" + uid;
+const waiting = new WeakMap();
+
+export function queueFirstPushPermission(uid, options = {}) {
+  const app = options.app || window;
+  if (!uid || app.sbUser?.id !== uid || app.Capacitor?.getPlatform?.() !== "android") return;
+  app.localStorage.setItem(pendingKey(uid), "1");
+  return offerFirstPushPermission(uid, options);
+}
+
 const copy = {
   fr: ["Recevoir les notifications ?", "Reçois les rappels et les nouvelles de tes partages sur ce téléphone. Tu peux changer d’avis dans la cloche Notifications.", "Activer", "Plus tard", "Fermer", "Autorisation refusée. Tu peux l’activer dans les réglages Android.", "L’activation n’a pas abouti. Réessaie depuis la cloche Notifications."],
   en: ["Receive notifications?", "Get reminders and updates from your shared groups on this phone. You can change this from the Notifications bell.", "Enable", "Not now", "Close", "Permission declined. You can enable it in Android Settings.", "Couldn't enable notifications. Try again from the Notifications bell."],
@@ -15,12 +25,26 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
   if (!push?.checkPermissions || !push?.requestPermissions || !push?.register) return;
   if (app.navigator.onLine === false) return;
   const storage = app.localStorage, key = KEY + uid;
-  if (storage.getItem(key)) return;
+  const clearPending = () => storage.removeItem(pendingKey(uid));
+  if (storage.getItem(key)) { clearPending(); return; }
   // Load the same preferences and registration code as the Notifications bell.
   await app.tbLoadLegacyDomain?.("inbox");
   const prefs = app.tbGetNotificationPrefs?.();
   const permission = (await push.checkPermissions())?.receive;
-  if (!prefs?.serverPush || prefs.announcementAndroid || !current() || (permission !== "granted" && !promptable(permission)) || storage.getItem(key)) return;
+  if (!current() || storage.getItem(key) || !prefs) return;
+  if (!prefs.serverPush || prefs.announcementAndroid || permission === "denied") { clearPending(); return; }
+  if (permission !== "granted" && !promptable(permission)) return;
+  const blocker = doc.querySelector("dialog[open]");
+  if (blocker) {
+    if (!waiting.has(blocker)) {
+      waiting.set(blocker, true);
+      blocker.addEventListener("close", () => {
+        waiting.delete(blocker);
+        queueMicrotask(() => { if (current()) void offerFirstPushPermission(uid, {app, doc}).catch(() => {}); });
+      }, { once: true });
+    }
+    return;
+  }
   const dialog = doc.createElement("dialog");
   if (!dialog.showModal) return;
   const [title, text, enable, later, close, denied, failed] = copy[app.tbGetLang?.()] || copy.fr;
@@ -73,12 +97,11 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
     } catch (_) { status.textContent = failed; }
   };
   // Device-scoped one-time offer. Never turn a refusal into an automatic OS prompt.
-  storage.setItem(key, "1");
   dialog.append(heading,detail,status,actions);
   app.addEventListener("tb:nav-suspend", dismissDialog);
   app.addEventListener("tb:auth_scope_changed", dismissDialog);
   doc.body.append(dialog);
-  try { dialog.showModal(); } catch (_) { dialog.remove(); app.removeEventListener("tb:nav-suspend", dismissDialog);
+  try { dialog.showModal(); storage.setItem(key, "1"); clearPending(); } catch (_) { dialog.remove(); app.removeEventListener("tb:nav-suspend", dismissDialog);
     app.removeEventListener("tb:auth_scope_changed", dismissDialog);
   }
 }

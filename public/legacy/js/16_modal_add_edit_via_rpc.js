@@ -1543,9 +1543,12 @@ async function saveModal() {
         };
         coreArgs.offlineDedupeKey = _txOfflineDedupeKey(coreArgs);
         const rpcArgs = _txBuildApplyV2Args(coreArgs, { skipInteractiveFx: offlineNow });
-        const firstPush = window.Capacitor?.getPlatform?.() === "android" && state?.period?.id
-          && coreArgs.travelId && rpcArgs.p_user_id && typeof tbGetFirstSteps === "function"
-          && tbGetFirstSteps(rpcArgs.p_user_id) && !state.transactions?.length;
+        const firstPush = window.Capacitor?.getPlatform?.() === "android"
+          && window.__TB_BOOT_COMPLETED__ === true && state?.period?.id && walletId
+          && coreArgs.travelId && rpcArgs.p_user_id && ["expense", "income"].includes(type)
+          && Array.isArray(state.transactions) && !state.transactions.some(tx =>
+            ["expense", "income"].includes(tx.type) && !tx.isInternal && !tx.is_internal
+            && !tx.internalTransferId && !tx.internal_transfer_id);
         if (offlineNow && typeof window.tbOfflineQueueEnqueue === "function") {
           const queueItem = await window.tbOfflineQueueEnqueue("transaction.apply_v2", {
             rpcName: TB_CONST.RPCS.apply_transaction_v2 || "apply_transaction_v2",
@@ -1610,7 +1613,7 @@ async function saveModal() {
         try { firstSteps?.afterRefresh?.(confirmedAddition.transactionId); } catch (_) {}
         if (confirmedAddition.firstPush) {
           void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
-            .then(m => m.offerFirstPushPermission(confirmedAddition.accountId)).catch(() => {});
+            .then(m => m.queueFirstPushPermission(confirmedAddition.accountId)).catch(() => {});
         }
       }
       try { if (typeof toastOk === "function") toastOk(wasEditing ? "Transaction modifiée." : "Transaction enregistrée."); } catch (_) {}

@@ -1,5 +1,12 @@
 .guide-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.guide-language select{min-height:44px;max-width:100%;padding:0 8px;font-size:.95rem;font-weight:750;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px}
+#practice-language{position:relative;padding:0;background:var(--paper);border-radius:12px}
+#practice-language summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;list-style:none}
+#practice-language summary::-webkit-details-marker{display:none}
+#practice-language summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg) translateY(-2px)}
+#practice-language[open] summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+#practice-language ul{position:absolute;z-index:2;inset-inline-end:0;min-width:142px;margin:5px 0 0;padding:4px;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+#practice-language button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);white-space:nowrap}
+#practice-language button:is(:hover,[aria-pressed=true]){background:var(--mint)}
 #exercise .actions + .hint{margin-top:12px}
 #exercise .actions:empty{display:none}
 #exercise h1:focus{outline:none}

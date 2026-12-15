@@ -467,7 +467,7 @@
       }
       if (firstPushUid && window.sbUser?.id === firstPushUid && queueStore.scope() === syncScope) {
         void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
-          .then(m => m.offerFirstPushPermission(firstPushUid)).catch(() => {});
+          .then(m => m.queueFirstPushPermission(firstPushUid)).catch(() => {});
       }
       return { ok: failed === 0 && !leaseLost, synced, failed, ...(leaseLost ? { skipped: "lock-lost" } : {}) };
     } finally {

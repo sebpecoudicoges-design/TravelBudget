@@ -847,7 +847,6 @@
     "settings.categories.sort_az": "Ordenar A–Z",
     "settings.account.guided_setup": "Reiniciar la configuración guiada",
     "settings.account.summary": "Moneda base, modo de interfaz, umbral de alerta y contraseña.",
-    "settings.account.open_budget_horizon": "Configurar el horizonte del presupuesto y de los periodos",
     "settings.account.first_name": "Nombre",
     "settings.account.email": "Correo electrónico",
     "settings.account.base_currency": "Moneda base",

@@ -377,6 +377,7 @@ window.onload = async function () {
     // Release coalesced renders scheduled during boot
     window.__TB_BOOTING = false;
     window.__TB_BOOT_COMPLETED__ = true;
+    tbResumeFirstPush();
     try { if (typeof window.tbReleaseBootRenders === "function") window.tbReleaseBootRenders();
   if (window.__TB_BOOT_NEEDS_CASHFLOW_CURVE) {
     window.__TB_BOOT_NEEDS_CASHFLOW_CURVE = false;
@@ -417,3 +418,15 @@ window.onload = async function () {
   }
 };
 
+
+function tbResumeFirstPush() {
+  const uid = window.sbUser?.id;
+  if (window.Capacitor?.getPlatform?.() !== "android" || !uid || !window.__TB_BOOT_COMPLETED__) return;
+  try {
+    if (localStorage.getItem("tb-first-push-pending-v1:" + uid)) {
+      import("/guided-setup/notification-opt-in.js").then(m => m.offerFirstPushPermission(uid)).catch(() => {});
+    }
+  } catch (_) {}
+}
+window.addEventListener("online", tbResumeFirstPush);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tbResumeFirstPush(); });

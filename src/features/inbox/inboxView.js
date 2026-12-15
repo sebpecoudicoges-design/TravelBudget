@@ -52,14 +52,15 @@ export function renderNotificationCenterHost({ label = 'Notifications', count = 
   return `<button id="tb-notification-button" type="button" aria-label="${escapeHTML(label)}" aria-controls="tb-notification-panel" aria-expanded="false"><span aria-hidden="true">🔔</span><span class="tb-notification-dot"${count ? '' : ' hidden'}>${escapeHTML(count)}</span></button><div id="tb-notification-panel" role="region" aria-label="${escapeHTML(label)}" hidden></div>`;
 }
 
-export function renderNotificationCenterPanel({ rows, api = {} }) {
+export function renderNotificationCenterPanel({ rows, android = false, api = {} }) {
   const escapeHTML = api.escapeHTML || fallbackEscape;
   const tr = api.translate || fallbackText;
   const list = Array.isArray(rows) ? rows : [];
+  const settings = android ? `<button class="btn" type="button" data-notification-android>${escapeHTML(tr("Notifications Android", "Android notifications", "Notificaciones de Android"))}</button>` : "";
   if (!list.length) {
-    return `<div class="tb-notification-empty">${escapeHTML(tr('Aucune notification.', 'No notifications.', 'No hay notificaciones.'))}</div>`;
+    return settings + `<div class="tb-notification-empty">${escapeHTML(tr('Aucune notification.', 'No notifications.', 'No hay notificaciones.'))}</div>`;
   }
-  return list.map((row, idx) => `
+  return settings + list.map((row, idx) => `
           <button class="tb-notification-row" type="button" data-notification-idx="${idx}">
             <strong>${escapeHTML(row?.title || tr('Notification', 'Notification'))}</strong>
             <small>${escapeHTML(row?.body || '')}</small>

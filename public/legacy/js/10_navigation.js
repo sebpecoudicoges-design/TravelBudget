@@ -68,6 +68,15 @@ function showView(view, options) {
   try { if (typeof window !== "undefined") window.activeView = view; } catch (_) {}
   try { if (window.tbBus && typeof window.tbBus.emit === "function") window.tbBus.emit("view:changed", { view }); } catch (_) {}
   setActiveTab(view);
+  const moduleGuide = { budget: "budget", subscriptions: "subscriptions", trip: "partage" }[view];
+  const guideUid = window.sbUser?.id;
+  if (moduleGuide && guideUid) {
+    const isCurrent = () => window.sbUser?.id === guideUid && (window.activeView || activeView) === view;
+    void import(new URL("guided-setup/module-videos.js", document.baseURI).href)
+      .then(({ mountEntryVideo }) => {
+        if (isCurrent()) mountEntryVideo(document.getElementById(`view-${view}`), moduleGuide, window.tbGetLang?.() || "fr", { uid: guideUid, isCurrent });
+      }).catch(() => {}); // Optional guides never prevent a module from opening.
+  }
   if (view === "accounting") {
     window.tbOpenAccounting?.().catch(() => {
       const root = document.getElementById('accounting-root');
@@ -228,14 +237,6 @@ function showView(view, options) {
     if (typeof tbRequestRedrawCharts === "function") tbRequestRedrawCharts("10_navigation.js"); else redrawCharts();
   }
   if (view === "trip") {
-    const videoGuide = document.getElementById("trip-video-guide");
-    if (videoGuide) {
-      import("/guided-setup/module-videos.js").then(({ mountModuleVideos }) => {
-        if ((window.activeView || activeView) !== "trip") return;
-        mountModuleVideos(videoGuide, window.tbGetLang?.() || "fr", { only: "partage", observeView: videoGuide.closest("#view-trip") });
-        videoGuide.hidden = false;
-      }).catch(() => {}); // The optional guide must not prevent Partage from opening.
-    }
     if (typeof window.renderTrip === "function") window.renderTrip();
     else if (typeof window.tbLoadLegacyDomain === "function") {
       const root = document.getElementById("trip-root");

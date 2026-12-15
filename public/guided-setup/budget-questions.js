@@ -133,13 +133,23 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     const days=budgetDraftDays(start.value,periodEnd());
     const valid=Number.isFinite(days)&&days>0;
     const endLabel=valid ? new Intl.DateTimeFormat(language||'fr',{dateStyle:'long',timeZone:'UTC'}).format(new Date(periodEnd()+'T00:00:00Z')) : '';
-    element('[data-budget-days]').textContent=valid?t.day(days)+' · '+t.until+' '+endLabel:'';
+    element('[data-budget-days]').textContent=valid?(rollingAvailable&&rolling?t.until+' '+endLabel:t.day(days)+' · '+t.until+' '+endLabel):'';
     const currency=picker.currency();
     element('[data-budget-unit]').textContent=currency;
     element('[data-budget-current-currency]').textContent=currency;
     const value=Number(daily.value)*days;
     const format=new Intl.NumberFormat(language||'fr',{style:'currency',currency,currencyDisplay:'code'});
-    element('[data-budget-total]').textContent=valid&&value>0&&Number.isFinite(value)?`${t.total} · ${t.day(days)} : ${format.format(value)}. ${t.until} ${endLabel}.`:'';
+    if (rollingAvailable && rolling) {
+      const amount=Number(daily.value), week=format.format(amount*7), month=format.format(amount*30);
+      const summary={
+        fr:`${week} par semaine · environ ${month} par mois (30 jours)`,
+        en:`${week} per week · about ${month} per month (30 days)`,
+        es:`${week} por semana · unos ${month} al mes (30 días)`,
+      };
+      element('[data-budget-total]').textContent=valid&&amount>0&&Number.isFinite(amount*30)?(summary[language]||summary.fr):'';
+    } else {
+      element('[data-budget-total]').textContent=valid&&value>0&&Number.isFinite(value)?`${t.total} · ${t.day(days)} : ${format.format(value)}. ${t.until} ${endLabel}.`:'';
+    }
   }
   function show(index) {
     step=index;

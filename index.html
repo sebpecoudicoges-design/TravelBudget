@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="What’s Left">
   <script>
-    window.TB_VERSION = window.__TB_BUILD = "10.5.408";
+    window.TB_VERSION = window.__TB_BUILD = "10.5.414";
     window.TB_BUILD_LABEL = "V" + window.TB_VERSION;
     window.tbBootVersionLabel = function () {
       const rev = document.querySelector('meta[name="tb-web-release"]')?.content || "";
@@ -886,6 +886,10 @@
     .help-faq-a{ margin-top:8px; color:var(--muted); white-space:pre-wrap; line-height:1.5; }
     .help-guide-card{ padding:14px; border:1px solid var(--border); border-radius:18px; background:linear-gradient(180deg, rgba(255,255,255,.76), rgba(255,255,255,.52)); box-shadow:0 12px 24px rgba(2,6,23,.05); }
     body.theme-dark .help-guide-card{ background:linear-gradient(180deg, rgba(30,41,59,.90), rgba(22,38,58,.72)); }
+    .tb-help-practice-dialog[open]{ display:grid; grid-template-rows:auto minmax(0,1fr); gap:8px; width:min(calc(100% - 20px),1080px); height:min(820px,calc(100dvh - 24px)); max-width:none; max-height:none; padding:10px; border:1px solid var(--tb-line,var(--border)); border-radius:var(--tb-radius-md,18px); background:var(--tb-surface,var(--card)); color:var(--tb-ink,inherit); }
+    .tb-help-practice-dialog::backdrop{ background:rgba(0,0,0,.55); }
+    .tb-help-practice-dialog > button{ justify-self:end; min-height:44px; }
+    .tb-help-practice-dialog > iframe{ width:100%; height:100%; border:0; border-radius:var(--tb-radius-sm,12px); }
     .help-setup-card{ border-radius:22px; }
     .analysis-reference-note{ margin:0; padding:14px 16px; color:var(--muted); font-size:13px; line-height:1.55; border:1px solid rgba(148,163,184,.14); border-radius:20px; background:linear-gradient(180deg, rgba(255,255,255,.54), rgba(255,255,255,.28)); }
     body.theme-dark .analysis-reference-note{ background:linear-gradient(180deg, rgba(30,41,59,.56), rgba(15,23,42,.28)); border-color: rgba(241,245,249,.08); }
@@ -4233,7 +4237,6 @@
 
       <!-- TRIP -->
       <div id="view-trip" class="hidden">
-        <section class="card" id="trip-video-guide" hidden></section>
         <div id="trip-root"></div>
       </div>
 

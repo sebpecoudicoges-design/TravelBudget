@@ -376,20 +376,6 @@ function renderSettings(){
     }
   } catch(_) {}
 
-  const accountSection=view.querySelector('#tb-account-card');
-  if (state.period?.rollingAvailable && accountSection && !accountSection.querySelector('[data-settings-open-budget-horizon]')) {
-    const button=document.createElement('button');
-    button.type='button';
-    button.className='btn';
-    button.setAttribute('data-settings-open-budget-horizon','');
-    button.textContent=T("settings.account.open_budget_horizon");
-    button.onclick=()=>{
-      if(typeof showView==="function") showView("budget");
-      requestAnimationFrame(()=>document.getElementById("tb-budget-horizon-settings")?.scrollIntoView({block:"nearest"}));
-    };
-    accountSection.append(button);
-  }
-
   // voyage dates reflect real bounds from segments when available
   const startISO = segs.length ? _tbISO(segs[0].start) : _tbISO(p && p.start);
   const endISO   = segs.length ? _tbISO(segs[segs.length-1].end) : _tbISO(p && p.end);
@@ -466,10 +452,12 @@ function renderSettings(){
       }) || '';
       const currentRollingTravel = state.travels?.find(row=>row.id===state.activeTravelId);
       if (currentRollingTravel?.rollingAvailable && state.period?.rollingAvailable && state.period?.id) {
-        const id=state.period.id;
+        const period=state.period;
+        const budgetHost=overview.querySelector('#tb-inline-travel-end')?.closest('.field');
+        const periodHost=document.getElementById('tb-period-actions');
         import('/guided-setup/rolling-settings.js').then(({mountRollingSettings})=>{
-          if(overview.isConnected&&state.period?.id===id&&!overview.querySelector('#tb-budget-horizon-settings'))
-            mountRollingSettings({overview,travel:currentRollingTravel,state,getSb:_tbGetSB,today:()=>toLocalISODate(new Date())});
+          if(budgetHost?.isConnected&&periodHost?.isConnected&&state.period===period&&state.activeTravelId===currentRollingTravel.id)
+            mountRollingSettings({budgetHost,periodHost,travel:currentRollingTravel,state,getSb:_tbGetSB,today:()=>toLocalISODate(new Date())});
         }).catch(()=>{});
       } else if (state.period?.renewalAvailable && state.period?.id) {
         const lang = window.tbGetLang?.() || "fr";
@@ -571,6 +559,7 @@ function renderSettings(){
         try { return String(state?.user?.bodyHeightCm || window.tbReadScopedLocalStorage?.(bodyHeightKey, "") || "").trim(); } catch (_) { return String(state?.user?.bodyHeightCm || "").trim(); }
       })();
 
+      const adPrivacy=document.getElementById("tb-ad-privacy");
       box.innerHTML = window.TBSettingsView?.renderSettingsAccountPanel?.({
         baseCurrency: cur,
         currencies: opts,
@@ -583,6 +572,9 @@ function renderSettings(){
         t: T,
         esc: escapeHTML,
       }) || "";
+      const privacy=box.querySelector('a[href="/privacy.html"]');
+      if(adPrivacy&&privacy) privacy.before(adPrivacy);
+      else if(adPrivacy&&!adPrivacy.isConnected) box.append(adPrivacy);
 
       Promise.resolve(typeof window.TBLoadSettingsAccountController === "function"
         ? window.TBLoadSettingsAccountController()

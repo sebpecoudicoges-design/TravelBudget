@@ -12,6 +12,7 @@
   },
   "sourceGroups": [
     { "name": "document-pdf-preview-on-demand", "maxKiB": 4.25, "paths": ["public/document-pdf-preview.mjs"] },
+    { "name": "android-push-registration", "maxKiB": 2.5, "paths": ["public/guided-setup/push-registration.js"] },
     { "name": "guided-currency-search", "maxKiB": 3, "paths": ["public/guided-setup/currency-picker.js"] },
     { "name": "guided-currency-combobox", "maxKiB": 5, "paths": ["public/guided-setup/currency-combobox.js"] },
     { "name": "wallet-create-on-demand", "maxKiB": 8, "paths": ["public/guided-setup/wallet-create.js"] },

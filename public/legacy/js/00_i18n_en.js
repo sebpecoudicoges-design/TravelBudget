@@ -748,7 +748,6 @@
       "settings.categories.sort_az": "Sort A–Z",
       "settings.account.guided_setup": "Restart guided setup",
       "settings.account.summary": "Base currency, interface mode, alert threshold and password.",
-      "settings.account.open_budget_horizon": "Set the budget and period horizon",
     "settings.account.first_name": "First name",
       "settings.account.email": "Email",
       "settings.account.base_currency": "Base currency",

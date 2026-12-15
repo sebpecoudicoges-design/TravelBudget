@@ -149,9 +149,13 @@
       panel.setAttribute('aria-label', label);
       if(panel){
         panel.innerHTML = window.UI?.inboxView?.renderNotificationCenterPanel?.({
-          rows,
+          rows, android: window.Capacitor?.getPlatform?.() === "android",
           api: { escapeHTML: esc, translate: tr },
         }) || '';
+        panel.querySelector('[data-notification-android]')?.addEventListener('click', () => {
+          setPanelOpen(host, false);
+          void openRecipientAnnouncementDialog(null, true);
+        });
         panel.querySelectorAll('[data-notification-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const row = rows[Number(btn.getAttribute('data-notification-idx') || 0)];
@@ -346,11 +350,11 @@
     } catch(_) { return null; }
   }
 
-  async function savePushToken(token){
+  async function savePushToken(token, uid){
     const c = client();
     const user = await currentAuthUser();
     const cleanToken = String(token || '').trim();
-    if (!c?.from || !user?.id || !cleanToken) return false;
+    if (!c?.from || !uid || user?.id !== uid || !cleanToken) return false;
     // No platform or locale inference: only the native installation check can opt this token in.
     let source = null;
     try {
@@ -373,7 +377,7 @@
       .from(window.TB_CONST?.TABLES?.mobile_push_tokens || 'mobile_push_tokens')
       .upsert(payload, { onConflict: 'token' });
     if (error) throw error;
-    return true;
+    return (await currentAuthUser())?.id === uid;
   }
 
   async function initMobilePushNotifications(force){
@@ -382,57 +386,21 @@
     if (!isNativeApp()) return false;
     const PushNotifications = pushPlugin();
     if (!PushNotifications?.requestPermissions || !PushNotifications?.register) return false;
-    if (window.__tbPushInitStarted) return true;
-    window.__tbPushInitStarted = true;
+    const uid = window.sbUser?.id;
+    if (!uid || window.Capacitor?.getPlatform?.() !== "android" || navigator.onLine === false) return false;
     try {
-      let permission = await PushNotifications.checkPermissions?.();
-      if (force && permission?.receive !== 'granted') permission = await PushNotifications.requestPermissions();
-      if (permission?.receive !== 'granted') { window.__tbPushInitStarted = false; return false; }
-      try {
-        if (PushNotifications.createChannel) {
-          await PushNotifications.createChannel({
-            id: 'travelbudget',
-            name: 'What’s Left',
-            description: 'Notifications What’s Left',
-            importance: 5,
-            visibility: 1,
+      const {registerAndroidPush} = await import("/guided-setup/push-registration.js");
+      return await registerAndroidPush({push: PushNotifications, force, uid, save: savePushToken,
+        onTap: data => {
+          if (['admin_announcement','trip_pilot'].includes(data.source)) return;
+          markNotificationRead({
+            notificationKey: data.notificationKey || data.notification_key || (data.source && data.id ? `${data.source}:${data.id}` : ''),
+            source: data.source, id: data.id, view: data.view,
           });
-        }
-      } catch(e) {
-        console.warn('[TB][push] channel setup failed', e?.message || e);
-      }
-      if (!window.__tbPushListenersReady) {
-        window.__tbPushListenersReady = true;
-        PushNotifications.addListener('registration', async (token) => {
-          try { await savePushToken(token?.value || token); }
-          catch(e) { console.warn('[TB][push] token save failed', e?.message || e); }
-        });
-        PushNotifications.addListener('registrationError', (error) => {
-          console.warn('[TB][push] registration failed', error?.error || error);
-        });
-        PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
-          try {
-            const data = event?.notification?.data || {};
-            // The eagerly loaded Dashboard listener handles retained announcement taps.
-            if (['admin_announcement','trip_pilot'].includes(data.source)) return;
-            markNotificationRead({
-              notificationKey: data.notificationKey || data.notification_key || (data.source && data.id ? `${data.source}:${data.id}` : ''),
-              source: data.source,
-              id: data.id,
-              view: data.view,
-            });
-            syncNotificationCenter();
-            if (data.view && typeof window.showView === 'function') window.showView(data.view);
-          } catch(_) {}
-        });
-      }
-      await PushNotifications.register();
-      return true;
-    } catch(e) {
-      window.__tbPushInitStarted = false;
-      console.warn('[TB][push] init failed', e?.message || e);
-      return false;
-    }
+          syncNotificationCenter();
+          if (data.view) window.showView?.(data.view);
+        }});
+    } catch (_) { return false; }
   }
 
   async function initLocalNotifications(){
@@ -873,11 +841,11 @@
     return json;
   }
 
-  async function openRecipientAnnouncementDialog(announcementId) {
+  async function openRecipientAnnouncementDialog(announcementId, settingsOnly = false) {
     const id = typeof announcementId === "string" && ANNOUNCEMENT_UUID.test(announcementId) ? announcementId : null;
     const actor = window.sbUser?.id;
     const c = client();
-    if (!actor || !c?.rpc || document.body.classList.contains("tb-auth-visible")) return;
+    if (!actor || (!settingsOnly && !c?.rpc) || document.body.classList.contains("tb-auth-visible")) return;
     const existing = document.getElementById("tb-recipient-announcements");
     if (existing) {
       if (!id || existing.dataset.announcementId === id) return;
@@ -892,7 +860,7 @@
     dialog.className = "tb-support-draft";
     dialog.setAttribute("aria-labelledby", "tb-recipient-announcements-title");
     dialog.innerHTML = `
-      <h3 id="tb-recipient-announcements-title">${esc(t("Annonces What’s Left", "What’s Left announcements", "Avisos de What’s Left"))}</h3>
+      <h3 id="tb-recipient-announcements-title">${esc(settingsOnly ? t("Notifications Android", "Android notifications", "Notificaciones de Android") : t("Annonces What’s Left", "What’s Left announcements", "Avisos de What’s Left"))}</h3>
       <div data-recipient-announcement-list role="status"></div>
       <div data-recipient-announcement-android hidden>
         <label class="tb-support-optin"><input type="checkbox"><span>${esc(t("Recevoir les annonces en alerte Android", "Receive announcements as Android alerts", "Recibir avisos como alertas de Android"))}</span></label>
@@ -916,7 +884,8 @@
     window.addEventListener("tb:nav-suspend", close);
     document.body.append(dialog);
     dialog.showModal();
-    list.textContent = t("Chargement…", "Loading…", "Cargando…");
+    if (settingsOnly) list.hidden = true;
+    else list.textContent = t("Chargement…", "Loading…", "Cargando…");
 
     const settings = dialog.querySelector("[data-recipient-announcement-android]");
     if (window.Capacitor?.getPlatform?.() === "android") {
@@ -934,13 +903,12 @@
           if (!active()) return;
           const permission = wanted && original.serverPush ? await initMobilePushNotifications(true) : false;
           let granted = false;
-          if (permission) {
-            try { granted = (await pushPlugin()?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
-          }
+          try { granted = (await pushPlugin()?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
           if (!active()) return;
           status.textContent = !wanted ? t("Alertes désactivées.", "Alerts disabled.", "Alertas desactivadas.")
             : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans What’s Left.", "Saved, but system alerts are turned off in What’s Left.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
-            : granted ? t("Préférence enregistrée et autorisation Android accordée.", "Saved. Android permission granted.", "Guardado. Permiso de Android concedido.")
+            : permission ? t("Cet appareil est enregistré.", "This device is registered.", "Este dispositivo está registrado.")
+            : granted ? t("Autorisation accordée, mais appareil non enregistré. Réessaie en ligne.", "Permission granted, but this device is not registered. Try again online.", "Permiso concedido, pero dispositivo no registrado. Inténtalo con conexión.")
             : t("Préférence enregistrée, autorisation Android non confirmée. Vérifie les réglages Android.", "Saved, but Android permission is not confirmed. Check Android settings.", "Guardado, pero el permiso de Android no se ha confirmado. Revisa los ajustes de Android.");
         } catch (_) {
           if (!active()) return;
@@ -950,6 +918,7 @@
       });
     }
 
+    if (settingsOnly) return;
     try {
       const { data, error } = id
         ? await c.rpc("get_my_announcement", { p_id: id })

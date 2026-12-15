@@ -1,11 +1,11 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "c962b4088891ef6ef35a50134adf05bdf3efd36e",
-  "snapshotFingerprint": "545f8d1db93dbf623b87601be5259aa633731fc1030d0252ffddec276610957c",
-  "generatedAt": "2026-12-15T18:48:54.801Z",
+  "commit": "af38525d76d3a72744abaaa09f02b6bdf904069e",
+  "snapshotFingerprint": "191372c3a860668e7c82ae345d4be402c40c1d40b3a4b2c0016bf07749545b5c",
+  "generatedAt": "2026-12-15T20:36:10.436Z",
   "package": {
     "name": "travelbudget",
-    "version": "10.5.408"
+    "version": "10.5.414"
   },
   "npmScripts": {
     "version:sync": "node scripts/sync-version.mjs",

@@ -290,16 +290,34 @@ test('Help links a single First steps tutorial and four independent practice gui
   await installConnectedFixture(page, baseURL);
   await page.addInitScript(() => localStorage.setItem('tb_lang_v1', 'es'));
   await page.goto('/?freeze=1');
-  await page.locator('#tab-help').click({timeout: 20000});
-  await expect(page.getByRole('button',{name:'Abrir el tutorial Primeros pasos'})).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__)).toBe(true);
+  await page.evaluate(() => window.showView('help'));
+  await expect(page.getByRole('button',{name:'Abrir la configuración guiada'})).toHaveCount(1);
   const guides = page.locator('#help-guides');
   await expect(guides.getByRole('button',{name:'Practicar'})).toHaveCount(4);
-  await guides.getByRole('article').filter({hasText:'Encontrar un documento'}).getByRole('button',{name:'Practicar'}).click();
-  await expect(page).toHaveURL(/premiers-pas\/pratique\.html\?guide=documents&lang=es/);
-  await expect(page.getByRole('heading',{name:'Encontrar un documento'})).toBeVisible();
+  const search = page.locator('#help-search');
+  await search.fill('budget');
+  const openGuide = guides.getByRole('article').filter({hasText:'Encontrar un documento'}).getByRole('button',{name:'Practicar'});
+  const appUrl = page.url();
+  await openGuide.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await openGuide.click();
+  await expect(page).toHaveURL(appUrl);
+  const guide = page.frameLocator('.tb-help-practice-dialog iframe');
+  await expect(guide.getByRole('heading',{name:'Encontrar un documento'})).toBeVisible();
+  await expect(guide.locator('.identity')).toContainText('What’s Left');
+  // A message from the parent itself may not close the iframe-hosted practice.
+  await page.evaluate(() => window.postMessage('whats-left:practice-close', location.origin));
+  await expect(page.locator('.tb-help-practice-dialog')).toBeVisible();
+  await guide.getByRole('link',{name:'Volver a Ayuda'}).click();
+  await expect(page.locator('.tb-help-practice-dialog')).toHaveCount(0);
+  await expect(openGuide).toBeFocused();
+  await expect(search).toHaveValue('budget');
+  await expect(page).toHaveURL(appUrl);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
-for (const width of [320, 1440]) {
+for (const width of [320, 390, 1440]) {
   test(`advanced guide lets you practise, correct an answer, switch language and retry (${width}px)`, async ({ page, baseURL }) => {
     const requests = [];
     page.on('request',r=>requests.push([r.method(),r.url()]));
@@ -314,7 +332,17 @@ for (const width of [320, 1440]) {
     await choices.last().click();
     await expect(page.locator('[aria-current=step]')).toHaveText('3 · Comprendre');
     await expect(page.locator('#exercise')).toContainText('Il reste 160 €');
-    await page.getByRole('combobox',{name:'Langue'}).selectOption('en');
+    const toggle = page.locator('#practice-language summary');
+    await expect(toggle).toHaveText('');
+    await expect(toggle).toHaveAccessibleName('Langue : Français');
+    await expect(toggle.locator('img')).toHaveAttribute('src', /flag-fr\.svg/);
+    await expect(page.getByRole('button',{name:'English'})).not.toBeVisible();
+    await toggle.click();
+    await expect(page.getByRole('button',{name:'Français'})).toBeVisible();
+    await page.getByRole('button',{name:'English'}).click();
+    await expect(toggle).toHaveAccessibleName('Language : English');
+    await expect(toggle.locator('img')).toHaveAttribute('src', /flag-en\.svg/);
+    await expect(toggle).toBeFocused();
     await expect(page.getByRole('heading',{name:'Read your budget'})).toBeVisible();
     await expect(page.locator('[aria-current=step]')).toHaveText('3 · Takeaway');
     await expect(page.locator('#exercise')).toContainText('You have €160 left');

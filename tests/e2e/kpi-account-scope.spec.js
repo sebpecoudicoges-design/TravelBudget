@@ -24,6 +24,8 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
         },
       };
       window.sbUser = { id: 'account-a' };
+      window.sbRole = 'test';
+      if (!window.tbCanUseDailyModules()) throw new Error('KPI isolation fixture must have access to daily modules');
       window.dispatchEvent(new CustomEvent('tb:auth_scope_changed'));
       window.renderKPI();
     });
@@ -31,6 +33,8 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await page.evaluate(() => {
       window.__oldKpiLoads = [window.__TB_KPI_ACTIVITY_LOADING__, window.__TB_KPI_NUTRITION_LOADING__];
       window.sbUser = { id: 'account-b' };
+      window.sbRole = 'test';
+      if (!window.tbCanUseDailyModules()) throw new Error('KPI isolation fixture must have access to daily modules');
       window.dispatchEvent(new CustomEvent('tb:auth_scope_changed'));
       window.tbResetClientSessionState('test:account-switch');
       window.renderKPI();
