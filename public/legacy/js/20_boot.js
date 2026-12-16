@@ -130,14 +130,17 @@ let _tbDashboardFirstPaintTimer = null;
 function tbFinalizeDashboardFirstPaint(reason, attempt) {
   const view = String(window.activeView || (typeof activeView === "string" ? activeView : "") || "dashboard");
   if (!window.sbUser || view !== "dashboard") return false;
-  try { window.tbRenderDashboardCritical?.(reason || "boot:final-paint", { cashflow: false }); } catch (_) {}
-  try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
+  const wallets = document.getElementById("wallets-container");
+  const budget = document.getElementById("daily-budget-container");
   const cashflow = document.getElementById("solde-projection-container");
-  try { if (!cashflow?.hidden) window.tbEnsureCashflowCurve?.(reason || "boot:final-paint"); } catch (_) {}
-  const walletsReady = !!document.getElementById("wallets-container")?.childElementCount;
-  const budgetReady = !!document.getElementById("daily-budget-container")?.childElementCount;
-  const cashflowReady = Boolean(cashflow?.hidden || cashflow?.childElementCount);
-  const ready = walletsReady && budgetReady && cashflowReady;
+  const criticalReady = () => !!(wallets?.childElementCount && budget?.childElementCount);
+  if (!criticalReady()) {
+    try { window.tbRenderDashboardCritical?.(reason || "boot:final-paint", { cashflow: false }); } catch (_) {}
+  }
+  if (cashflow && !cashflow.hidden && !cashflow.childElementCount) {
+    try { window.tbEnsureCashflowCurve?.(reason || "boot:final-paint"); } catch (_) {}
+  }
+  const ready = criticalReady() && Boolean(cashflow?.hidden || cashflow?.childElementCount);
   const nextAttempt = Number(attempt || 0) + 1;
   if (!ready && nextAttempt < 20) {
     clearTimeout(_tbDashboardFirstPaintTimer);
@@ -147,14 +150,14 @@ function tbFinalizeDashboardFirstPaint(reason, attempt) {
 }
 window.tbFinalizeDashboardFirstPaint = tbFinalizeDashboardFirstPaint;
 
-async function tbHydrateDashboardAfterInitialData(reason) {
+async function tbHydrateDashboardAfterInitialData() {
   const view = String(window.activeView || (typeof activeView === "string" ? activeView : "") || "dashboard");
   if (view !== "dashboard") return false;
+  const uid = window.sbUser?.id;
   try { await window.TBLoadDashboardDailyBudgetState?.(); } catch (_) {}
-  try { if (typeof showView === "function") showView("dashboard"); } catch (_) {}
-  try { window.tbRenderDashboardCritical?.(reason || "boot:data-ready", { cashflow: false }); } catch (_) {}
+  if (!uid || window.sbUser?.id !== uid || window.activeView !== view) return false;
   try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
-  return tbFinalizeDashboardFirstPaint(reason || "boot:data-ready", 0);
+  return true;
 }
 window.tbHydrateDashboardAfterInitialData = tbHydrateDashboardAfterInitialData;
 
@@ -338,17 +341,13 @@ window.onload = async function () {
     try { if (window.TB_PERF && TB_PERF.enabled) TB_PERF.mark("boot:refreshFromServer"); } catch (_) {}
 
     try {
-      if (typeof refreshFromServer === "function") await refreshFromServer({ force: false });
-      try { await tbHydrateDashboardAfterInitialData("boot:post-refresh"); } catch (_) {}
+      const dashboardMounted = window.activeView === "dashboard";
+      if (typeof refreshFromServer === "function") {
+        // The mounted Dashboard paints once after the daily-budget module is ready.
+        await refreshFromServer({ force: false, skipRender: dashboardMounted, skipFinancialRender: dashboardMounted });
+      }
+      try { await tbHydrateDashboardAfterInitialData(); } catch (_) {}
       try { if (window.tbRefreshTripInviteNotifications) void window.tbRefreshTripInviteNotifications(); else void window.tbRefreshTripPilotNotices(); } catch (_) {}
-      setTimeout(() => {
-        try {
-          const view = (typeof activeView === "string" && activeView) ? activeView : "dashboard";
-          if (view !== "dashboard") return;
-          if (typeof window.tbRenderDashboardCritical === "function") window.tbRenderDashboardCritical("boot:settle", { cashflow: false });
-          if (typeof renderAll === "function") renderAll();
-        } catch (_) {}
-      }, 250);
     } catch (e) {
       // Avoid hard crash during boot; refreshFromServer already logs/alerts.
       console.warn("[Boot] refreshFromServer failed:", e?.message || e);

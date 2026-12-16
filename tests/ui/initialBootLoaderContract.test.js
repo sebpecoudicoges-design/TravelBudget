@@ -44,8 +44,8 @@ describe('initial boot loader contract', () => {
     const boot = read('public/legacy/js/20_boot.js');
     expect(boot).toContain('function tbFinalizeDashboardFirstPaint(reason, attempt)');
     expect(boot).toContain('window.tbRenderDashboardCritical?.(reason || "boot:final-paint", { cashflow: false })');
-    expect(boot).toContain('document.getElementById("wallets-container")?.childElementCount');
-    expect(boot).toContain('document.getElementById("daily-budget-container")?.childElementCount');
+    expect(boot).toContain('document.getElementById("wallets-container")');
+    expect(boot).toContain('document.getElementById("daily-budget-container")');
     expect(boot).toContain('const cashflow = document.getElementById("solde-projection-container");');
     expect(boot).toContain('Boolean(cashflow?.hidden || cashflow?.childElementCount)');
     expect(boot).toContain('nextAttempt < 20');
@@ -54,14 +54,14 @@ describe('initial boot loader contract', () => {
     expect(boot.indexOf('window.__TB_BOOTING = false')).toBeLessThan(boot.indexOf('tbFinalizeDashboardFirstPaint("boot:after-gate", 0)'));
   });
 
-  it('re-enters Dashboard once initial server data and lazy budget state are ready', () => {
+  it('renders the mounted Dashboard once initial server data and lazy budget state are ready', () => {
     const boot = read('public/legacy/js/20_boot.js');
 
-    expect(boot).toContain('async function tbHydrateDashboardAfterInitialData(reason)');
+    expect(boot).toContain('async function tbHydrateDashboardAfterInitialData()');
     expect(boot).toContain('await window.TBLoadDashboardDailyBudgetState?.()');
     expect(boot).toContain('showView("dashboard")');
-    expect(boot).toContain('await tbHydrateDashboardAfterInitialData("boot:post-refresh")');
-    expect(boot.indexOf('await refreshFromServer({ force: false })')).toBeLessThan(boot.indexOf('await tbHydrateDashboardAfterInitialData("boot:post-refresh")'));
+    expect(boot).toContain('await tbHydrateDashboardAfterInitialData()');
+    expect(boot.indexOf('await refreshFromServer({ force: false, skipRender: dashboardMounted, skipFinancialRender: dashboardMounted })')).toBeLessThan(boot.indexOf('await tbHydrateDashboardAfterInitialData()'));
   });
 
   it('resolves the server-owned role before mounting the protected Dashboard', () => {
@@ -69,7 +69,7 @@ describe('initial boot loader contract', () => {
     const bootstrapStart = boot.indexOf('const _bootstrapPromise = ensureBootstrap()');
     const bootstrapReady = boot.indexOf('await _bootstrapPromise', bootstrapStart);
     const dashboardMount = boot.indexOf('showView("dashboard")', bootstrapReady);
-    const firstRefresh = boot.indexOf('await refreshFromServer({ force: false })', dashboardMount);
+    const firstRefresh = boot.indexOf('await refreshFromServer({ force: false, skipRender: dashboardMounted, skipFinancialRender: dashboardMounted })', dashboardMount);
 
     expect(bootstrapStart).toBeGreaterThan(-1);
     expect(bootstrapReady).toBeGreaterThan(bootstrapStart);

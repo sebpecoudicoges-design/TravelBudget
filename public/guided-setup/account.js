@@ -75,12 +75,13 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
   dialog.setAttribute('aria-labelledby', 'tb-guided-account-title');
   const q = accountQuestions(language);
   dialog.innerHTML = `
+    <div class="tb-guided-account-body">
     <div class="tb-start-brand"><img src="${new URL('../pwa-icon-192.png',import.meta.url).href}" width="34" height="34" alt=""><span>What’s Left</span></div>
     <div class="tb-account-quiz-meta"><span class="tb-start-kicker">${t("Premiers pas · 1/4", "First steps · 1/4")}</span></div>
 
     <h2 id="tb-guided-account-title" tabindex="-1">${q.group}</h2>
     <p class="muted" id="tb-quiz-hint"></p>
-    <form hidden novalidate>
+    <form id="tb-guided-account-form" hidden novalidate>
       <p class="muted"><span>${q.fields[0]} :</span> <strong data-account-email></strong></p>
       <div class="tb-quiz-field" >
         <label class="field" for="tb-quiz-currency">${q.fields[1]}</label>
@@ -101,12 +102,15 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
         </label><p class="muted tb-optional-help" id="tb-optional-threshold">${q.hints[4]}</p>
         <p class="muted" data-threshold-fx hidden>${q.fxNote}</p>
       </div>
-      <div class="tb-quiz-actions">
-        <button class="btn primary" type="submit">${q.save}</button>
-      </div>
     </form>
-    <p data-setup-status role="status">${t("Chargement de tes réglages…", "Loading your settings…")}</p>
-    <button class="btn tb-quiz-close" type="button" data-setup-close>${t("Fermer", "Close")}</button>`;
+    </div>
+    <div class="tb-guided-account-footer">
+      <p data-setup-status role="status">${t("Chargement de tes réglages…", "Loading your settings…")}</p>
+      <div class="tb-quiz-actions">
+        <button class="btn primary" type="submit" form="tb-guided-account-form" hidden>${q.save}</button>
+        <button class="btn tb-quiz-close" type="button" data-setup-close>${t("Fermer", "Close")}</button>
+      </div>
+    </div>`;
   document.body.append(dialog);
   const status = dialog.querySelector('[data-setup-status]');
   const form = dialog.querySelector('form');
@@ -149,7 +153,7 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       initial:initial.baseCurrency, language, noResults:q.empty, chooseResult:q.select, onChange:updateThreshold
     });
     updateThreshold(picker.currency());
-    const submit = form.querySelector('button[type="submit"]');
+    const submit = dialog.querySelector('button[type="submit"]');
     const heading = dialog.querySelector('h2');
     const birthField = form.elements.birth;
     const birthError = form.querySelector('#tb-guided-birth-error');
@@ -158,7 +162,8 @@ export async function openGuidedAccount({ uid, getUid, sb, tables, currencies, o
       birthField.removeAttribute('aria-invalid');
     });
     let saving = false;
-    form.hidden = false;
+    status.textContent = '';
+    form.hidden = submit.hidden = false;
     heading.textContent = q.titles[1];
     dialog.querySelector('#tb-quiz-hint').textContent = q.hints[1];
     heading.focus({preventScroll:true});

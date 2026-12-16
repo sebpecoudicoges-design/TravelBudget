@@ -150,3 +150,18 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
 .tb-guided-account .tb-guided-inline-error{margin:0;color:#a1281d}
 .tb-guided-account .tb-guided-inline-error:not(:empty){margin:.35rem 0 .65rem}
 :is(body.theme-dark,html[data-theme="dark"]) .tb-guided-account .tb-guided-inline-error{color:#ffb6a4}
+
+/* Keep the account actions onscreen even if Android limits native dialog scrolling. */
+#tb-guided-account-quiz[open]{
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.tb-guided-account-body{
+  min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y;scroll-padding-block:.7rem;
+}
+.tb-guided-account-footer{flex:none;padding-block-start:.35rem}
+.tb-guided-account-footer [data-setup-status]:empty,
+.tb-guided-account-footer [hidden]{display:none!important}
+.tb-guided-account-footer .tb-quiz-actions{display:flex;flex-wrap:nowrap;gap:.5rem;margin:0}
+#tb-guided-account-quiz .tb-guided-account-footer .btn{width:auto;min-block-size:44px;margin:0}
+.tb-guided-account-footer .btn.primary{flex:1}

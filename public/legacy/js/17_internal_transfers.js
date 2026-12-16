@@ -54,6 +54,11 @@
     st.textContent = `
       .tb-it-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:10020;display:flex;align-items:center;justify-content:center;padding:18px;}
       .tb-it-modal{width:min(760px,96vw);max-height:92vh;overflow:auto;border-radius:24px;background:var(--panel,#fff);box-shadow:0 28px 90px rgba(0,0,0,.38);padding:18px;color:var(--text,#111);}
+      .tb-it-details{box-sizing:border-box;border:1px solid var(--tb-line,var(--border));max-height:calc(100dvh - 24px);margin:auto;}
+      .tb-it-details::backdrop{background:rgba(0,0,0,.58);}
+      .tb-it-details [hidden]{display:none!important;}
+      .tb-it-details [role="alert"]:empty{display:none;}
+      .tb-it-details [role="alert"]{color:var(--tb-danger,var(--text));}
       .tb-it-modal h3{margin:0 0 6px;font-size:22px;}
       .tb-it-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;}
       .tb-it-grid .field{min-width:0;}
@@ -354,6 +359,139 @@ const feeFxRate = (
     },
     getInternalTransferLabel(tx) {
       return tx?.label || t('transactions.action.internal_transfer');
+    }
+  };
+
+  window.tbOpenInternalTransferDetails = async function (id, trigger) {
+    const c = client();
+    if (!c || document.getElementById('tb-it-details')) return;
+    ensureStyles();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'tb-it-details';
+    dialog.className = 'tb-it-modal tb-it-details';
+    dialog.setAttribute('aria-labelledby', 'tb-it-details-title');
+    dialog.innerHTML = `
+      <h3 id="tb-it-details-title">${esc(txt('Transfert interne', 'Internal transfer'))}</h3>
+      <div id="tb-it-pair" class="tb-it-preview" aria-live="polite">${esc(txt('Chargement…', 'Loading…'))}</div>
+      <form id="tb-it-correction" hidden>
+        <div class="tb-it-grid">
+          <label class="field"><span id="tb-it-debit-label"></span><input name="debit" type="number" step="0.01" min="0.01" required /></label>
+          <label class="field"><span id="tb-it-credit-label"></span><input name="credit" type="number" step="0.01" min="0.01" required /></label>
+        </div>
+        <p class="tb-it-preview" id="tb-it-quote" aria-live="polite" hidden></p>
+        <div class="tb-it-actions"><button type="submit" class="btn primary">${esc(txt('Calculer l’aperçu', 'Calculate preview'))}</button></div>
+      </form>
+      <p id="tb-it-error" role="alert"></p>
+      <div class="tb-it-actions">
+        <button type="button" class="btn" data-close autofocus>${esc(txt('Fermer', 'Close'))}</button>
+        <button type="button" class="btn primary" data-replace hidden>${esc(txt('Remplacer le transfert', 'Replace transfer'))}</button>
+      </div>`;
+    document.body.appendChild(dialog);
+    const form = dialog.querySelector('form');
+    const pair = dialog.querySelector('#tb-it-pair');
+    const quote = dialog.querySelector('#tb-it-quote');
+    const alertText = dialog.querySelector('[role="alert"]');
+    const replace = dialog.querySelector('[data-replace]');
+    const submit = form.querySelector('button');
+    const debit = form.elements.namedItem('debit');
+    const credit = form.elements.namedItem('credit');
+    const money = (amount, currency) => typeof window.formatTransactionLedgerAmount === 'function'
+      ? window.formatTransactionLedgerAmount(Number(amount), currency, window.tbGetLang?.())
+      : Number(amount).toLocaleString(window.tbGetLang?.() || 'fr', { style: 'currency', currency });
+    let busy = false;
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    dialog.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+    dialog.addEventListener('close', () => { dialog.remove(); trigger?.focus(); });
+    dialog.showModal();
+    try {
+      const { data: transfer, error } = await c.from('wallet_transfers')
+        .select('id,from_wallet_id,to_wallet_id,from_amount,to_amount,from_currency,to_currency,fee_enabled,fee_amount,fee_currency,transfer_date,updated_at')
+        .eq('id', id).single();
+      if (!dialog.open) return;
+      if (error || !transfer) throw error || new Error('TRANSFER_UNAVAILABLE');
+      if (String(transfer.id) !== String(id)) throw new Error('TRANSFER_UNAVAILABLE');
+      const walletName = (wid, fallback) =>
+        window.state?.wallets?.find(w => String(w.id) === String(wid))?.name || fallback;
+      pair.innerHTML = `<strong>${esc(transfer.transfer_date)}</strong>
+        <p>${esc(walletName(transfer.from_wallet_id, txt('Wallet source', 'Source wallet')))} · <strong>−${esc(money(transfer.from_amount, transfer.from_currency))}</strong></p>
+        <p>${esc(walletName(transfer.to_wallet_id, txt('Wallet destination', 'Destination wallet')))} · <strong>+${esc(money(transfer.to_amount, transfer.to_currency))}</strong></p>
+        <p>${esc(txt('Frais estimés actuels', 'Current estimated fee'))} : ${esc(money(transfer.fee_amount || 0, transfer.fee_currency || transfer.from_currency))}</p>`;
+      replace.hidden = false;
+      replace.onclick = () => {
+        replace.hidden = true;
+        form.hidden = false;
+        debit.focus();
+      };
+      debit.value = transfer.from_amount;
+      credit.value = transfer.to_amount;
+      dialog.querySelector('#tb-it-debit-label').textContent = `${txt('Montant débité', 'Amount debited')} (${transfer.from_currency})`;
+      dialog.querySelector('#tb-it-credit-label').textContent = `${txt('Montant reçu', 'Amount received')} (${transfer.to_currency})`;
+      let preview = null;
+      function invalidate() {
+        preview = null;
+        quote.hidden = true;
+        submit.textContent = txt('Calculer l’aperçu', 'Calculate preview');
+      }
+      form.addEventListener('input', invalidate);
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        const from = debit.valueAsNumber;
+        const to = credit.valueAsNumber;
+        if (from === Number(transfer.from_amount) && to === Number(transfer.to_amount)) {
+          alertText.textContent = txt('Aucun montant n’a changé.', 'No amount changed.');
+          return;
+        }
+        if (preview && (preview.from !== from || preview.to !== to)) invalidate();
+        const confirmed = !!preview;
+        busy = submit.disabled = debit.disabled = credit.disabled = true;
+        dialog.querySelector('[data-close]').disabled = true;
+        alertText.textContent = '';
+        try {
+          const { data, error: rpcError } = await c.rpc('correct_wallet_transfer_v1', {
+            p_transfer_id: id, p_expected_updated_at: transfer.updated_at,
+            p_from_amount: from, p_to_amount: to, p_preview: !confirmed,
+            p_expected_fee: preview?.fee ?? null
+          });
+          if (rpcError) throw rpcError;
+          if (confirmed) {
+            dialog.close();
+            try {
+              if (typeof window.tbAfterMutationRefresh === 'function') await window.tbAfterMutationRefresh('wallet_transfer:correct');
+              else if (typeof refreshFromServer === 'function') await refreshFromServer();
+              if (typeof renderTransactions === 'function') renderTransactions();
+              if (typeof renderAll === 'function') renderAll();
+            } catch (_) {
+              alert(txt('Transfert remplacé. Actualise la page pour voir les nouveaux montants.', 'Transfer replaced. Reload to see the updated amounts.'));
+            }
+            return;
+          }
+          if (!data || !Object.hasOwn(data, 'fee')) throw new Error('TRANSFER_UNAVAILABLE');
+          preview = { from, to, fee: data.fee };
+          const details = data.fee === null ? txt('Frais automatiques désactivés.', 'Automatic fees disabled.')
+            : `${txt('Nouveaux frais estimés', 'New estimated fee')} : ${money(data.fee, data.feeCurrency)}`;
+          quote.textContent = `−${money(from, transfer.from_currency)} / +${money(to, transfer.to_currency)} · ${details}`;
+          quote.hidden = false;
+          submit.textContent = txt('Confirmer le remplacement', 'Confirm replacement');
+        } catch (e) {
+          invalidate();
+          const m = String(e?.message || '');
+          alertText.textContent = m.includes('TRANSFER_RECONCILED')
+            ? txt('Ce transfert est rapproché. Annule le rapprochement avant de le corriger.', 'Undo reconciliation before replacing this transfer.')
+            : m.includes('TRANSFER_FX_UNAVAILABLE')
+              ? txt('Le taux à la date du transfert manque. Aucun mouvement n’a changé.', 'The exchange rate on the transfer date is unavailable. Nothing was changed.')
+              : m.includes('TRANSFER_STALE') || m.includes('TRANSFER_PREVIEW_CHANGED')
+                ? txt('Le transfert ou son estimation a changé. Ferme et rouvre le détail avant de réessayer.', 'The transfer or estimate changed. Reopen the details before trying again.')
+                : m.includes('TRANSFER_FEE_LINKED')
+                  ? txt('La ligne de frais est liée à un autre élément. Le transfert n’a pas été modifié.', 'The fee line is linked to another record. The transfer was not changed.')
+                  : txt('Le remplacement n’a pas pu être confirmé. Rouvre le transfert pour vérifier son état avant de réessayer.', 'The replacement could not be confirmed. Reopen the transfer to check its state before retrying.');
+        } finally {
+          busy = submit.disabled = debit.disabled = credit.disabled = false;
+          dialog.querySelector('[data-close]').disabled = false;
+        }
+      };
+    } catch (_) {
+      pair.textContent = txt('Impossible de charger le transfert lié.', 'Could not load the linked transfer.');
     }
   };
 

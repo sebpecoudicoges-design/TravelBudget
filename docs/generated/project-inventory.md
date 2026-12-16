@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `1221a65037911bd2cba13d6cfc5e69596834371d`
-> Empreinte du snapshot : `4e9291cf24b055b3ee3a3eda19b4658e2a1e932cce1556ea00631a49246da33f`
-> Généré le : `2026-12-16T20:45:13.613Z`
+> Commit analysé : `1bd1a946ea63d3f0d01f4373ab8b794a39048b63`
+> Empreinte du snapshot : `44518d6eb57b37e812f64e8788e852257e1174ddc6dcaf981c37d394c517bd5d`
+> Généré le : `2026-12-16T21:35:02.006Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,8 +17,8 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 282 |
-| Migrations Supabase | 198 |
+| Fichiers de tests | 285 |
+| Migrations Supabase | 199 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -414,6 +414,7 @@ Modules :
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
 - `tests/e2e/dashboard-calendar-analysis.spec.js`
+- `tests/e2e/dashboard-connected-boot.spec.js`
 - `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
@@ -423,9 +424,11 @@ Modules :
 - `tests/e2e/first-steps-intro.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`
+- `tests/e2e/guided-account-scroll.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/help-support-tickets.spec.js`
+- `tests/e2e/internal-transfer-correction.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -547,6 +550,7 @@ Modules :
 - `tests/e2e/critical-flows.spec.js`
 - `tests/e2e/daily-beta-badges.spec.js`
 - `tests/e2e/dashboard-calendar-analysis.spec.js`
+- `tests/e2e/dashboard-connected-boot.spec.js`
 - `tests/e2e/documents-preview.spec.js`
 - `tests/e2e/f2-f7-offline-candidate.spec.js`
 - `tests/e2e/financial-portfolio.spec.js`
@@ -556,9 +560,11 @@ Modules :
 - `tests/e2e/first-steps-intro.spec.js`
 - `tests/e2e/first-steps-replay.spec.js`
 - `tests/e2e/global-notification-bell.spec.js`
+- `tests/e2e/guided-account-scroll.spec.js`
 - `tests/e2e/help-support-direct.spec.js`
 - `tests/e2e/help-support-draft.spec.js`
 - `tests/e2e/help-support-tickets.spec.js`
+- `tests/e2e/internal-transfer-correction.spec.js`
 - `tests/e2e/kpi-account-scope.spec.js`
 - `tests/e2e/kpi-dashboard-followup.spec.js`
 - `tests/e2e/kpi-layout-customization.spec.js`
@@ -968,6 +974,7 @@ Modules :
 - `supabase/migrations/20261212203339_recurring_budget_spread.sql`
 - `supabase/migrations/20261213054200_delete_subscription_keep_paid.sql`
 - `supabase/migrations/20261214185000_rolling_budget_horizon.sql`
+- `supabase/migrations/20261216205455_correct_internal_transfer_group.sql`
 
 ## Android et budgets de modules
 

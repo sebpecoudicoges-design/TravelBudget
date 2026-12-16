@@ -1439,6 +1439,21 @@ if (isBudgetOnlyInternalTransferFee) return false;
     list.innerHTML = bulkToolbarHtml;
   }
 
+  const transferIdOf = (tx) => String(tx.internalTransferId || tx.internal_transfer_id || '');
+  const transferGroups = new Map();
+  if (txs.some(transferIdOf)) {
+    for (const candidate of state.transactions || []) {
+      const id = transferIdOf(candidate);
+      if (!id) continue;
+      if (!transferGroups.has(id)) transferGroups.set(id, {});
+      const group = transferGroups.get(id);
+      if (candidate.type === 'expense' && candidate.payNow === false && candidate.outOfBudget === false
+          && (candidate.affectsBudget === true || candidate.affects_budget === true)) group.fee ??= candidate;
+      else if (candidate.payNow === true && candidate.type === 'expense') group.debit ??= candidate;
+      else if (candidate.payNow === true && candidate.type === 'income') group.credit ??= candidate;
+    }
+  }
+
   for (const tx of txs) {
     const internalTransferId =
   tx.internal_transfer_id
@@ -1488,15 +1503,11 @@ if (isBudgetOnlyInternalTransferFee) return false;
     const nightInsight = (tx.nightCovered && typeof window.tbGetNightCoveredInsightForTx === "function")
       ? window.tbGetNightCoveredInsightForTx(tx, insightDisplayCurrency)
       : null;
-    const transferFeeTx = isInternalTransfer
-  ? (state.transactions || []).find((candidate) =>
-      String(candidate.internalTransferId || candidate.internal_transfer_id || '') === String(internalTransferId)
-      && candidate.type === 'expense'
-      && candidate.payNow === false
-      && candidate.outOfBudget === false
-      && (candidate.affectsBudget === true || candidate.affects_budget === true)
-    )
-  : null;
+    const transferGroup = transferGroups.get(String(internalTransferId));
+    const transferFeeTx = transferGroup?.fee;
+    const transferInfo = transferGroup?.debit && transferGroup?.credit
+      ? `${findWallet(transferGroup.debit.walletId)?.name || 'Wallet'} → ${findWallet(transferGroup.credit.walletId)?.name || 'Wallet'} · −${formatTransactionLedgerAmount(transferGroup.debit.amount, transferGroup.debit.currency, window.tbGetLang?.())} / +${formatTransactionLedgerAmount(transferGroup.credit.amount, transferGroup.credit.currency, window.tbGetLang?.())}`
+      : '';
     const txAmountClass = tx.type === "expense" ? "tx-amount--expense" : "tx-amount--income";
     const txAmountPrefix = tx.type === "expense" ? "-" : "+";
     const txKindLabel = tx.type === "expense" ? _txT("transactions.type.expense") : _txT("transactions.type.income");
@@ -1515,6 +1526,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
 
         </div>
         <div class="tags">${tags.map((t) => `<span class="tag">${t}</span>`).join("")}</div>
+        ${transferInfo ? `<div class="meta tx-meta">↔ ${escapeHTML(transferInfo)}</div>` : ''}
         ${tripBudgetShareTx ? `<div class="muted" style="margin-top:6px;font-size:12px;line-height:1.45;">${escapeHTML(_txT("transactions.trip.personal_share_in_budget", { amount: _fmtMoney(tripBudgetShareTx.amount, tripBudgetShareTx.currency) }))}</div>` : ``}
         ${nightInsight ? `<div class="muted" style="margin-top:6px;font-size:12px;line-height:1.45;">${escapeHTML(_txT("transactions.night_insight", { amount: _fmtMoney(nightInsight.amount, nightInsight.currency) }))}</div>` : ``}
         ${transferFeeTx ? `
@@ -1536,6 +1548,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
           ? `<button class="btn small primary" onclick="markTxAsPaid(\'${tx.id}\')">${tx.type === "income" ? _txT("transactions.action.received") : _txT("transactions.action.pay")}</button>`
           : ""
         }
+        ${isInternalTransfer ? `<button class="btn small" type="button" data-tx-show-transfer>${escapeHTML(({en:"View transfer",es:"Ver transferencia"})[window.tbGetLang?.()] || "Voir le transfert")}</button>` : ""}
         <button class="btn small" type="button" data-tx-doc-btn="${escapeHTML(String(tx.id))}" onclick="window.tbTxDocOpen('${escapeHTML(String(tx.id))}')">${escapeHTML(_txT("transactions.action.invoice"))}</button>
         ${sourceLock.locked ? '' : `<button class="btn small" type="button" onclick="openTxDuplicateModal('${escapeHTML(String(tx.id))}')">${escapeHTML(_txT("transactions.action.duplicate"))}</button>`}
         ${sourceLock.locked ? '' : `<button class="btn small" onclick="openTxEditModal('${tx.id}')">${escapeHTML(_txT("transactions.action.edit"))}</button>`}
@@ -1548,6 +1561,8 @@ if (isBudgetOnlyInternalTransferFee) return false;
 }
       </div>
     `;
+    div.querySelector('[data-tx-show-transfer]')?.addEventListener('click', (event) =>
+      window.tbOpenInternalTransferDetails?.(internalTransferId, event.currentTarget));
     list.appendChild(div);
   }
 
