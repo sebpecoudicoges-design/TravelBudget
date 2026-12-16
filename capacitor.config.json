@@ -2,7 +2,11 @@
   "appId": "fr.pecloud.travelbudget",
   "appName": "What’s Left",
   "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  },
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "cleartext": false
   }
 }

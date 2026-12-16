@@ -215,7 +215,7 @@
         <span class="eyebrow">Confidentialité & contrôle</span>
         <h1>Vos données restent les vôtres.</h1>
         <p>Cette politique explique quelles données What’s Left (anciennement TravelBudget, aussi appelé BudgetPacker) traite, pourquoi elles sont nécessaires et comment demander leur suppression.</p>
-        <div class="meta"><span>Version 1.2</span><span>Dernière mise à jour : 3 décembre 2026</span><span>Application : com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.3</span><span>Dernière mise à jour : 16 décembre 2026</span><span>Google Play : fr.pecloud.travelbudget</span><span>APK hors Play : com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Sommaire">
@@ -249,7 +249,7 @@
               <div class="data-item"><strong>Données locales</strong><span>Des caches et actions en attente peuvent rester sur votre appareil pour permettre la lecture et la saisie hors ligne.</span></div>
             </div>
             <h3>Permissions Android</h3>
-            <p>L’application demande uniquement l’accès Internet et, avec votre accord, l’autorisation d’envoyer des notifications. Elle ne demande pas l’accès à la localisation, au microphone, à la caméra, aux contacts ou aux SMS.</p>
+            <p>L’application utilise Internet et l’état du réseau pour se connecter. Android demande votre autorisation pour afficher les notifications lorsqu’elle est requise. Des autorisations techniques permettent notamment l’acheminement des notifications et, sur Android, certains usages publicitaires décrits ci-dessous. L’application ne demande pas l’accès à la position GPS, au microphone, à la caméra, aux contacts ou aux SMS.</p>
           </section>
 
           <section class="card" id="fr-usages">
@@ -272,6 +272,8 @@
               <li><strong>Google</strong> : connexion Google facultative et Firebase Cloud Messaging pour les notifications push.</li>
               <li><strong>Twilio / WhatsApp</strong> : réception de messages et pièces jointes uniquement si vous utilisez cette intégration.</li>
               <li><strong>Netlify</strong> : hébergement web, demandes d’accès au test Alpha et formulaire de support.</li>
+              <li><strong>OpenAI</strong> : si l’aide IA est disponible pour votre compte et que vous lui envoyez une question, le texte de la question, la langue et le module sont transmis à OpenAI pour répondre. L’aide ne transmet pas automatiquement vos soldes ni vos transactions. Évitez d’inclure des données personnelles dans votre question.</li>
+              <li><strong>Connecteur ChatGPT</strong> : si vous le connectez et l’autorisez, ChatGPT peut consulter les données de What’s Left couvertes par l’autorisation, par exemple vos wallets, transactions, budgets et voyages. Cette connexion n’est pas requise pour utiliser What’s Left.</li>
               <li><strong>Frankfurter / Banque centrale européenne</strong> : taux de change publics ; aucune donnée de compte n’est volontairement envoyée avec une requête de taux.</li>
             </ul>
             <p>Des données de voyage peuvent être visibles par les membres du groupe concerné selon les fonctions de partage utilisées. Les prestataires peuvent traiter des données dans d’autres pays conformément à leurs conditions et aux garanties applicables.</p>
@@ -279,7 +281,7 @@
 
           <section class="card" id="fr-securite">
             <h2>5. Conservation et sécurité</h2>
-            <p>Les données sont conservées pendant que votre compte reste actif ou aussi longtemps qu’elles sont nécessaires aux fonctions demandées. Les échanges utilisent HTTPS. L’accès aux données synchronisées repose sur l’authentification Supabase et des règles de sécurité au niveau des lignes afin de séparer les comptes.</p>
+            <p>Les données sont conservées pendant que votre compte reste actif ou aussi longtemps qu’elles sont nécessaires aux fonctions demandées. L’application utilise HTTPS (TLS) pour communiquer avec son service d’authentification, de synchronisation et de stockage Supabase. Ce chiffrement protège les échanges pendant le transport ; il ne s’agit pas d’un chiffrement de bout en bout des données. L’accès aux données synchronisées repose sur l’authentification Supabase et des règles de sécurité au niveau des lignes afin de séparer les comptes.</p>
             <p>Après suppression, certaines copies techniques peuvent subsister temporairement dans les sauvegardes du prestataire jusqu’à leur rotation normale. Elles ne sont pas réutilisées pour les fonctions courantes. Les journaux strictement nécessaires à la sécurité ou au respect d’une obligation légale peuvent être conservés pendant la durée justifiée par cette finalité.</p>
             <p>La sécurité absolue n’existe pas : protégez votre mot de passe et ne transmettez jamais d’informations sensibles par e-mail lors d’une demande d’assistance.</p>
           </section>
@@ -319,7 +321,7 @@
         <span class="eyebrow">Privacy & control</span>
         <h1>Your data remains yours.</h1>
         <p>This policy explains what data What’s Left (formerly TravelBudget, also known as BudgetPacker) processes, why it is needed, and how to request deletion.</p>
-        <div class="meta"><span>Version 1.2</span><span>Last updated: December 3, 2026</span><span>Application: com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.3</span><span>Last updated: December 16, 2026</span><span>Google Play: fr.pecloud.travelbudget</span><span>APK outside Google Play: com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Contents">
@@ -352,7 +354,7 @@
               <div class="data-item"><strong>Local data</strong><span>Caches and pending actions may remain on your device to enable offline reading and entry.</span></div>
             </div>
             <h3>Android permissions</h3>
-            <p>The app only requests Internet access and, with your permission, the ability to send notifications. It does not request access to location, microphone, camera, contacts or SMS.</p>
+            <p>The app uses Internet access and network status to connect. Android asks for your permission to display notifications when required. System permissions support notification delivery and, on Android, some advertising features described below. The app does not request access to GPS location, the microphone, camera, contacts or SMS.</p>
           </section>
           <section class="card" id="en-use">
             <h2>3. How data is used</h2>
@@ -373,13 +375,15 @@
               <li><strong>Google</strong>: optional Google sign-in and Firebase Cloud Messaging for push notifications.</li>
               <li><strong>Twilio / WhatsApp</strong>: message and attachment reception only when you use this integration.</li>
               <li><strong>Netlify</strong>: web hosting, alpha test access requests and the support form.</li>
+              <li><strong>OpenAI</strong>: if AI help is available to your account and you submit a question, the question text, language and module are sent to OpenAI to generate a reply. AI help does not automatically send your balances or transactions. Please do not enter personal information in your question.</li>
+              <li><strong>ChatGPT connector</strong>: if you connect and authorize it, ChatGPT can read the What’s Left data covered by that authorization, such as wallets, transactions, budgets and trips. This connection is not required to use What’s Left.</li>
               <li><strong>Frankfurter / European Central Bank</strong>: public exchange rates; no account data is intentionally sent with a rate request.</li>
             </ul>
             <p>Trip data may be visible to members of the relevant group depending on the sharing features used. Providers may process data in other countries under their terms and applicable safeguards.</p>
           </section>
           <section class="card" id="en-security">
             <h2>5. Retention and security</h2>
-            <p>Data is retained while your account is active or as long as needed for requested features. Transfers use HTTPS. Access to synchronized data relies on Supabase authentication and row-level security rules that separate accounts.</p>
+            <p>Data is retained while your account is active or as long as needed for requested features. The app uses HTTPS (TLS) to communicate with its Supabase authentication, sync and storage service. This protects data in transit; it is not end-to-end encryption. Access to synchronized data relies on Supabase authentication and row-level security rules that separate accounts.</p>
             <p>After deletion, some technical copies may temporarily remain in provider backups until normal rotation. They are not reused for ordinary features. Logs strictly required for security or a legal obligation may be retained for the period justified by that purpose.</p>
             <p>No system is perfectly secure: protect your password and never send sensitive information by email when requesting support.</p>
           </section>
