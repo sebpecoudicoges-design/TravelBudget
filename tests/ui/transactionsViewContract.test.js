@@ -65,6 +65,31 @@ describe('transactions view extraction contract', () => {
     expect(formatTransactionLedgerAmount(0.125,'EUR','fr')).toBe('0,125 EUR');
   });
 
+  it('reuses only locale and precision formatters without changing displayed amounts', () => {
+    let constructions = 0;
+    const TestIntl = { NumberFormat: function (...args) {
+      constructions++;
+      return new Intl.NumberFormat(...args);
+    } };
+    const format = vm.runInNewContext(
+      legacy + '\nformatTransactionLedgerAmount',
+      { window: {}, Intl: TestIntl },
+    );
+    for (const language of ['fr', 'en', 'es', 'unknown']) {
+      for (const input of ['EUR', 'usd', 'JPY', 'XPF', 'KRW', '', 'AUD']) {
+        const code = input.toUpperCase();
+        const locale = language === 'unknown' ? 'fr' : language;
+        const digits = ['JPY', 'XPF', 'KRW'].includes(code) ? 0 : 2;
+        const original = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: 16 });
+        for (const value of [0, -1234.5, 0.000125, 12.50, 1.1234567890123456]) {
+          expect(format(value, input, language)).toBe([original.format(Math.abs(value)), code].filter(Boolean).join(' '));
+        }
+      }
+    }
+    expect(format('invalid', 'EUR')).toBe('invalid');
+    expect(constructions).toBe(6);
+  });
+
   it('keeps bulk selection able to link or unlink a subscription atomically', () => {
     expect(legacy).toContain('id="tx-bulk-subscription"');
     expect(legacy).toContain('applyBulkTxSubscription');

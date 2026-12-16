@@ -411,13 +411,23 @@ function parseTransactionAmountFilter(raw) {
   return Number.isFinite(number) ? Math.abs(number) : NaN;
 }
 
+// Only six combinations: three supported locales and two display precisions.
+// No amounts, account details or exchange rates are retained.
+const TX_LEDGER_NUMBER_FORMATS = new Map();
+
 function formatTransactionLedgerAmount(amount, currency, language = 'fr') {
   const num = Math.abs(Number(amount));
   if (!Number.isFinite(num)) return String(amount ?? '');
   const code = String(currency ?? '').toUpperCase();
   const locale = ['fr', 'en', 'es'].includes(language) ? language : 'fr';
-  const display = new Intl.NumberFormat(locale, { minimumFractionDigits: ['XPF', 'JPY', 'KRW'].includes(code) ? 0 : 2, maximumFractionDigits: 16 }).format(num);
-  return [display, code].filter(Boolean).join(' ');
+  const minimumFractionDigits = ['XPF', 'JPY', 'KRW'].includes(code) ? 0 : 2;
+  const key = locale + ':' + minimumFractionDigits;
+  let formatter = TX_LEDGER_NUMBER_FORMATS.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { minimumFractionDigits, maximumFractionDigits: 16 });
+    TX_LEDGER_NUMBER_FORMATS.set(key, formatter);
+  }
+  return [formatter.format(num), code].filter(Boolean).join(' ');
 }
 
 function _txEnsureLedgerStyles() {
@@ -1292,7 +1302,6 @@ function renderTransactions() {
 
   let txs = state.transactions
   .filter(t => (t.travelId || t.travel_id) === state.activeTravelId)
-  .slice()
   .sort((a, b) => b.createdAt - a.createdAt);
   const fromD = parseISODateOrNull(from);
   const toD = parseISODateOrNull(to);
@@ -1316,9 +1325,11 @@ if (isBudgetOnlyInternalTransferFee) return false;
     
 
     if (amountInvalid || (amount !== null && (tx.amount == null || Math.abs(Number(tx.amount)) !== amount))) return false;
-    const d = parseISODateOrNull(tx.dateStart);
-    if (fromD && d && d < fromD) return false;
-    if (toD && d && d > toD) return false;
+    if (fromD || toD) {
+      const d = parseISODateOrNull(tx.dateStart);
+      if (fromD && d && d < fromD) return false;
+      if (toD && d && d > toD) return false;
+    }
     if (walletId !== "all" && tx.walletId !== walletId) return false;
     if (cat !== "all" && tx.category !== cat) return false;
     if (subcategory === "__none__" && String(tx.subcategory || "").trim() !== "") return false;
@@ -1360,6 +1371,7 @@ if (isBudgetOnlyInternalTransferFee) return false;
     });
   }
 
+  list.classList.toggle("tb-tx-long-list", txs.length > 150);
   if (_txEl("tb-tx-result-count")) _txEl("tb-tx-result-count").textContent = String(txs.length);
   _txBulkPruneSelection(txs);
 

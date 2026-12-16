@@ -1,8 +1,8 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "af38525d76d3a72744abaaa09f02b6bdf904069e",
-  "snapshotFingerprint": "2430b1049a48bf2fbc218de78c06c2b7ac4dcac46b8e98672b482b2a5b38fd7f",
-  "generatedAt": "2026-12-15T20:40:54.087Z",
+  "commit": "6313bee855e779408925acbc172499e21635ed9a",
+  "snapshotFingerprint": "8da33794f438c3ab5bed39c10ff765fdfc7f3438233e96c7030996b275e910f8",
+  "generatedAt": "2026-12-16T20:34:58.584Z",
   "package": {
     "name": "travelbudget",
     "version": "10.5.414"
@@ -423,6 +423,7 @@
     "tests/e2e/spanish-localization.spec.js",
     "tests/e2e/subscription-default-mode.spec.js",
     "tests/e2e/subscriptions-revision.spec.js",
+    "tests/e2e/transaction-ledger-performance.spec.js",
     "tests/e2e/trip-analysis.spec.js",
     "tests/e2e/trip-expense-entry.spec.js",
     "tests/e2e/trip-localization.spec.js",
@@ -700,6 +701,7 @@
     "tests/e2e/spanish-localization.spec.js",
     "tests/e2e/subscription-default-mode.spec.js",
     "tests/e2e/subscriptions-revision.spec.js",
+    "tests/e2e/transaction-ledger-performance.spec.js",
     "tests/e2e/trip-analysis.spec.js",
     "tests/e2e/trip-expense-entry.spec.js",
     "tests/e2e/trip-localization.spec.js",

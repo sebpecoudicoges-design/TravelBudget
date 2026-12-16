@@ -45,6 +45,12 @@ body.theme-dark .tb-tx-filter-error{color:#ffb1ba}
 #view-transactions .tb-tx-help{margin:0 0 12px}
 #view-transactions.tb-tx-redesign #tx-list > .tx-bulk-toolbar:first-child{position:static !important;background:var(--tx-soft) !important;border:1px solid var(--tx-border) !important;margin-bottom:2px !important}
 #view-transactions .tb-tx-entry{margin:0 !important;padding:13px 15px !important;min-width:0;background:var(--tx-surface) !important;border:1px solid var(--tx-border);border-radius:var(--tb-radius-md) !important}
+/* Keep all results and their controls in the document. On long histories,
+   defer layout and paint for rows far from the viewport when supported. */
+#view-transactions #tx-list.tb-tx-long-list > .tb-tx-entry {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 135px;
+}
 #view-transactions .tb-tx-entry :is(.tx-body,.tx-kind,.tx-meta){min-width:0;overflow-wrap:anywhere}
 #view-transactions .tb-tx-entry .tx-title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:9px}
 #view-transactions .tb-tx-entry .tx-kind{line-height:1.2}

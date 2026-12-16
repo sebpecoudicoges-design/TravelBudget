@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `af38525d76d3a72744abaaa09f02b6bdf904069e`
-> Empreinte du snapshot : `2430b1049a48bf2fbc218de78c06c2b7ac4dcac46b8e98672b482b2a5b38fd7f`
-> Généré le : `2026-12-15T20:40:54.087Z`
+> Commit analysé : `6313bee855e779408925acbc172499e21635ed9a`
+> Empreinte du snapshot : `8da33794f438c3ab5bed39c10ff765fdfc7f3438233e96c7030996b275e910f8`
+> Généré le : `2026-12-16T20:34:58.584Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 281 |
+| Fichiers de tests | 282 |
 | Migrations Supabase | 198 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -449,6 +449,7 @@ Modules :
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscription-default-mode.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
+- `tests/e2e/transaction-ledger-performance.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
@@ -581,6 +582,7 @@ Modules :
 - `tests/e2e/spanish-localization.spec.js`
 - `tests/e2e/subscription-default-mode.spec.js`
 - `tests/e2e/subscriptions-revision.spec.js`
+- `tests/e2e/transaction-ledger-performance.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
 - `tests/e2e/trip-localization.spec.js`
