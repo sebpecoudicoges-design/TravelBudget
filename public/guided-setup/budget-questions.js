@@ -2,6 +2,7 @@ import { mountCurrencyCombobox } from './currency-combobox.js';
 import { budgetDraftDays, rollingBudgetEnd } from './budget-draft.js';
 import { loadRealStartStyles, keepGuidedDialogInViewport } from './real-start.js';
 import { accountQuestions } from './account-questions.js';
+import { budgetCountryCopy, mountBudgetCountrySelect } from './budget-country.js';
 
 const content = {
   fr:{
@@ -46,6 +47,8 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   loadRealStartStyles();
   const t=content[language]||content.fr;
   const labels=accountQuestions(language);
+  const countryLabels=budgetCountryCopy(language);
+  const countryAvailable=Object.hasOwn(initial.travel,"budget_country_code");
   const rollingAvailable=Object.hasOwn(initial.period,'rolling_12_months')&&Object.hasOwn(initial.travel,'rolling_12_months');
   const rollingCopy=({
     fr:['Date de fin fixe','12 mois glissants','L’horizon avance chaque jour : toujours 12 mois à partir d’aujourd’hui.'],
@@ -58,13 +61,18 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   dialog.id='tb-guided-budget-quiz';
   dialog.setAttribute('aria-labelledby','tb-budget-quiz-title');
   dialog.innerHTML=`
+    <form class="tb-guided-budget-form" novalidate>
+    <div class="tb-guided-account-body">
     <div class="tb-start-brand"><img src="${new URL('../pwa-icon-192.png',import.meta.url).href}" width="34" height="34" alt=""><span>What’s Left</span></div>
     <div class="tb-account-quiz-meta"><span class="tb-start-kicker">${t.badge}</span><span class="muted" data-budget-counter></span></div>
     <div class="tb-start-track tb-account-quiz-track" aria-hidden="true"><span></span><span></span><span></span></div>
     <h2 tabindex="-1" id="tb-budget-quiz-title"></h2>
     <p class="muted" id="tb-budget-hint"></p>
-    <form novalidate>
-      <div class="tb-quiz-field" data-budget-question><label class="field">${t.names[0]}<input name="name" maxlength="80" placeholder="${t.example}" aria-describedby="tb-budget-hint"></label></div>
+      <div class="tb-quiz-field" data-budget-question>
+        <label class="field">${t.names[0]}<input name="name" maxlength="80" placeholder="${t.example}" aria-describedby="tb-budget-hint"></label>
+        ${countryAvailable ? `<label class="field">${countryLabels.label}<select name="budget-country" aria-describedby="tb-budget-country-hint"></select></label>
+        <p class="muted" id="tb-budget-country-hint">${countryLabels.hint}</p>` : ''}
+      </div>
       <div class="tb-quiz-field" data-budget-question hidden>
         <fieldset class="tb-budget-end-mode">
           <legend>${t.endMode}</legend>
@@ -93,14 +101,22 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
         </details>
         <p data-budget-total role="status"></p>
       </div>
+    </div>
+    <footer class="tb-guided-account-footer">
       <p data-budget-error role="alert"></p>
-      <div class="tb-quiz-actions"><button class="btn" type="button" data-budget-back>${t.previous}</button><button class="btn primary" type="submit">${t.next}</button></div>
-    </form>
-    <button class="btn tb-quiz-close" type="button" data-budget-later>${t.later}</button>`;
+      <div class="tb-quiz-actions">
+        <button class="btn" type="button" data-budget-back>${t.previous}</button>
+        <button class="btn primary" type="submit">${t.next}</button>
+        <button class="btn" type="button" data-budget-later>${t.later}</button>
+      </div>
+    </footer>
+    </form>`;
   document.body.append(dialog);
   const form=dialog.querySelector('form');
   const element=s=>dialog.querySelector(s);
   const {name,start,end,daily}=form.elements;
+  const selectedCountry=countryAvailable ? mountBudgetCountrySelect({select:form.elements['budget-country'],language}) : () => '';
+  if (countryAvailable && initial.travel.budget_country_code) form.elements['budget-country'].value=initial.travel.budget_country_code;
   start.value=String(initial.travel.start_date).slice(0,10);
   end.value=String(initial.travel.end_date).slice(0,10);
   const initCur=baseCurrency||initial.period.base_currency||'EUR';
@@ -153,7 +169,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   }
   function show(index) {
     step=index;
-    dialog.scrollTop=0;
+    element('.tb-guided-account-body').scrollTop=0;
     element('[data-budget-counter]').textContent=t.counter.replace('{n}',index+1);
     [...dialog.querySelectorAll('.tb-account-quiz-track > span')].forEach((el,i)=>el.classList.toggle('filled',i<=index));
     element('h2').textContent=t.titles[index===2?3:index];
@@ -185,7 +201,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     error.textContent='';
     button.textContent=t.saving;
     try {
-      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,rolling12:rollingAvailable&&inStarterMode(),autoRenew:!rollingAvailable&&inStarterMode()&&form.elements.renew.checked});
+      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,countryCode:selectedCountry(),rolling12:rollingAvailable&&inStarterMode(),autoRenew:!rollingAvailable&&inStarterMode()&&form.elements.renew.checked});
       if(!isCurrent()){committed=true;dialog.close();return;}
       committed=true;
       dialog.close();

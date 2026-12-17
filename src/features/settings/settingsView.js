@@ -214,9 +214,12 @@ ${account('deletion_help')}
 export function renderCreateVoyageModalBody({
   start = '',
   end = '',
+  countryEnabled = false,
+  countryLabel = '',
+  countryHint = '',
   esc = defaultEsc,
 } = {}) {
-  return `<div class="row"><div class="field"><label for="tb-vstart">Début</label><input id="tb-vstart" type="date" value="${esc(start)}" /></div><div class="field"><label for="tb-vend">Fin</label><input id="tb-vend" type="date" value="${esc(end)}" /></div></div><div class="muted" style="margin-top:8px;">Le voyage doit être non chevauchant.</div>`;
+  return `<div class="row"><div class="field"><label for="tb-vstart">Début</label><input id="tb-vstart" type="date" value="${esc(start)}" /></div><div class="field"><label for="tb-vend">Fin</label><input id="tb-vend" type="date" value="${esc(end)}" /></div></div>${countryEnabled ? `<label class="field" for="tb-vcountry">${esc(countryLabel)}<select id="tb-vcountry" aria-describedby="tb-vcountry-hint"></select></label><p id="tb-vcountry-hint" class="muted">${esc(countryHint)}</p>` : ''}<div class="muted" style="margin-top:8px;">Le voyage doit être non chevauchant.</div>`;
 }
 
 export function renderCreatePeriodModalBody({
@@ -473,6 +476,7 @@ export function renderSettingsPeriodReference({
 
 export function renderSettingsTravelOverview({
   travelName = '',
+  budgetCountryCode = '',
   segmentCount = 0,
   totalDays = 0,
   baseCurrency = 'EUR',
@@ -500,6 +504,9 @@ export function renderSettingsTravelOverview({
   const count = Number(segmentCount) || 0;
   const days = Number(totalDays) || 0;
   const postRows = Array.isArray(posts) ? posts.filter((post) => post && post.label && post.amount) : [];
+  const country = /^[A-Z]{2}$/.test(budgetCountryCode) && typeof Intl.DisplayNames==="function"
+    ? new Intl.DisplayNames([String(lang || 'fr')], {type:'region'}).of(budgetCountryCode)
+    : '';
 
   return `
         <div class="tb-settings-summary tb-settings-summary--minimal tb-travel-unified tb-travel-unified-card">
@@ -514,6 +521,7 @@ export function renderSettingsTravelOverview({
                   <span class="tb-settings-pill">${esc(String(count))} ${esc(st(count > 1 ? 'périodes' : 'période', count > 1 ? 'periods' : 'period'))}</span>
                   <span class="tb-settings-pill">${esc(String(days))} ${esc(st('jours', 'days'))}</span>
                   <span class="tb-settings-pill">Base · ${esc(String(baseCurrency || 'EUR').toUpperCase())}</span>
+                  ${country ? `<span class="tb-settings-pill" data-budget-country-name>${esc(country)}</span>` : ''}
                 </div>
               </div>
               <div class="tb-settings-inline-strip tb-settings-inline-strip--travel tb-settings-inline-strip--travel-lot-a">

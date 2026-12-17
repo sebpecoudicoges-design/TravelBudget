@@ -216,7 +216,8 @@ test('an empty Notifications bell has Android settings without opening À traite
   await page.getByRole('button',{name:'Notifications Android', exact:true}).click();
   const dialog = page.getByRole('dialog',{name:'Notifications Android'});
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('checkbox')).toBeVisible();
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await expect(dialog.getByRole('button',{name:'Activer les notifications',exact:true})).toBeVisible();
 });
 
 test('the bell resumes registration after Android Settings without reloading', async ({page, baseURL}) => {
@@ -240,7 +241,7 @@ test('the bell resumes registration after Android Settings without reloading', a
     window.mockSettingsOpens = 0;
     window.mockPrompts = 0;
     window.Capacitor = {getPlatform:()=> 'android', isNativePlatform:()=>true, Plugins:{TravelBudgetDistribution:{
-      inspect:async ()=>({source:'google_play',versionName:'10.5.418'}),
+      inspect:async ()=>({source:'google_play',versionName:'10.5.419'}),
       pushPermission:async ()=>({receive:window.mockPermission}),
       requestPushPermission:async ()=>{window.mockPrompts++; return {receive:window.mockPermission};},
       openNotificationSettings:async ()=>{window.mockSettingsOpens++;},
@@ -256,7 +257,7 @@ test('the bell resumes registration after Android Settings without reloading', a
   const dialog = page.getByRole('dialog',{name:'Notifications Android'});
   await expect(dialog.getByText('Android : bloquées')).toBeVisible();
   expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
-  await dialog.getByRole('button',{name:'Activer dans les réglages Android'}).click();
+  await dialog.getByRole('button',{name:'Activer les notifications',exact:true}).click();
   await expect.poll(() => page.evaluate(() => window.mockSettingsOpens)).toBe(1);
   await page.evaluate(() => {
     window.mockPermission = 'granted';
@@ -264,6 +265,6 @@ test('the bell resumes registration after Android Settings without reloading', a
   });
   await expect(dialog.getByText('Android : autorisées')).toBeVisible();
   await expect(dialog.getByText('Cet appareil est enregistré.')).toBeVisible();
-  expect(saved).toMatchObject({user_id:fixtureUser,installation_source:'google_play',app_version:'10.5.418'});
+  expect(saved).toMatchObject({user_id:fixtureUser,installation_source:'google_play',app_version:'10.5.419'});
   expect(await page.evaluate(() => window.mockPrompts)).toBe(0);
 });

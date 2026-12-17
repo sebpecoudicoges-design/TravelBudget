@@ -3,11 +3,12 @@ const promptable = status => status === "prompt" || status === "prompt-with-rati
 const KEY = "tb-first-push-offer-v1:";
 const pendingKey = uid => "tb-first-push-pending-v1:" + uid;
 const waiting = new WeakMap();
+const requesting = new WeakMap();
 
 export function queueFirstPushPermission(uid, options = {}) {
   const app = options.app || window;
   if (!uid || app.sbUser?.id !== uid || app.Capacitor?.getPlatform?.() !== "android") return;
-  app.localStorage.setItem(pendingKey(uid), "1");
+  if (!app.localStorage.getItem(pendingKey(uid))) app.localStorage.setItem(pendingKey(uid), "1");
   return offerFirstPushPermission(uid, options);
 }
 
@@ -22,8 +23,9 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
   const prefs = app.tbGetNotificationPrefs?.();
   if (!prefs?.serverPush || !current()) return;
   const push = await app.tbGetAndroidPushPermissionAdapter?.();
-  const permission = (await push?.checkPermissions?.())?.receive;
-  if (!current() || doc.hidden || storage.getItem(key)) return;
+  if (!push?.checkPermissions || !push?.requestPermissions || requesting.get(app)) return;
+  const permission = (await push.checkPermissions())?.receive;
+  if (!current() || doc.hidden || storage.getItem(key) || requesting.get(app)) return;
   const blocker = doc.querySelector("dialog[open]");
   if (blocker) {
     if (!waiting.has(blocker)) {
@@ -35,17 +37,32 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
     }
     return;
   }
-  if (permission !== "granted" && permission !== "denied" && !promptable(permission)) return;
-  storage.setItem(key, "1");
-  storage.removeItem(pending);
-  if (permission === "granted" && prefs.announcementAndroid) {
-    await app.tbInitMobilePushNotifications?.(false);
-    return;
+  const markHandled = () => { storage.setItem(key, "1"); storage.removeItem(pending); };
+  if (!promptable(permission) && permission !== "granted" && permission !== "denied") return;
+  const nativeConsentRecorded = storage.getItem(pending) === "granted";
+  requesting.set(app, uid);
+  try {
+    let result = permission;
+    if (promptable(permission)) {
+      if (nativeConsentRecorded) { markHandled(); return; }
+      result = (await push.requestPermissions())?.receive;
+      if (!current()) return;
+      if (result === "granted") storage.setItem(pending, "granted");
+    }
+    if (!current()) return;
+    if (result !== "granted") {
+      // A response that leaves the permission unchanged can be a dismissal.
+      if (result === "denied" || promptable(result)) markHandled();
+      return;
+    }
+    const now = app.tbGetNotificationPrefs?.();
+    if (!now?.serverPush) return;
+    const optedInHere = storage.getItem(pending) === "granted";
+    if (optedInHere && !now.announcementAndroid) await app.tbSaveNotificationPrefs({...now, announcementAndroid:true}, uid);
+    if (!current()) return;
+    markHandled();
+    if (optedInHere || now.announcementAndroid) await app.tbInitMobilePushNotifications?.(false);
+  } finally {
+    requesting.delete(app);
   }
-  if (!promptable(permission)) return;
-  if ((await push.requestPermissions())?.receive !== "granted" || !current()) return;
-  const now = app.tbGetNotificationPrefs?.();
-  if (!now?.serverPush) return;
-  await app.tbSaveNotificationPrefs({...now, announcementAndroid:true}, uid);
-  if (current()) await app.tbInitMobilePushNotifications?.(false);
 }

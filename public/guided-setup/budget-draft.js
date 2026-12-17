@@ -1,3 +1,5 @@
+import { isBudgetCountryCode } from "./budget-country.js";
+
 const rawDate = value => String(value || '').slice(0,10);
 export function budgetDraftDays(start,end) {
   const ms = raw => {
@@ -35,8 +37,13 @@ export async function readFirstBudgetDraft({sb,tables,uid,marker,isCurrent}) {
     if(res.error&&/renewal_days/i.test(String(res.error.message||'')))return query(cols.period);
     return res;
   };
+  const fetchTravel = async () => {
+    const query = columns => sb.from(tables.travels).select(columns).eq('id',marker.travelId).eq('user_id',uid).maybeSingle();
+    const res = await withRolling(query,cols.travel+',budget_country_code');
+    return res.error && /budget_country_code/i.test(String(res.error.message||'')) ? withRolling(query,cols.travel) : res;
+  };
   const [travel,period,segments,wallets,transactions,periods] = await Promise.all([
-    withRolling(columns=>sb.from(tables.travels).select(columns).eq('id',marker.travelId).eq('user_id',uid).maybeSingle(),cols.travel),
+    fetchTravel(),
     fetchPeriod(),
     sb.from(tables.budget_segments).select(cols.segment).eq('period_id',marker.periodId).eq('user_id',uid).limit(2),
     sb.from(tables.wallets).select('id').eq('travel_id',marker.travelId).eq('user_id',uid).limit(1),
@@ -54,7 +61,7 @@ export async function readFirstBudgetDraft({sb,tables,uid,marker,isCurrent}) {
 
 export async function saveFirstBudgetDraft(context, initial, draft, getRate) {
   const {sb,tables,uid,isCurrent}=context;
-  const {name,start,end,currency,daily,autoRenew,rolling12}=draft;
+  const {name,start,end,currency,daily,autoRenew,rolling12,countryCode}=draft;
   if(!String(name).trim()||String(name).length>80||!Number.isFinite(budgetDraftDays(start,end))||budgetDraftDays(start,end)<1||
     !/^[A-Z]{3}$/.test(currency)||!Number.isFinite(daily)||daily<=0)throw Error('invalid');
   const current=await readFirstBudgetDraft(context);
@@ -68,8 +75,10 @@ export async function saveFirstBudgetDraft(context, initial, draft, getRate) {
   if(rolling12 && !rollingAvailable)throw Error('renewal');
   const rolling=rollingAvailable?{rolling_12_months:!!rolling12}:{};
   const renewal=renewalAvailable?{renewal_days:!rolling12&&autoRenew?30:null}:{};
+  if (countryCode && (!Object.hasOwn(current.travel,'budget_country_code') || !isBudgetCountryCode(countryCode))) throw Error('invalid');
+  const country = Object.hasOwn(current.travel,'budget_country_code') ? {budget_country_code:countryCode||null} : {};
   const roles=[
-    [tables.travels,current.travel,{...dates,name,...rolling}],
+    [tables.travels,current.travel,{...dates,name,...rolling,...country}],
     [tables.periods,current.period,{...dates,eur_base_rate:rate,daily_budget_base:daily,...renewal,...rolling}],
     [tables.budget_segments,current.segment,{...dates,daily_budget_base:daily,fx_mode:currency==='EUR'?'fixed':'live_ecb',eur_base_rate_fixed:rate}],
   ];

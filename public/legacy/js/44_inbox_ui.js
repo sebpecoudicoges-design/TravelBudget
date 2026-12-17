@@ -336,12 +336,15 @@
     try { return window.Capacitor?.Plugins?.PushNotifications || null; }
     catch(_) { return null; }
   }
+  const canPromptAndroid = state => ["prompt", "prompt-with-rationale"].includes(state);
+  const knownAndroidPermission = state => state === "granted" || state === "denied" || canPromptAndroid(state);
+  let androidSettingsIntentUid = null;
   async function androidPushAdapter() {
     const stock = pushPlugin();
     const native = window.Capacitor?.Plugins?.TravelBudgetDistribution;
     try {
       const status = await native?.pushPermission?.();
-      if (["granted", "prompt", "prompt-with-rationale", "denied", "unknown"].includes(status?.receive)) {
+      if (knownAndroidPermission(status?.receive)) {
         return {
           nativePush: native,
           permissionAdapter: {
@@ -351,7 +354,18 @@
         };
       }
     } catch (_) {}
-    return {nativePush: null, permissionAdapter: stock};
+    return {nativePush: native || null, permissionAdapter: stock};
+  }
+  async function resumeAndroidSettingsActivation(uid) {
+    if (androidSettingsIntentUid !== uid || window.sbUser?.id !== uid) return false;
+    const prefs = getNotificationPrefs();
+    if (!prefs.serverPush) return false;
+    const adapter = (await androidPushAdapter()).permissionAdapter;
+    if ((await adapter?.checkPermissions?.())?.receive !== "granted" || window.sbUser?.id !== uid) return false;
+    if (!prefs.announcementAndroid) await saveNotificationPrefs({...prefs,announcementAndroid:true},uid);
+    if (window.sbUser?.id !== uid) return false;
+    androidSettingsIntentUid = null;
+    return initMobilePushNotifications(false);
   }
   function localNotificationPlugin(){
     try { return window.Capacitor?.Plugins?.LocalNotifications || null; }
@@ -883,8 +897,9 @@
       <h3 id="tb-recipient-announcements-title">${esc(settingsOnly ? t("Notifications Android", "Android notifications", "Notificaciones de Android") : t("Annonces What’s Left", "What’s Left announcements", "Avisos de What’s Left"))}</h3>
       <div data-recipient-announcement-list role="status"></div>
       <div data-recipient-announcement-android hidden>
-        <label class="tb-support-optin"><input type="checkbox"><span>${esc(t("Recevoir les annonces en alerte Android", "Receive announcements as Android alerts", "Recibir avisos como alertas de Android"))}</span></label>
-        <p role="status"></p>
+        <p data-android-push-os role="status"></p>
+        <p data-android-push-result role="status"></p>
+        <button class="btn" type="button" data-android-push-activate>${esc(t("Activer les notifications", "Enable notifications", "Activar notificaciones"))}</button>
       </div>
       <div class="tb-support-actions"><button type="button" class="btn" data-recipient-announcement-close>${esc(t("Fermer", "Close", "Cerrar"))}</button></div>`;
     const list = dialog.querySelector("[data-recipient-announcement-list]");
@@ -909,75 +924,69 @@
 
     const settings = dialog.querySelector("[data-recipient-announcement-android]");
     if (window.Capacitor?.getPlatform?.() === "android") {
-      const checkbox = settings.querySelector("input");
-      const status = settings.querySelector("[role=status]");
-      const osStatus = document.createElement("p");
-      osStatus.setAttribute("role", "status");
-      status.before(osStatus);
-      const activate = document.createElement("button");
-      activate.type = "button";
-      activate.className = "btn";
-      status.after(activate);
-      let busy = false, permission;
+      const status = settings.querySelector("[data-android-push-result]");
+      const osStatus = settings.querySelector("[data-android-push-os]");
+      const activate = settings.querySelector("[data-android-push-activate]");
+      let busy = false;
       settings.hidden = false;
-      async function refresh({enable = false, preference = null} = {}) {
+
+      async function refresh({enable = false} = {}) {
         if (busy || !active()) return;
-        busy = checkbox.disabled = activate.disabled = true;
+        busy = activate.disabled = true;
+        if (enable) status.textContent = t("Vérification…","Checking…","Comprobando…");
         try {
           let prefs = getNotificationPrefs();
-          if (preference !== null) {
-            prefs = await saveNotificationPrefs({...prefs, announcementAndroid:preference}, actor);
-          }
-          let granted = false, confirmed = false;
           const adapter = (await androidPushAdapter()).permissionAdapter;
           if (!active()) return;
-          permission = (await adapter?.checkPermissions?.())?.receive;
-          if (enable && prefs.serverPush && ["prompt","prompt-with-rationale"].includes(permission)) {
+          let permission = (await adapter?.checkPermissions?.())?.receive;
+          if (!active()) return;
+          if (enable && prefs.serverPush && (permission === "denied" || !knownAndroidPermission(permission))) {
+            const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
+            if (!bridge?.openNotificationSettings) throw new Error("android_settings_unavailable");
+            status.textContent = t("Autorise les notifications dans les réglages Android, puis reviens ici.",
+              "Allow notifications in Android settings, then return here.", "Autoriza las notificaciones en los ajustes de Android y vuelve aquí.");
+            androidSettingsIntentUid = actor;
+            try { await bridge.openNotificationSettings(); }
+            catch (error) { if (androidSettingsIntentUid === actor) androidSettingsIntentUid = null; throw error; }
+            return;
+          }
+          if (enable && prefs.serverPush && canPromptAndroid(permission)) {
             permission = (await adapter.requestPermissions())?.receive;
           }
           if (!active()) return;
-          granted = permission === "granted";
-          if (enable && granted && !prefs.announcementAndroid && prefs.serverPush) {
+          const granted = permission === "granted";
+          const explicitActivation = enable || androidSettingsIntentUid === actor;
+          if (granted && explicitActivation && prefs.serverPush && !prefs.announcementAndroid) {
             prefs = await saveNotificationPrefs({...prefs, announcementAndroid:true},actor);
           }
-          if (active() && granted && prefs.announcementAndroid && prefs.serverPush) {
-            confirmed = await initMobilePushNotifications(false);
-          }
           if (!active()) return;
-          checkbox.checked = prefs.announcementAndroid;
+          if (granted && explicitActivation && prefs.serverPush) androidSettingsIntentUid = null;
+          const confirmed = granted && prefs.announcementAndroid && prefs.serverPush
+            ? await initMobilePushNotifications(false) : false;
+          if (!active()) return;
           osStatus.textContent = granted ? t("Android : autorisées","Android: allowed","Android: permitidas")
             : permission === "denied" ? t("Android : bloquées","Android: blocked","Android: bloqueadas")
-            : permission ? t("Android : autorisation non accordée","Android: permission not granted","Android: permiso no concedido")
+            : canPromptAndroid(permission) ? t("Android : autorisation non accordée","Android: permission not granted","Android: permiso no concedido")
             : t("Android : état indisponible","Android: status unavailable","Android: estado no disponible");
-          status.textContent = confirmed ? t("Cet appareil est enregistré.","This device is registered.","Este dispositivo está registrado.")
-            : t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
-          activate.textContent = permission === "denied"
-            ? t("Activer dans les réglages Android","Enable in Android settings","Activar en ajustes de Android")
-            : granted && prefs.announcementAndroid ? t("Vérifier l’enregistrement","Check registration","Comprobar registro")
-            : t("Activer les notifications","Enable notifications","Activar notificaciones");
-          activate.hidden = !prefs.serverPush;
+          status.textContent = !prefs.serverPush ? t("Les notifications sont désactivées dans les préférences de What’s Left.",
+              "Notifications are disabled in What’s Left settings.", "Las notificaciones están desactivadas en los ajustes de What’s Left.")
+            : confirmed ? t("Cet appareil est enregistré.","This device is registered.","Este dispositivo está registrado.")
+            : granted && prefs.announcementAndroid ? t("Enregistrement non confirmé. Réessaie avec une connexion Internet.",
+                "Registration not confirmed. Try again with an Internet connection.","Registro no confirmado. Inténtalo de nuevo con conexión a Internet.")
+            : enable && !granted ? t("L’autorisation n’a pas été accordée.","Permission wasn't granted.","No se concedió el permiso.")
+            : "";
+          activate.hidden = confirmed || !prefs.serverPush;
         } catch (_) {
-          if (active()) status.textContent = t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
+          if (!active()) return;
+          status.textContent = enable ? t("Activation non confirmée. Réessaie, ou ouvre Réglages Android → Applications → What’s Left → Notifications.",
+            "Activation not confirmed. Try again, or open Android Settings → Apps → What’s Left → Notifications.",
+            "Activación no confirmada. Inténtalo de nuevo o abre Ajustes → Aplicaciones → What’s Left → Notificaciones.")
+            : t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
         } finally {
-          busy = checkbox.disabled = activate.disabled = false;
+          busy = activate.disabled = false;
         }
       }
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) void refresh({enable:true});
-        else void refresh({preference:false});
-      });
-      activate.addEventListener("click", async () => {
-        if (permission !== "denied") { await refresh({enable:true}); return; }
-        try {
-          const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
-          if (!bridge?.openNotificationSettings) throw new Error();
-          await saveNotificationPrefs({...getNotificationPrefs(),announcementAndroid:true},actor);
-          if (active()) await bridge.openNotificationSettings();
-        } catch (_) {
-          if (active()) status.textContent = t("Ouvre Réglages Android → Applications → What’s Left → Notifications.",
-            "Open Android Settings → Apps → What’s Left → Notifications.","Abre Ajustes → Aplicaciones → What’s Left → Notificaciones.");
-        }
-      });
+      activate.addEventListener("click", () => { void refresh({enable:true}); });
       const foreground = () => { if (!document.hidden) void refresh(); };
       document.addEventListener("visibilitychange",foreground);
       dialog.addEventListener("close",() => document.removeEventListener("visibilitychange",foreground),{once:true});
@@ -1057,7 +1066,8 @@
       if (dialog) dialog.dispatchEvent(new Event("tb:push-foreground"));
       else {
         const prefs = getNotificationPrefs();
-        if (prefs.serverPush && prefs.announcementAndroid) void initMobilePushNotifications(false);
+        if (androidSettingsIntentUid === window.sbUser.id) void resumeAndroidSettingsActivation(window.sbUser.id).catch(() => {});
+        else if (prefs.serverPush && prefs.announcementAndroid) void initMobilePushNotifications(false);
       }
     };
     document.addEventListener("visibilitychange",foreground);

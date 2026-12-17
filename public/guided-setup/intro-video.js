@@ -26,10 +26,11 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
   dialog.setAttribute('closedby', 'closerequest');
   dialog.setAttribute('aria-labelledby', 'tb-welcome-video-title');
   dialog.setAttribute('aria-describedby', 'tb-welcome-video-description');
-  dialog.innerHTML = '<h2 id="tb-welcome-video-title" tabindex="-1"></h2>' +
+  dialog.innerHTML = '<div class="tb-guided-account-body"><h2 id="tb-welcome-video-title" tabindex="-1"></h2>' +
     '<p class="muted" id="tb-welcome-video-description"></p>' +
-    '<div class="tb-quiz-actions"><button class="btn primary" type="button" data-continue></button></div>' +
-    '<p class="muted" role="status"></p><details><summary></summary><p></p></details>';
+    '<p class="muted" role="status"></p><details><summary></summary><p></p></details></div>' +
+    '<footer class="tb-guided-account-footer"><div class="tb-quiz-actions">' +
+    '<button class="btn primary" type="button" data-continue></button></div></footer>';
   const heading = dialog.querySelector('h2');
   const status = dialog.querySelector('[role=status]');
   const nextButton = dialog.querySelector('[data-continue]');
@@ -39,7 +40,7 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
   dialog.querySelector('details p').textContent = transcript;
   nextButton.textContent = skip;
   const video = createGuidePlayer(introGuide, language);
-  dialog.querySelector('.tb-quiz-actions').before(video);
+  status.before(video);
   video.addEventListener('error', () => {
     if (!video.hasAttribute('src')) return;
     status.textContent = unavailable;
@@ -77,7 +78,7 @@ export async function offerFirstStepsVideo({ uid, isCurrent, language }) {
     document.body.append(dialog);
     dialog.showModal();
     keepGuidedDialogInViewport(dialog);
-    heading.focus();
+    heading.focus({preventScroll:true});
   } catch (_) { close(false); }
   return pending;
 }

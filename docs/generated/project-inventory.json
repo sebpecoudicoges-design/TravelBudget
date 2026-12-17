@@ -1,11 +1,11 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "d9aae78d2a515d08a4ad027ae087fba8ce069dfa",
-  "snapshotFingerprint": "fe7e3ac197484666fc1ce9457b5e777ca2197c3b991bf7b5a850cdb9ada0c721",
-  "generatedAt": "2026-12-17T09:57:27.465Z",
+  "commit": "39105cef1bde3aaaad6897d731f5b18112503fba",
+  "snapshotFingerprint": "ddaedf73365cfc1d9394ba4c5e6d4b1ff1c7d07a7c9b9aa6fc0c07119bd619dc",
+  "generatedAt": "2026-12-17T18:28:26.858Z",
   "package": {
     "name": "travelbudget",
-    "version": "10.5.418"
+    "version": "10.5.419"
   },
   "npmScripts": {
     "version:sync": "node scripts/sync-version.mjs",
@@ -410,6 +410,7 @@
     "tests/e2e/localization-finance.spec.js",
     "tests/e2e/mcp-consent.spec.js",
     "tests/e2e/member-plus.spec.js",
+    "tests/e2e/mobile-419-corrections.spec.js",
     "tests/e2e/mobile-quick-transaction.spec.js",
     "tests/e2e/mobile-shell-review.spec.js",
     "tests/e2e/module-video-guides.spec.js",
@@ -692,6 +693,7 @@
     "tests/e2e/localization-finance.spec.js",
     "tests/e2e/mcp-consent.spec.js",
     "tests/e2e/member-plus.spec.js",
+    "tests/e2e/mobile-419-corrections.spec.js",
     "tests/e2e/mobile-quick-transaction.spec.js",
     "tests/e2e/mobile-shell-review.spec.js",
     "tests/e2e/module-video-guides.spec.js",
@@ -921,7 +923,8 @@
     "supabase/migrations/20261212203339_recurring_budget_spread.sql",
     "supabase/migrations/20261213054200_delete_subscription_keep_paid.sql",
     "supabase/migrations/20261214185000_rolling_budget_horizon.sql",
-    "supabase/migrations/20261216205455_correct_internal_transfer_group.sql"
+    "supabase/migrations/20261216205455_correct_internal_transfer_group.sql",
+    "supabase/migrations/20261217182111_budget_country_code.sql"
   ],
   "edgeFunctions": [
     "admin-generate-invite-link",

@@ -131,10 +131,21 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
   .tb-guided-account .tb-quiz-actions .btn{width:100%}
 }
 
-.tb-welcome-video{width:min(32rem,calc(100% - 1.25rem));overflow:auto;overscroll-behavior:contain}
-.tb-welcome-video .tb-quiz-actions{justify-content:flex-start;margin:.85rem 0}
+.tb-welcome-video{width:min(32rem,calc(100% - 1.25rem))}
 .tb-welcome-video [hidden]{display:none!important}
-.tb-welcome-video video{display:block;margin:.65rem auto;width:min(100%,21rem,32dvh);aspect-ratio:9/16;border-radius:var(--tb-radius-sm,12px);background:#102d25}
+.tb-welcome-video video{
+  display:block;margin:.5rem auto;width:min(100%,21rem,32dvh);height:auto;aspect-ratio:9/16;
+  object-fit:contain;border-radius:var(--tb-radius-sm,12px);background:#102d25;
+}
+@media(max-width:600px){
+  #tb-welcome-video{width:calc(100% - .75rem);padding:clamp(.55rem,2.5vw,.85rem)}
+  #tb-welcome-video[open]{scrollbar-gutter:auto}
+  .tb-welcome-video h2{margin-bottom:.3rem;line-height:1.2}
+  .tb-welcome-video #tb-welcome-video-description{font-size:.875rem;line-height:1.4;margin-bottom:.25rem}
+  .tb-welcome-video video{
+    width:min(100%,24rem,max(11rem,calc(var(--tb-guide-viewport-height,100dvh) * .5625 - 5.5rem)));
+  }
+}
 .tb-welcome-video details{margin-top:.7rem}
 .tb-welcome-video summary{cursor:pointer;font-weight:650;min-height:44px;align-content:center}
 
@@ -151,9 +162,12 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
 .tb-guided-account .tb-guided-inline-error:not(:empty){margin:.35rem 0 .65rem}
 :is(body.theme-dark,html[data-theme="dark"]) .tb-guided-account .tb-guided-inline-error{color:#ffb6a4}
 
-/* Keep the account actions onscreen even if Android limits native dialog scrolling. */
-#tb-guided-account-quiz[open]{
+/* Keep setup navigation onscreen even if Android limits native dialog scrolling. */
+:is(#tb-guided-account-quiz,#tb-guided-budget-quiz,#tb-welcome-video)[open]{
   display:flex;flex-direction:column;overflow:hidden;
+}
+#tb-guided-budget-quiz .tb-guided-budget-form{
+  display:flex;flex-direction:column;min-block-size:0;min-inline-size:0;margin:0;
 }
 .tb-guided-account-body{
   min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;
@@ -163,5 +177,10 @@ body.theme-dark .tb-wallet-guide .tb-dlg-btn.primary{background:#a6e2c6!importan
 .tb-guided-account-footer [data-setup-status]:empty,
 .tb-guided-account-footer [hidden]{display:none!important}
 .tb-guided-account-footer .tb-quiz-actions{display:flex;flex-wrap:nowrap;gap:.5rem;margin:0}
-#tb-guided-account-quiz .tb-guided-account-footer .btn{width:auto;min-block-size:44px;margin:0}
+:is(#tb-guided-account-quiz,#tb-guided-budget-quiz,#tb-welcome-video) .tb-guided-account-footer .btn{
+  width:auto;min-block-size:44px;margin:0;
+}
+@media(max-width:480px){
+  #tb-guided-budget-quiz .tb-guided-account-footer .btn{padding-inline:.55rem;white-space:normal}
+}
 .tb-guided-account-footer .btn.primary{flex:1}

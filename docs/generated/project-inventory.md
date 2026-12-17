@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `d9aae78d2a515d08a4ad027ae087fba8ce069dfa`
-> Empreinte du snapshot : `fe7e3ac197484666fc1ce9457b5e777ca2197c3b991bf7b5a850cdb9ada0c721`
-> Généré le : `2026-12-17T09:57:27.465Z`
+> Commit analysé : `39105cef1bde3aaaad6897d731f5b18112503fba`
+> Empreinte du snapshot : `ddaedf73365cfc1d9394ba4c5e6d4b1ff1c7d07a7c9b9aa6fc0c07119bd619dc`
+> Généré le : `2026-12-17T18:28:26.858Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,14 +11,14 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.418` |
+| Version | `10.5.419` |
 | Écrans déclarés | 20 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 286 |
-| Migrations Supabase | 199 |
+| Fichiers de tests | 287 |
+| Migrations Supabase | 200 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
 
@@ -436,6 +436,7 @@ Modules :
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
 - `tests/e2e/member-plus.spec.js`
+- `tests/e2e/mobile-419-corrections.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/module-video-guides.spec.js`
@@ -572,6 +573,7 @@ Modules :
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
 - `tests/e2e/member-plus.spec.js`
+- `tests/e2e/mobile-419-corrections.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
 - `tests/e2e/mobile-shell-review.spec.js`
 - `tests/e2e/module-video-guides.spec.js`
@@ -976,6 +978,7 @@ Modules :
 - `supabase/migrations/20261213054200_delete_subscription_keep_paid.sql`
 - `supabase/migrations/20261214185000_rolling_budget_horizon.sql`
 - `supabase/migrations/20261216205455_correct_internal_transfer_group.sql`
+- `supabase/migrations/20261217182111_budget_country_code.sql`
 
 ## Android et budgets de modules
 

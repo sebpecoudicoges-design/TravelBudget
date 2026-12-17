@@ -425,6 +425,7 @@ function renderSettings(){
       const st = _tbSettingsTxt;
       overview.innerHTML = window.TBSettingsView?.renderSettingsTravelOverview?.({
         travelName: String(_tbGetActiveTravelRow()?.name || ''),
+        budgetCountryCode: String(_tbGetActiveTravelRow()?.budgetCountryCode || ''),
         segmentCount: segCount,
         totalDays,
         baseCurrency: budgetBaseCur,
@@ -1369,13 +1370,21 @@ async function _createVoyagePromptImpl(){
   const sugStart = _tbAddDays(lastEnd, 1);
   const sugEnd = _tbAddDays(sugStart, 30);
 
+  const { budgetCountryCopy, mountBudgetCountrySelect } = await import(new URL('guided-setup/budget-country.js', document.baseURI).href);
+  const language = window.tbGetLang?.() || 'fr';
+  const countryLabels = budgetCountryCopy(language);
+  const countryEnabled = (state.travels || []).some(row => row.budgetCountryAvailable);
   const modal = _tbEnsureModal();
   modal.setTitle("Nouveau voyage");
   modal.setBody(window.TBSettingsView?.renderCreateVoyageModalBody?.({
     start: sugStart,
     end: sugEnd,
+    countryEnabled,
+    countryLabel: countryLabels.label,
+    countryHint: countryLabels.hint,
     esc: escapeHTML,
   }) || '<div class="muted">Module Settings indisponible.</div>');
+  let selectedCountry = () => "";
 
   modal.setActions([
     { label:"Annuler", className:"btn", onClick:()=>modal.close() },
@@ -1383,6 +1392,7 @@ async function _createVoyagePromptImpl(){
       const start = document.getElementById("tb-vstart")?.value;
       const end = document.getElementById("tb-vend")?.value;
       if(!start||!end||start>end) throw new Error("Dates invalides.");
+      const country = selectedCountry();
 
       const existing = allPeriods || [];
       for(const p of existing){
@@ -1399,7 +1409,8 @@ async function _createVoyagePromptImpl(){
           name: "Mon voyage",
           start_date: start,
           end_date: end,
-          base_currency: "EUR"
+          base_currency: "EUR",
+          ...(country ? {budget_country_code:country} : {})
         })
         .select("id")
         .single();
@@ -1437,7 +1448,7 @@ async function _createVoyagePromptImpl(){
         const { error: e2 } = await s.from(TB_CONST.TABLES.budget_segments).insert(segIns);
         if(e2) throw e2;
       } catch (e) {
-        try { await s.from(TB_CONST.TABLES.travels).delete().eq("id", newTravelId); } catch (_) {}
+        try { await s.from(TB_CONST.TABLES.travels).delete().eq("id", newTravelId).eq("user_id", uid); } catch (_) {}
         throw e;
       }
 
@@ -1462,6 +1473,8 @@ async function _createVoyagePromptImpl(){
     }}
   ]);
   modal.open();
+  const countryField = document.getElementById('tb-vcountry');
+  if (countryField) selectedCountry = mountBudgetCountrySelect({select:countryField,language});
 }
 
 async function _deleteActiveVoyageImpl(){

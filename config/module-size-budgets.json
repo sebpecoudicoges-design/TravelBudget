@@ -137,7 +137,7 @@
     },
     {
       "name": "dashboard-settings",
-      "maxKiB": 405.75,
+      "maxKiB": 406.25,
       "paths": [
         "public/legacy/js/11_kpi_render_micro_animation.js",
         "public/legacy/js/11_kpi_controller.js",

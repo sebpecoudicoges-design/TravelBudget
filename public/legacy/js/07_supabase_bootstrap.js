@@ -1009,8 +1009,16 @@ const travelColumns = "id,name,start_date,end_date,base_currency,created_at";
 const requestTravels = columns => sb.from(TB_CONST.TABLES.travels).select(columns)
   .eq("user_id", sbUser.id).order("start_date", { ascending: false });
 const travelsPromise = perfPromise("supabase:q:travels", async () => {
-  const result = await requestTravels(travelColumns+",rolling_12_months");
-  return rollingColumnMissing(result) ? requestTravels(travelColumns) : result;
+  let extra = ",rolling_12_months,budget_country_code";
+  let result = await requestTravels(travelColumns+extra);
+  for (let i=0; i<2 && result.error; i++) {
+    const missing = rollingColumnMissing(result) ? "rolling_12_months"
+      : /budget_country_code/i.test(String(result.error.message || "")) ? "budget_country_code" : "";
+    if (!missing || !extra.includes(","+missing)) break;
+    extra=extra.replace(","+missing,"");
+    result=await requestTravels(travelColumns+extra);
+  }
+  return result;
 });
 
 const periodColumns="id,travel_id,start_date,end_date,base_currency,eur_base_rate,daily_budget_base,updated_at";
@@ -1165,6 +1173,8 @@ state.travels = (travels || []).map((x) => ({
   name: x.name || "",
   rolling12Months: x.rolling_12_months === true,
   rollingAvailable: Object.hasOwn(x,"rolling_12_months"),
+  budgetCountryAvailable: Object.hasOwn(x,"budget_country_code"),
+  budgetCountryCode: x.budget_country_code || "",
   start: x.start_date,
   end: x.end_date,
   baseCurrency: x.base_currency,

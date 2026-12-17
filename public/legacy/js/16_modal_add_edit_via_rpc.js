@@ -513,6 +513,26 @@ function _txQuickLoadCategories(handle) {
   }).catch(() => {});
 }
 
+// Suggest a same-day budget only once for a fresh transaction.
+function _txWireInitialBudgetDates(form) {
+  const cash = form.querySelector("#m-cash-date");
+  const start = form.querySelector("#m-budget-start");
+  const end = form.querySelector("#m-budget-end");
+  const initialCash = cash.value;
+  let available = true;
+  const preserveBudget = () => { available = false; };
+  for (const field of [start, end]) {
+    field.addEventListener("input", preserveBudget);
+    field.addEventListener("change", preserveBudget);
+  }
+  cash.addEventListener("change", () => {
+    if (!available || !cash.value || cash.value === initialCash) return;
+    available = false;
+    start.value = cash.value;
+    end.value = cash.value;
+  });
+}
+
 function openTxModal(type = "expense", walletId = null, firstSteps = null) {
   editingTxId = null;
   _mountTxModal(_txModalT("transactions.modal.new"), _txModalText("Sauvegarder", "Save", "Guardar"), true, Boolean(firstSteps));
@@ -534,6 +554,7 @@ function openTxModal(type = "expense", walletId = null, firstSteps = null) {
   document.getElementById("m-cash-date").value = now;
   document.getElementById("m-budget-start").value = now;
   document.getElementById("m-budget-end").value = now;
+  _txWireInitialBudgetDates(txModalHandle.root);
   document.getElementById("m-label").value = "";
   document.getElementById("m-paynow").checked = true;
   document.getElementById("m-out").checked = false;
@@ -1544,7 +1565,7 @@ async function saveModal() {
         coreArgs.offlineDedupeKey = _txOfflineDedupeKey(coreArgs);
         const rpcArgs = _txBuildApplyV2Args(coreArgs, { skipInteractiveFx: offlineNow });
         const firstPush = window.Capacitor?.getPlatform?.() === "android"
-          && window.__TB_BOOT_COMPLETED__ === true && state?.period?.id && walletId
+          && (firstSteps || window.__TB_BOOT_COMPLETED__ === true) && state?.period?.id && walletId
           && coreArgs.travelId && rpcArgs.p_user_id && ["expense", "income"].includes(type)
           && Array.isArray(state.transactions) && !state.transactions.some(tx =>
             ["expense", "income"].includes(tx.type) && !tx.isInternal && !tx.is_internal
@@ -1605,16 +1626,16 @@ async function saveModal() {
 
       closeModal();
       editingTxId = null;
+      if (confirmedAddition?.firstPush) {
+        void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
+          .then(m => m.queueFirstPushPermission(confirmedAddition.accountId)).catch(() => {});
+      }
       if (typeof window.tbIsOfflineMode === "function" && window.tbIsOfflineMode()) {
         try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
       } else if (typeof window.tbAfterMutationRefresh === "function") await window.tbAfterMutationRefresh("tx:save");
       else await refreshFromServer();
       if (confirmedAddition) {
         try { firstSteps?.afterRefresh?.(confirmedAddition.transactionId); } catch (_) {}
-        if (confirmedAddition.firstPush) {
-          void import(new URL("guided-setup/notification-opt-in.js", document.baseURI).href)
-            .then(m => m.queueFirstPushPermission(confirmedAddition.accountId)).catch(() => {});
-        }
       }
       try { if (typeof toastOk === "function") toastOk(wasEditing ? "Transaction modifiée." : "Transaction enregistrée."); } catch (_) {}
       if (documentWarning) {

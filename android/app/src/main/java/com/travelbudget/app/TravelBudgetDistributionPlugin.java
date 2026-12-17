@@ -46,11 +46,19 @@ public class TravelBudgetDistributionPlugin extends Plugin {
     }
 
     @PluginMethod public void requestPushPermission(PluginCall call) {
-        if (runtimePushPermissionGranted() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            pushPermission(call);
-            return;
-        }
-        requestPermissionForAlias("postNotifications", call, "onPushPermission");
+        AppCompatActivity activity = getActivity();
+        if (activity == null) { call.reject("Android notification permission is unavailable"); return; }
+        activity.runOnUiThread(() -> {
+            if (runtimePushPermissionGranted()) {
+                pushPermission(call);
+                return;
+            }
+            try {
+                requestPermissionForAlias("postNotifications", call, "onPushPermission");
+            } catch (RuntimeException error) {
+                call.reject("Android notification permission could not be requested");
+            }
+        });
     }
 
     @PermissionCallback private void onPushPermission(PluginCall call) {
