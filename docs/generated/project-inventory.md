@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `34e63b99f124be81ce8414a896993fcb55943460`
-> Empreinte du snapshot : `21225df30728346ed92b95d3916af86563c13dba4409b56cfaaae9a848e517ea`
-> Généré le : `2026-12-16T21:53:36.424Z`
+> Commit analysé : `d30c3f9049c94fb44b759f863005156b51b045df`
+> Empreinte du snapshot : `a582d29442f7b183689664ded9accb928de55661db6b75e68a5744568b182970`
+> Généré le : `2026-12-17T05:28:36.251Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,7 +11,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.414` |
+| Version | `10.5.417` |
 | Écrans déclarés | 20 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
