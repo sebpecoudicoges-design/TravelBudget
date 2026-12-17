@@ -336,6 +336,23 @@
     try { return window.Capacitor?.Plugins?.PushNotifications || null; }
     catch(_) { return null; }
   }
+  async function androidPushAdapter() {
+    const stock = pushPlugin();
+    const native = window.Capacitor?.Plugins?.TravelBudgetDistribution;
+    try {
+      const status = await native?.pushPermission?.();
+      if (["granted", "prompt", "prompt-with-rationale", "denied", "unknown"].includes(status?.receive)) {
+        return {
+          nativePush: native,
+          permissionAdapter: {
+            checkPermissions: () => native.pushPermission(),
+            requestPermissions: () => native.requestPushPermission(),
+          },
+        };
+      }
+    } catch (_) {}
+    return {nativePush: null, permissionAdapter: stock};
+  }
   function localNotificationPlugin(){
     try { return window.Capacitor?.Plugins?.LocalNotifications || null; }
     catch(_) { return null; }
@@ -357,8 +374,10 @@
     if (!c?.from || !uid || user?.id !== uid || !cleanToken) return false;
     // No platform or locale inference: only the native installation check can opt this token in.
     let source = null;
+    let nativeVersion = null;
     try {
       const distribution = await window.Capacitor?.Plugins?.TravelBudgetDistribution?.inspect?.();
+      if (/^\d+\.\d+\.\d+$/.test(distribution?.versionName || "")) nativeVersion = distribution.versionName;
       if (["google_play", "other"].includes(distribution?.source)) source = distribution.source;
     } catch (_) {}
     if ((await currentAuthUser())?.id !== user.id) return false;
@@ -368,7 +387,7 @@
       platform: 'android',
       ...(source ? { installation_source: source } : {}),
       device_label: navigator.userAgent ? String(navigator.userAgent).slice(0, 180) : 'Android',
-      app_version: window.TB_VERSION || window.__TB_BUILD || null,
+      app_version: nativeVersion || window.TB_VERSION || window.__TB_BUILD || null,
       revoked_at: null,
       last_seen_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -385,12 +404,13 @@
     if (!force && prefs.localDevice !== true && !(prefs.announcementAndroid && prefs.serverPush)) return false;
     if (!isNativeApp()) return false;
     const PushNotifications = pushPlugin();
-    if (!PushNotifications?.requestPermissions || !PushNotifications?.register) return false;
+    // The distribution bridge can register the same installation even when the older bridge returns no permission.
     const uid = window.sbUser?.id;
     if (!uid || window.Capacitor?.getPlatform?.() !== "android" || navigator.onLine === false) return false;
     try {
       const {registerAndroidPush} = await import("/guided-setup/push-registration.js");
-      return await registerAndroidPush({push: PushNotifications, force, uid, save: savePushToken,
+      const adapters = await androidPushAdapter();
+      return await registerAndroidPush({push: PushNotifications, ...adapters, force, uid, save: savePushToken,
         onTap: data => {
           if (['admin_announcement','trip_pilot'].includes(data.source)) return;
           markNotificationRead({
@@ -903,7 +923,7 @@
           if (!active()) return;
           const permission = wanted && original.serverPush ? await initMobilePushNotifications(true) : false;
           let granted = false;
-          try { granted = (await pushPlugin()?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
+          try { granted = (await (await androidPushAdapter()).permissionAdapter?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
           if (!active()) return;
           status.textContent = !wanted ? t("Alertes désactivées.", "Alerts disabled.", "Alertas desactivadas.")
             : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans What’s Left.", "Saved, but system alerts are turned off in What’s Left.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
