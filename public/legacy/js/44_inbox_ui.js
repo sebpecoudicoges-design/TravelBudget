@@ -349,7 +349,7 @@
           nativePush: native,
           permissionAdapter: {
             checkPermissions: () => native.pushPermission(),
-            requestPermissions: () => native.requestPushPermission(),
+            requestPermissions: options => native.requestPushPermission(options || {}),
           },
         };
       }
@@ -938,9 +938,12 @@
           let prefs = getNotificationPrefs();
           const adapter = (await androidPushAdapter()).permissionAdapter;
           if (!active()) return;
-          let permission = (await adapter?.checkPermissions?.())?.receive;
+          const permissionSnapshot = await adapter?.checkPermissions?.();
+          let permission = permissionSnapshot?.receive;
           if (!active()) return;
-          if (enable && prefs.serverPush && (permission === "denied" || !knownAndroidPermission(permission))) {
+          if (enable && prefs.serverPush && (canPromptAndroid(permission) || permissionSnapshot?.canAttemptUnresolvedRequest === true)) {
+            permission = (await adapter.requestPermissions())?.receive;
+          } else if (enable && prefs.serverPush && (permission === "denied" || !knownAndroidPermission(permission))) {
             const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
             if (!bridge?.openNotificationSettings) throw new Error("android_settings_unavailable");
             status.textContent = t("Autorise les notifications dans les réglages Android, puis reviens ici.",
@@ -949,9 +952,6 @@
             try { await bridge.openNotificationSettings(); }
             catch (error) { if (androidSettingsIntentUid === actor) androidSettingsIntentUid = null; throw error; }
             return;
-          }
-          if (enable && prefs.serverPush && canPromptAndroid(permission)) {
-            permission = (await adapter.requestPermissions())?.receive;
           }
           if (!active()) return;
           const granted = permission === "granted";

@@ -100,6 +100,47 @@ test('manual first save offers permission only after the server confirms the tra
   await expect.poll(() => page.evaluate(() => window.syntheticNativeRequests || 0)).toBe(1);
 });
 
+test('the real step 4 attempts Android permission after the first confirmed save despite a cached denial', async ({page, baseURL}) => {
+  const tables = {...structuredClone(fixtureTables), transactions:[]};
+  await installConnectedFixture(page, baseURL, {tables});
+  await page.routeWebSocket(url => url.origin === baseURL.replace('http','ws'), ws => ws.connectToServer());
+  await page.addInitScript(user => {
+    localStorage.setItem('tb_lang_v1','fr');
+    localStorage.setItem('travelbudget_guided_tour_done_v2_'+user,'1');
+  }, fixtureUser);
+
+  const transactionId = '38baf5df-284d-4225-ab4a-4a43cab9b342';
+  let releaseSave;
+  let sent;
+  const saveSent = new Promise(resolve => {sent = resolve;});
+  await page.route('**/rest/v1/rpc/apply_transaction_v2', async route => {
+    await new Promise(resolve => {releaseSave = resolve;sent();});
+    await route.fulfill({json:transactionId});
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+  await page.evaluate(() => {
+    window.syntheticNativeRequests = [];
+    window.Capacitor = {getPlatform:()=> 'android', isNativePlatform:()=>true, Plugins:{TravelBudgetDistribution:{
+      pushPermission:async ()=>({receive:'denied',canAttemptFirstTransactionRequest:true,canAttemptUnresolvedRequest:true}),
+      requestPushPermission:async options=> {window.syntheticNativeRequests.push(options);return {receive:'denied'};},
+    }}};
+    void window.tbOpenGuidedAccountSetup({resume:{stage:'transaction',walletId:window.state.wallets[0].id}});
+  });
+  await page.getByRole('button',{name:'Ajouter ma première transaction',exact:true}).click();
+  const transaction = page.locator('#tb-transaction-modal');
+  await transaction.locator('#m-label').fill('Synthetic guided first expense');
+  await transaction.locator('#m-amount').fill('42');
+  await transaction.locator('[data-tx-save]').click();
+  await saveSent;
+  expect(await page.evaluate(() => window.syntheticNativeRequests)).toEqual([]);
+  releaseSave();
+  await expect.poll(() => page.evaluate(() => window.syntheticNativeRequests)).toEqual([{firstTransaction:true}]);
+  await expect(page.locator('[data-first-transaction-result]')).toContainText('Première transaction enregistrée');
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')); });
+  expect(await page.evaluate(() => window.syntheticNativeRequests)).toEqual([{firstTransaction:true}]);
+});
+
 test('background initialization never requests permission and registers an already granted preference', async ({page}) => {
   await setup(page);
   await page.evaluate(() => {

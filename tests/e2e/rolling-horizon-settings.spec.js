@@ -38,7 +38,7 @@ test('Budget keeps rolling configuration after the active period is selected aga
   await expect(page.locator('#tb-ad-privacy + a[href="/privacy.html"]')).toHaveCount(1);
 });
 
-test('the guided target shows weekly and monthly amounts for rolling dates and an exact total for fixed dates', async ({page,baseURL})=>{
+test('the guided target shows weekly and monthly amounts for both date modes and an exact total only for fixed dates', async ({page,baseURL})=>{
   await installConnectedFixture(page,baseURL);
   await page.goto('/');
   await expect(page.locator('#tab-help')).toBeEnabled({timeout:20_000});
@@ -59,4 +59,7 @@ test('the guided target shows weekly and monthly amounts for rolling dates and a
   await dialog.getByLabel('Date de fin fixe').check();
   await dialog.getByRole('button',{name:'Continuer'}).click();
   await expect(total).toContainText(/Objectif sur la période.*10 jours.*400.*EUR/);
+  await expect(total).toContainText(/280.*EUR par semaine.*1.200.*EUR par mois \(30 jours\)/);
+  await dialog.getByLabel('Objectif par jour').fill('0');
+  await expect(total).toBeEmpty();
 });

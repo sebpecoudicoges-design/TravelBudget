@@ -219,7 +219,7 @@ export function renderCreateVoyageModalBody({
   countryHint = '',
   esc = defaultEsc,
 } = {}) {
-  return `<div class="row"><div class="field"><label for="tb-vstart">Début</label><input id="tb-vstart" type="date" value="${esc(start)}" /></div><div class="field"><label for="tb-vend">Fin</label><input id="tb-vend" type="date" value="${esc(end)}" /></div></div>${countryEnabled ? `<label class="field" for="tb-vcountry">${esc(countryLabel)}<select id="tb-vcountry" aria-describedby="tb-vcountry-hint"></select></label><p id="tb-vcountry-hint" class="muted">${esc(countryHint)}</p>` : ''}<div class="muted" style="margin-top:8px;">Le voyage doit être non chevauchant.</div>`;
+  return `<div class="row"><div class="field"><label for="tb-vstart">Début</label><input id="tb-vstart" type="date" value="${esc(start)}" /></div><div class="field"><label for="tb-vend">Fin</label><input id="tb-vend" type="date" value="${esc(end)}" /></div></div>${countryEnabled ? `<label class="field" for="tb-vcountry">${esc(countryLabel)}</label><div data-country-input="tb-vcountry" data-country-hint="tb-vcountry-hint"></div><p id="tb-vcountry-hint" class="muted">${esc(countryHint)}</p>` : ''}<div class="muted" style="margin-top:8px;">Le voyage doit être non chevauchant.</div>`;
 }
 
 export function renderCreatePeriodModalBody({

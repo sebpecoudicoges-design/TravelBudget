@@ -2,7 +2,7 @@ import { mountCurrencyCombobox } from './currency-combobox.js';
 import { budgetDraftDays, rollingBudgetEnd } from './budget-draft.js';
 import { loadRealStartStyles, keepGuidedDialogInViewport } from './real-start.js';
 import { accountQuestions } from './account-questions.js';
-import { budgetCountryCopy, mountBudgetCountrySelect } from './budget-country.js';
+import { budgetCountryCopy, mountBudgetCountryCombobox } from './budget-country.js';
 
 const content = {
   fr:{
@@ -70,7 +70,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     <p class="muted" id="tb-budget-hint"></p>
       <div class="tb-quiz-field" data-budget-question>
         <label class="field">${t.names[0]}<input name="name" maxlength="80" placeholder="${t.example}" aria-describedby="tb-budget-hint"></label>
-        ${countryAvailable ? `<label class="field">${countryLabels.label}<select name="budget-country" aria-describedby="tb-budget-country-hint"></select></label>
+        ${countryAvailable ? `<label class="field" for="tb-budget-country">${countryLabels.label}</label><div data-country-input="tb-budget-country" data-country-hint="tb-budget-country-hint"></div>
         <p class="muted" id="tb-budget-country-hint">${countryLabels.hint}</p>` : ''}
       </div>
       <div class="tb-quiz-field" data-budget-question hidden>
@@ -115,8 +115,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
   const form=dialog.querySelector('form');
   const element=s=>dialog.querySelector(s);
   const {name,start,end,daily}=form.elements;
-  const selectedCountry=countryAvailable ? mountBudgetCountrySelect({select:form.elements['budget-country'],language}) : () => '';
-  if (countryAvailable && initial.travel.budget_country_code) form.elements['budget-country'].value=initial.travel.budget_country_code;
+  const countryPicker=countryAvailable ? mountBudgetCountryCombobox({host:element('[data-country-input]'),language,initial:initial.travel.budget_country_code}) : null;
   start.value=String(initial.travel.start_date).slice(0,10);
   end.value=String(initial.travel.end_date).slice(0,10);
   const initCur=baseCurrency||initial.period.base_currency||'EUR';
@@ -153,19 +152,22 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     const currency=picker.currency();
     element('[data-budget-unit]').textContent=currency;
     element('[data-budget-current-currency]').textContent=currency;
-    const value=Number(daily.value)*days;
-    const format=new Intl.NumberFormat(language||'fr',{style:'currency',currency,currencyDisplay:'code'});
-    if (rollingAvailable && rolling) {
-      const amount=Number(daily.value), week=format.format(amount*7), month=format.format(amount*30);
-      const summary={
-        fr:`${week} par semaine · environ ${month} par mois (30 jours)`,
-        en:`${week} per week · about ${month} per month (30 days)`,
-        es:`${week} por semana · unos ${month} al mes (30 días)`,
-      };
-      element('[data-budget-total]').textContent=valid&&amount>0&&Number.isFinite(amount*30)?(summary[language]||summary.fr):'';
-    } else {
-      element('[data-budget-total]').textContent=valid&&value>0&&Number.isFinite(value)?`${t.total} · ${t.day(days)} : ${format.format(value)}. ${t.until} ${endLabel}.`:'';
+    const amount=Number(daily.value), value=amount*days;
+    const total=element('[data-budget-total]');
+    if(!valid||!(amount>0)||!Number.isFinite(amount*30)||!Number.isFinite(value)){
+      total.textContent='';
+      return;
     }
+    const format=new Intl.NumberFormat(language||'fr',{style:'currency',currency,currencyDisplay:'code'});
+    const week=format.format(amount*7), month=format.format(amount*30);
+    const summary={
+      fr:`${week} par semaine · environ ${month} par mois (30 jours)`,
+      en:`${week} per week · about ${month} per month (30 days)`,
+      es:`${week} por semana · unos ${month} al mes (30 días)`,
+    };
+    const estimate=summary[language]||summary.fr;
+    const periodTotal=`${t.total} · ${t.day(days)} : ${format.format(value)}. ${t.until} ${endLabel}.`;
+    total.textContent=rolling ? (rollingAvailable?estimate:periodTotal) : `${periodTotal} ${estimate}.`;
   }
   function show(index) {
     step=index;
@@ -191,6 +193,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     e.preventDefault();
     if(saving||blocked||!isCurrent())return;
     if(step===0&&!name.value.trim()){error.textContent=t.errors.name;name.focus();return;}
+    if(step===0&&countryPicker&&!countryPicker.confirm())return;
     if(step===1&&!(budgetDraftDays(start.value,periodEnd())>0)){error.textContent=t.errors.dates;(inStarterMode()?start:end).focus();return;}
     if(step===2&&!picker.confirm())return;
     if(step<2){show(step+1);return;}
@@ -201,7 +204,7 @@ export function openBudgetQuestions({language,initial,currencies,baseCurrency,is
     error.textContent='';
     button.textContent=t.saving;
     try {
-      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,countryCode:selectedCountry(),rolling12:rollingAvailable&&inStarterMode(),autoRenew:!rollingAvailable&&inStarterMode()&&form.elements.renew.checked});
+      await save({name:name.value.trim(),start:start.value,end:periodEnd(),currency:picker.currency(),daily:amount,countryCode:countryPicker?.country()||'',rolling12:rollingAvailable&&inStarterMode(),autoRenew:!rollingAvailable&&inStarterMode()&&form.elements.renew.checked});
       if(!isCurrent()){committed=true;dialog.close();return;}
       committed=true;
       dialog.close();

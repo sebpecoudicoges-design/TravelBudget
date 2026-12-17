@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { offerFirstPushPermission, queueFirstPushPermission } from '../../public/guided-setup/notification-opt-in.js';
 
 const user = 'push-test';
-function fixture({platform = 'android', initial = 'prompt', result = 'granted'} = {}) {
+function fixture({platform = 'android', initial = 'prompt', result = 'granted', canRequest} = {}) {
   const data = new Map();
   const app = {
     sbUser: {id:user}, navigator:{onLine:true},
@@ -13,7 +13,7 @@ function fixture({platform = 'android', initial = 'prompt', result = 'granted'} 
     tbSaveNotificationPrefs:vi.fn(),tbInitMobilePushNotifications:vi.fn(),
   };
   const adapter = {
-    checkPermissions:vi.fn(async()=>({receive:initial})),
+    checkPermissions:vi.fn(async()=>({receive:initial, canAttemptFirstTransactionRequest:canRequest})),
     requestPermissions:vi.fn(async()=>({receive:result})),
   };
   app.tbGetAndroidPushPermissionAdapter = vi.fn(async()=>adapter);
@@ -37,6 +37,20 @@ describe('native Android notification permission after a confirmed transaction',
     const f=fixture({initial});
     await queueFirstPushPermission(user,f);
     expect(f.adapter.requestPermissions).not.toHaveBeenCalled();
+  });
+  it('lets Android arbitrate one first-transaction request even when Capacitor cached denied', async()=> {
+    const f=fixture({initial:'denied',canRequest:true,result:'denied'});
+    await queueFirstPushPermission(user,f);
+    await queueFirstPushPermission(user,f);
+    expect(f.adapter.requestPermissions).toHaveBeenCalledExactlyOnceWith({firstTransaction:true});
+    expect(f.app.tbSaveNotificationPrefs).not.toHaveBeenCalled();
+    expect(f.app.tbInitMobilePushNotifications).not.toHaveBeenCalled();
+  });
+  it('does not retrospectively request when Android signals a prior refusal',async()=> {
+    const f=fixture({initial:'prompt-with-rationale',canRequest:false});
+    await queueFirstPushPermission(user,f);
+    expect(f.adapter.requestPermissions).not.toHaveBeenCalled();
+    expect(f.app.localStorage.getItem('tb-first-push-pending-v1:'+user)).toBeUndefined();
   });
   it('does not register on a fresh refusal or request on the web',async()=>{
     const a=fixture({result:'denied'});

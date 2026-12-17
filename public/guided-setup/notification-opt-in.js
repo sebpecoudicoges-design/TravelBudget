@@ -24,7 +24,9 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
   if (!prefs?.serverPush || !current()) return;
   const push = await app.tbGetAndroidPushPermissionAdapter?.();
   if (!push?.checkPermissions || !push?.requestPermissions || requesting.get(app)) return;
-  const permission = (await push.checkPermissions())?.receive;
+  const snapshot = await push.checkPermissions();
+  const permission = snapshot?.receive;
+  const canRequest = snapshot?.canAttemptFirstTransactionRequest ?? promptable(permission);
   if (!current() || doc.hidden || storage.getItem(key) || requesting.get(app)) return;
   const blocker = doc.querySelector("dialog[open]");
   if (blocker) {
@@ -43,15 +45,15 @@ export async function offerFirstPushPermission(uid, { app = window, doc = docume
   requesting.set(app, uid);
   try {
     let result = permission;
-    if (promptable(permission)) {
+    if (canRequest && permission !== "granted") {
       if (nativeConsentRecorded) { markHandled(); return; }
-      result = (await push.requestPermissions())?.receive;
+      result = (await push.requestPermissions({firstTransaction:true}))?.receive;
       if (!current()) return;
       if (result === "granted") storage.setItem(pending, "granted");
     }
     if (!current()) return;
     if (result !== "granted") {
-      // A response that leaves the permission unchanged can be a dismissal.
+      // A denied / unchanged result is not consent. Never repeat this automatic offer.
       if (result === "denied" || promptable(result)) markHandled();
       return;
     }

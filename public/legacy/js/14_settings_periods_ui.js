@@ -1370,7 +1370,7 @@ async function _createVoyagePromptImpl(){
   const sugStart = _tbAddDays(lastEnd, 1);
   const sugEnd = _tbAddDays(sugStart, 30);
 
-  const { budgetCountryCopy, mountBudgetCountrySelect } = await import(new URL('guided-setup/budget-country.js', document.baseURI).href);
+  const { budgetCountryCopy, mountBudgetCountryCombobox } = await import(new URL('guided-setup/budget-country.js', document.baseURI).href);
   const language = window.tbGetLang?.() || 'fr';
   const countryLabels = budgetCountryCopy(language);
   const countryEnabled = (state.travels || []).some(row => row.budgetCountryAvailable);
@@ -1384,7 +1384,7 @@ async function _createVoyagePromptImpl(){
     countryHint: countryLabels.hint,
     esc: escapeHTML,
   }) || '<div class="muted">Module Settings indisponible.</div>');
-  let selectedCountry = () => "";
+  let countryPicker = null;
 
   modal.setActions([
     { label:"Annuler", className:"btn", onClick:()=>modal.close() },
@@ -1392,7 +1392,8 @@ async function _createVoyagePromptImpl(){
       const start = document.getElementById("tb-vstart")?.value;
       const end = document.getElementById("tb-vend")?.value;
       if(!start||!end||start>end) throw new Error("Dates invalides.");
-      const country = selectedCountry();
+      if (countryPicker && !countryPicker.confirm()) return;
+      const country = countryPicker?.country();
 
       const existing = allPeriods || [];
       for(const p of existing){
@@ -1473,8 +1474,8 @@ async function _createVoyagePromptImpl(){
     }}
   ]);
   modal.open();
-  const countryField = document.getElementById('tb-vcountry');
-  if (countryField) selectedCountry = mountBudgetCountrySelect({select:countryField,language});
+  const countryField = document.querySelector('[data-country-input="tb-vcountry"]');
+  if (countryField) countryPicker = mountBudgetCountryCombobox({host:countryField,language});
 }
 
 async function _deleteActiveVoyageImpl(){
