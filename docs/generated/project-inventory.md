@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `d30c3f9049c94fb44b759f863005156b51b045df`
-> Empreinte du snapshot : `a582d29442f7b183689664ded9accb928de55661db6b75e68a5744568b182970`
-> Généré le : `2026-12-17T05:28:36.251Z`
+> Commit analysé : `0e44e66ddb7a3c9595430a88acf2a5aa4949eda1`
+> Empreinte du snapshot : `f217db80f6b87cdfe48bd62680758bb4e8e354e4a681d57490bd5650c379e573`
+> Généré le : `2026-12-17T09:48:17.461Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,13 +11,13 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.417` |
+| Version | `10.5.418` |
 | Écrans déclarés | 20 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 285 |
+| Fichiers de tests | 286 |
 | Migrations Supabase | 199 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -710,6 +710,7 @@ Modules :
 - `tests/ui/documentsDomainContract.test.js`
 - `tests/ui/errorBusContract.test.js`
 - `tests/ui/feedbackContract.test.js`
+- `tests/ui/firstPushNative.test.js`
 - `tests/ui/guidedPhonePicker.test.js`
 - `tests/ui/helpPopoverContract.test.js`
 - `tests/ui/helpViewContract.test.js`

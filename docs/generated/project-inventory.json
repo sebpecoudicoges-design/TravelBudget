@@ -1,11 +1,11 @@
 {
   "_generatedWarning": "Fichier généré automatiquement. Ne pas modifier manuellement.",
-  "commit": "d30c3f9049c94fb44b759f863005156b51b045df",
-  "snapshotFingerprint": "a582d29442f7b183689664ded9accb928de55661db6b75e68a5744568b182970",
-  "generatedAt": "2026-12-17T05:28:36.251Z",
+  "commit": "0e44e66ddb7a3c9595430a88acf2a5aa4949eda1",
+  "snapshotFingerprint": "f217db80f6b87cdfe48bd62680758bb4e8e354e4a681d57490bd5650c379e573",
+  "generatedAt": "2026-12-17T09:48:17.461Z",
   "package": {
     "name": "travelbudget",
-    "version": "10.5.417"
+    "version": "10.5.418"
   },
   "npmScripts": {
     "version:sync": "node scripts/sync-version.mjs",
@@ -548,6 +548,7 @@
     "tests/ui/documentsDomainContract.test.js",
     "tests/ui/errorBusContract.test.js",
     "tests/ui/feedbackContract.test.js",
+    "tests/ui/firstPushNative.test.js",
     "tests/ui/guidedPhonePicker.test.js",
     "tests/ui/helpPopoverContract.test.js",
     "tests/ui/helpViewContract.test.js",
