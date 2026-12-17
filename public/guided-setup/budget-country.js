@@ -9,6 +9,11 @@ const copy = {
 };
 export const budgetCountryCopy = language => copy[language] || copy.fr;
 export const isBudgetCountryCode = code => codes.has(code);
+export function mountNewBudgetCountry(language) {
+  const host = document.querySelector('[data-country-input="tb-vcountry"]');
+  return host ? mountBudgetCountryCombobox({host, language}) : null;
+}
+
 export function mountBudgetCountryCombobox({host,language,initial}) {
   loadRealStartStyles();
   const lang=Object.hasOwn(copy,language)?language:"fr";

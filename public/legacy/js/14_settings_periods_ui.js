@@ -1370,7 +1370,7 @@ async function _createVoyagePromptImpl(){
   const sugStart = _tbAddDays(lastEnd, 1);
   const sugEnd = _tbAddDays(sugStart, 30);
 
-  const { budgetCountryCopy, mountBudgetCountryCombobox } = await import(new URL('guided-setup/budget-country.js', document.baseURI).href);
+  const { budgetCountryCopy, mountNewBudgetCountry } = await import(new URL('guided-setup/budget-country.js', document.baseURI).href);
   const language = window.tbGetLang?.() || 'fr';
   const countryLabels = budgetCountryCopy(language);
   const countryEnabled = (state.travels || []).some(row => row.budgetCountryAvailable);
@@ -1474,8 +1474,7 @@ async function _createVoyagePromptImpl(){
     }}
   ]);
   modal.open();
-  const countryField = document.querySelector('[data-country-input="tb-vcountry"]');
-  if (countryField) countryPicker = mountBudgetCountryCombobox({host:countryField,language});
+  countryPicker = mountNewBudgetCountry(language);
 }
 
 async function _deleteActiveVoyageImpl(){
