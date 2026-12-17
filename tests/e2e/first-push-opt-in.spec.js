@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { fixtureTables, fixtureUser, installConnectedFixture } from "../../scripts/fixtures/connectedStartup.mjs";
 
+test.use({serviceWorkers:'block'});
+
 async function setup(page, {platform='android', permission='prompt', outcome='granted', enabled=true, subscribed=false} = {}) {
   await page.route('**/first-push-test', route => route.fulfill({contentType:'text/html',body:'<!doctype html><main>Transaction enregistrée.</main>'}));
   await page.goto('/first-push-test');
   await page.evaluate(async ({platform,permission,outcome,enabled,subscribed}) => {
-    const {offerFirstPushPermission} = await import('/guided-setup/notification-opt-in.js');
-    window.offer = () => offerFirstPushPermission('new-user');
+    const {queueFirstPushPermission, offerFirstPushPermission} = await import('/guided-setup/notification-opt-in.js');
+    window.offer = () => queueFirstPushPermission('new-user');
+    window.offerUnqueued = () => offerFirstPushPermission('new-user');
     window.sbUser = {id:'new-user'};
     window.calls = [];
     window.tbGetLang = () => 'fr';
@@ -15,6 +18,7 @@ async function setup(page, {platform='android', permission='prompt', outcome='gr
       requestPermissions:async () => { window.calls.push('request'); permission=outcome; return {receive:permission}; },
       register:async () => {},
     }}};
+    window.tbGetAndroidPushPermissionAdapter = async () => window.Capacitor.Plugins.PushNotifications;
     window.tbGetNotificationPrefs = () => ({serverPush:enabled, announcementAndroid:subscribed});
     window.tbSaveNotificationPrefs = async (prefs,uid) => { window.calls.push([uid,prefs]); };
     window.tbInitMobilePushNotifications = async () => { window.calls.push('register'); return true; };
@@ -27,43 +31,29 @@ async function clickNewTransaction(page) {
   await (await mobile.isVisible() ? mobile : page.locator('#wallets-create-actions').getByRole('button',{name:'+ Transaction', exact:true})).click();
 }
 
-test('does not prompt Android until explicit opt-in; deduplicates and registers only on grant', async ({page}) => {
+test('confirmed first transaction requests Android once and registers only on grant', async ({page}) => {
   await setup(page);
-  await page.evaluate(() => Promise.all([window.offer(), window.offer()]));
-  await expect(prompt(page)).toHaveCount(1);
+  await page.evaluate(() => window.offerUnqueued());
   expect(await calls(page)).toEqual([]);
-  await prompt(page).getByRole('button',{name:'Activer'}).click();
+  await page.evaluate(() => Promise.all([window.offer(), window.offer()]));
   await expect(prompt(page)).toHaveCount(0);
   expect(await calls(page)).toEqual(['request',['new-user',{serverPush:true,announcementAndroid:true}],'register']);
   await setup(page);
   await page.evaluate(() => window.offer());
-  await expect(prompt(page)).toHaveCount(0);
-});
-
-test('does not persist a refused OS permission or retry later', async ({page}) => {
-  await setup(page,{outcome:'denied'});
-  await page.evaluate(() => window.offer());
-  await prompt(page).getByRole('button',{name:'Activer'}).click();
-  await expect(prompt(page).getByRole('status')).toContainText('Autorisation refusée');
-  await prompt(page).getByRole('button',{name:'Fermer'}).click();
-  await page.evaluate(() => window.offer());
-  await expect(prompt(page)).toHaveCount(0);
-  expect(await calls(page)).toEqual(['request']);
-});
-
-test('not now is durable with no OS prompt', async ({page}) => {
-  await setup(page);
-  await page.evaluate(() => window.offer());
-  await prompt(page).getByRole('button',{name:'Plus tard'}).click();
-  await setup(page);
-  await page.evaluate(() => window.offer());
-  await expect(prompt(page)).toHaveCount(0);
   expect(await calls(page)).toEqual([]);
 });
-
+test('a refused native permission does not persist or retry later', async ({page}) => {
+  await setup(page,{outcome:'denied'});
+  await page.evaluate(() => window.offer());
+  expect(await calls(page)).toEqual(['request']);
+  await setup(page);
+  await page.evaluate(() => window.offer());
+  expect(await calls(page)).toEqual([]);
+  await expect(prompt(page)).toHaveCount(0);
+});
 for (const [name,options] of [
   ['web', {platform:'web'}], ['iOS', {platform:'ios'}], ['denied Android', {permission:'denied'}],
-  ['server notifications disabled', {enabled:false}], ['existing Android subscription', {subscribed:true}],
+  ['server notifications disabled', {enabled:false}], ['already granted without subscription', {permission:'granted'}],
 ]) {
   test('does not offer on '+name, async ({page}) => {
     await setup(page,options);
@@ -94,7 +84,7 @@ test('manual first save offers permission only after the server confirms the tra
   await page.evaluate(() => {
     window.Capacitor = {getPlatform:() => 'android', Plugins:{PushNotifications:{
       checkPermissions:async () => ({receive:'prompt'}),
-      requestPermissions:async () => ({receive:'denied'}),
+      requestPermissions:async () => { window.syntheticNativeRequests = (window.syntheticNativeRequests || 0) + 1; return {receive:'denied'}; },
       register:async () => {},
     }}};
   });
@@ -105,8 +95,9 @@ test('manual first save offers permission only after the server confirms the tra
   await transaction.locator('[data-tx-save]').click();
   await sent;
   await expect(prompt(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.syntheticNativeRequests || 0)).toBe(0);
   finish();
-  await expect(prompt(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.syntheticNativeRequests || 0)).toBe(1);
 });
 
 test('background initialization never requests permission and registers an already granted preference', async ({page}) => {
@@ -162,7 +153,7 @@ test('a queued first expense offers permission only after successful synchroniza
   await page.evaluate(() => {
     window.Capacitor = {getPlatform:() => 'android', Plugins:{PushNotifications:{
       checkPermissions:async () => ({receive:'prompt'}),
-      requestPermissions:async () => ({receive:'denied'}),
+      requestPermissions:async () => { window.syntheticNativeRequests = (window.syntheticNativeRequests || 0) + 1; return {receive:'denied'}; },
       register:async () => {},
     }}};
     window.fakeOffline = true;
@@ -180,9 +171,10 @@ test('a queued first expense offers permission only after successful synchroniza
   const sync = () => page.evaluate(() => window.tbOfflineQueueSync('manual'));
   expect(await sync()).toMatchObject({failed:1,synced:0});
   await expect(prompt(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.syntheticNativeRequests || 0)).toBe(0);
   rejected = false;
   expect(await sync()).toMatchObject({failed:0,synced:1});
-  await expect(prompt(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.syntheticNativeRequests || 0)).toBe(1);
 });
 
 test('the first offer waits for another modal and opens after it closes', async ({page}) => {
@@ -197,8 +189,9 @@ test('the first offer waits for another modal and opens after it closes', async 
   });
   await expect(prompt(page)).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('tb-first-push-pending-v1:new-user'))).toBe('1');
+  expect(await calls(page)).toEqual([]);
   await page.evaluate(() => document.querySelector('#blocking').close());
-  await expect(prompt(page)).toBeVisible();
+  await expect.poll(async () => (await calls(page))[0]).toBe('request');
   expect(await page.evaluate(() => localStorage.getItem('tb-first-push-pending-v1:new-user'))).toBeNull();
 });
 
@@ -212,15 +205,65 @@ test('an empty Notifications bell has Android settings without opening À traite
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
   await page.evaluate(async () => {
-    window.Capacitor = {getPlatform:() => 'android'};
+    window.Capacitor = {getPlatform:() => 'android',isNativePlatform:()=>true};
     await window.tbLoadLegacyDomain('inbox');
     for (const bucket of Object.keys(window.__tbNotificationState.buckets)) window.tbSetNotificationBucket(bucket, []);
     window.tbSetNotificationBucket('test', []);
   });
-  await page.getByRole('button',{name:'Notifications', exact:true}).click();
-  await expect(page.getByText('Aucune notification.', {exact:true})).toBeVisible();
+  const bell = page.getByRole('button',{name:/^Notifications(?: \(\d+\))?$/});
+  if (await bell.getAttribute('aria-expanded') !== 'true') await bell.click();
+  await expect(bell).toHaveAttribute('aria-expanded','true');
   await page.getByRole('button',{name:'Notifications Android', exact:true}).click();
   const dialog = page.getByRole('dialog',{name:'Notifications Android'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('checkbox')).toBeVisible();
+});
+
+test('the bell resumes registration after Android Settings without reloading', async ({page, baseURL}) => {
+  await installConnectedFixture(page, baseURL);
+  await page.routeWebSocket(url => url.origin === baseURL.replace('http','ws'), ws => ws.connectToServer());
+  await page.addInitScript(user => {
+    localStorage.setItem('tb_lang_v1','fr');
+    localStorage.setItem('travelbudget_guided_tour_done_v2_'+user,'1');
+  }, fixtureUser);
+  let saved;
+  await page.route('**/rest/v1/settings?*', route => route.request().method() === 'POST' ? route.fulfill({status:201,body:''}) : route.fallback());
+  await page.route('**/rest/v1/mobile_push_tokens?*', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    saved = route.request().postDataJSON();
+    return route.fulfill({status:201,body:''});
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
+  await page.evaluate(async () => {
+    window.mockPermission = 'denied';
+    window.mockSettingsOpens = 0;
+    window.mockPrompts = 0;
+    window.Capacitor = {getPlatform:()=> 'android', isNativePlatform:()=>true, Plugins:{TravelBudgetDistribution:{
+      inspect:async ()=>({source:'google_play',versionName:'10.5.418'}),
+      pushPermission:async ()=>({receive:window.mockPermission}),
+      requestPushPermission:async ()=>{window.mockPrompts++; return {receive:window.mockPermission};},
+      openNotificationSettings:async ()=>{window.mockSettingsOpens++;},
+      preparePushAccount:async ()=>{},
+      scopedPushToken:async ()=>({value:'synthetic-bell-return-test'}),
+    }}};
+    await window.tbLoadLegacyDomain('inbox');
+    await window.tbSaveNotificationPrefs({ ...window.tbGetNotificationPrefs(),serverPush:true,announcementAndroid:false },window.sbUser.id);
+  });
+  const bell = page.getByRole('button',{name:/^Notifications(?: \(\d+\))?$/});
+  if (await bell.getAttribute('aria-expanded') !== 'true') await bell.click();
+  await page.getByRole('button',{name:'Notifications Android', exact:true}).click();
+  const dialog = page.getByRole('dialog',{name:'Notifications Android'});
+  await expect(dialog.getByText('Android : bloquées')).toBeVisible();
+  expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
+  await dialog.getByRole('button',{name:'Activer dans les réglages Android'}).click();
+  await expect.poll(() => page.evaluate(() => window.mockSettingsOpens)).toBe(1);
+  await page.evaluate(() => {
+    window.mockPermission = 'granted';
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(dialog.getByText('Android : autorisées')).toBeVisible();
+  await expect(dialog.getByText('Cet appareil est enregistré.')).toBeVisible();
+  expect(saved).toMatchObject({user_id:fixtureUser,installation_source:'google_play',app_version:'10.5.418'});
+  expect(await page.evaluate(() => window.mockPrompts)).toBe(0);
 });

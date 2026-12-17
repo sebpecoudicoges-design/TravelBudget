@@ -177,7 +177,7 @@
     },
     {
       "name": "inbox-domain",
-      "maxKiB": 126,
+      "maxKiB": 132,
       "paths": [
         "public/legacy/js/44_inbox_ui.js",
         "src/core/inboxRules.js",

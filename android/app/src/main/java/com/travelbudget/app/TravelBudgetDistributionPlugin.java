@@ -1,6 +1,9 @@
 package com.travelbudget.app;
 
 import android.Manifest;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -121,5 +124,20 @@ public class TravelBudgetDistributionPlugin extends Plugin {
             response.put("versionName", getContext().getPackageManager().getPackageInfo(packageName, 0).versionName);
         } catch (PackageManager.NameNotFoundException ignored) {}
         call.resolve(response);
+    }
+    @PluginMethod public void openNotificationSettings(PluginCall call) {
+        AppCompatActivity activity = getActivity();
+        if (activity == null) { call.reject("Settings unavailable"); return; }
+        activity.runOnUiThread(() -> {
+            try {
+                Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName())
+                    : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(intent);
+                call.resolve();
+            } catch (RuntimeException ex) { call.reject("Settings unavailable"); }
+        });
     }
 }

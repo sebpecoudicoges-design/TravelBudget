@@ -911,31 +911,79 @@
     if (window.Capacitor?.getPlatform?.() === "android") {
       const checkbox = settings.querySelector("input");
       const status = settings.querySelector("[role=status]");
-      checkbox.checked = getNotificationPrefs().announcementAndroid === true;
+      const osStatus = document.createElement("p");
+      osStatus.setAttribute("role", "status");
+      status.before(osStatus);
+      const activate = document.createElement("button");
+      activate.type = "button";
+      activate.className = "btn";
+      status.after(activate);
+      let busy = false, permission;
       settings.hidden = false;
-      checkbox.addEventListener("change", async () => {
-        const original = getNotificationPrefs();
-        const wanted = checkbox.checked;
-        checkbox.disabled = true;
+      async function refresh({enable = false, preference = null} = {}) {
+        if (busy || !active()) return;
+        busy = checkbox.disabled = activate.disabled = true;
         try {
+          let prefs = getNotificationPrefs();
+          if (preference !== null) {
+            prefs = await saveNotificationPrefs({...prefs, announcementAndroid:preference}, actor);
+          }
+          let granted = false, confirmed = false;
+          const adapter = (await androidPushAdapter()).permissionAdapter;
           if (!active()) return;
-          await saveNotificationPrefs({ ...original, announcementAndroid: wanted }, actor);
+          permission = (await adapter?.checkPermissions?.())?.receive;
+          if (enable && prefs.serverPush && ["prompt","prompt-with-rationale"].includes(permission)) {
+            permission = (await adapter.requestPermissions())?.receive;
+          }
           if (!active()) return;
-          const permission = wanted && original.serverPush ? await initMobilePushNotifications(true) : false;
-          let granted = false;
-          try { granted = (await (await androidPushAdapter()).permissionAdapter?.checkPermissions?.())?.receive === "granted"; } catch (_) {}
+          granted = permission === "granted";
+          if (enable && granted && !prefs.announcementAndroid && prefs.serverPush) {
+            prefs = await saveNotificationPrefs({...prefs, announcementAndroid:true},actor);
+          }
+          if (active() && granted && prefs.announcementAndroid && prefs.serverPush) {
+            confirmed = await initMobilePushNotifications(false);
+          }
           if (!active()) return;
-          status.textContent = !wanted ? t("Alertes désactivées.", "Alerts disabled.", "Alertas desactivadas.")
-            : !original.serverPush ? t("Préférence enregistrée, mais les alertes système sont désactivées dans What’s Left.", "Saved, but system alerts are turned off in What’s Left.", "Guardado, pero las alertas del sistema están desactivadas en TravelBudget.")
-            : permission ? t("Cet appareil est enregistré.", "This device is registered.", "Este dispositivo está registrado.")
-            : granted ? t("Autorisation accordée, mais appareil non enregistré. Réessaie en ligne.", "Permission granted, but this device is not registered. Try again online.", "Permiso concedido, pero dispositivo no registrado. Inténtalo con conexión.")
-            : t("Préférence enregistrée, autorisation Android non confirmée. Vérifie les réglages Android.", "Saved, but Android permission is not confirmed. Check Android settings.", "Guardado, pero el permiso de Android no se ha confirmado. Revisa los ajustes de Android.");
+          checkbox.checked = prefs.announcementAndroid;
+          osStatus.textContent = granted ? t("Android : autorisées","Android: allowed","Android: permitidas")
+            : permission === "denied" ? t("Android : bloquées","Android: blocked","Android: bloqueadas")
+            : permission ? t("Android : autorisation non accordée","Android: permission not granted","Android: permiso no concedido")
+            : t("Android : état indisponible","Android: status unavailable","Android: estado no disponible");
+          status.textContent = confirmed ? t("Cet appareil est enregistré.","This device is registered.","Este dispositivo está registrado.")
+            : t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
+          activate.textContent = permission === "denied"
+            ? t("Activer dans les réglages Android","Enable in Android settings","Activar en ajustes de Android")
+            : granted && prefs.announcementAndroid ? t("Vérifier l’enregistrement","Check registration","Comprobar registro")
+            : t("Activer les notifications","Enable notifications","Activar notificaciones");
+          activate.hidden = !prefs.serverPush;
         } catch (_) {
-          if (!active()) return;
-          checkbox.checked = original.announcementAndroid === true;
-          status.textContent = t("Enregistrement non confirmé. Réessaie en ligne.", "Save not confirmed. Try again online.", "Guardado no confirmado. Vuelve a intentarlo con conexión.");
-        } finally { if (active()) checkbox.disabled = false; }
+          if (active()) status.textContent = t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
+        } finally {
+          busy = checkbox.disabled = activate.disabled = false;
+        }
+      }
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) void refresh({enable:true});
+        else void refresh({preference:false});
       });
+      activate.addEventListener("click", async () => {
+        if (permission !== "denied") { await refresh({enable:true}); return; }
+        try {
+          const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
+          if (!bridge?.openNotificationSettings) throw new Error();
+          await saveNotificationPrefs({...getNotificationPrefs(),announcementAndroid:true},actor);
+          if (active()) await bridge.openNotificationSettings();
+        } catch (_) {
+          if (active()) status.textContent = t("Ouvre Réglages Android → Applications → What’s Left → Notifications.",
+            "Open Android Settings → Apps → What’s Left → Notifications.","Abre Ajustes → Aplicaciones → What’s Left → Notificaciones.");
+        }
+      });
+      const foreground = () => { if (!document.hidden) void refresh(); };
+      document.addEventListener("visibilitychange",foreground);
+      dialog.addEventListener("close",() => document.removeEventListener("visibilitychange",foreground),{once:true});
+      dialog.addEventListener("tb:push-foreground",foreground);
+      void refresh();
+
     }
 
     if (settingsOnly) return;
@@ -1001,6 +1049,23 @@
   window.tbSendMobilePushNotification = sendMobilePushNotification;
   window.tbSyncPreferenceDrivenNotifications = syncPreferenceDrivenNotifications;
   window.tbInitMobilePushNotifications = initMobilePushNotifications;
+  window.tbGetAndroidPushPermissionAdapter = async () => (await androidPushAdapter()).permissionAdapter;
+  if (window.Capacitor?.getPlatform?.() === "android") {
+    const foreground = () => {
+      if (document.hidden || !window.sbUser?.id) return;
+      const dialog = document.querySelector("#tb-recipient-announcements[open]");
+      if (dialog) dialog.dispatchEvent(new Event("tb:push-foreground"));
+      else {
+        const prefs = getNotificationPrefs();
+        if (prefs.serverPush && prefs.announcementAndroid) void initMobilePushNotifications(false);
+      }
+    };
+    document.addEventListener("visibilitychange",foreground);
+    try { Promise.resolve(window.Capacitor.Plugins?.App?.addListener?.("appStateChange",({isActive}) => {
+      if (isActive) foreground();
+    })).catch(() => {}); } catch (_) {}
+  }
+
 
   function fmtDateTime(v){
     if(!v) return '—';
