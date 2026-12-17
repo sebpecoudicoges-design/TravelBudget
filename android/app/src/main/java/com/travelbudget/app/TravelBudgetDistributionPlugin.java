@@ -7,6 +7,7 @@ import android.provider.Settings;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.util.Log;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -24,8 +25,8 @@ import com.google.firebase.messaging.FirebaseMessaging;
 public class TravelBudgetDistributionPlugin extends Plugin {
     private static final String PUSH_OWNER = "active_owner";
     private static final String NO_OWNER = "none";
-    private static final String PUSH_PERMISSION_PREFS = "tb_native_push_permission";
-    private static final String SYSTEM_REQUEST_ATTEMPTED = "system_request_attempted";
+    private static final String PUSH_PERMISSION_TAG = "WLNotificationPermission";
+    private boolean pushPermissionRequestInFlight;
 
     private boolean runtimePushPermissionGranted() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
@@ -37,13 +38,9 @@ public class TravelBudgetDistributionPlugin extends Plugin {
         return runtimePushPermissionGranted() && NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
     }
 
-    private SharedPreferences pushPermissionPreferences() {
-        return getContext().getSharedPreferences(PUSH_PERMISSION_PREFS, 0);
-    }
-
-    private boolean canTryUnresolvedPushPermission(AppCompatActivity activity, boolean showRationale) {
-        return activity != null && !activity.isFinishing() && !activity.isDestroyed()
-            && !showRationale && !pushPermissionPreferences().getBoolean(SYSTEM_REQUEST_ATTEMPTED, false);
+    private boolean canRequestPushPermission(AppCompatActivity activity) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && activity != null && !activity.isFinishing() && !activity.isDestroyed();
     }
 
     private boolean shouldExplainPushPermission(AppCompatActivity activity) {
@@ -59,15 +56,10 @@ public class TravelBudgetDistributionPlugin extends Plugin {
         } else {
             AppCompatActivity activity = getActivity();
             boolean showRationale = shouldExplainPushPermission(activity);
-            com.getcapacitor.PermissionState state = getPermissionState("postNotifications");
-            // Capacitor's cached denial can outlive a reset of the OS permission.
-            // Android, not that cache, decides whether a one-time request shows a dialog.
-            // A rationale reflects a prior refusal: only an explicit tap may request again.
-            canTryUnresolved = canTryUnresolvedPushPermission(activity, showRationale);
-            String receive = "denied";
-            if (showRationale) receive = "prompt-with-rationale";
-            else if (canTryUnresolved && state == com.getcapacitor.PermissionState.PROMPT) receive = "prompt";
-            response.put("receive", receive);
+            // Only the live OS state should gate a request. Cached Capacitor denials
+            // and previous installs' attempt markers can survive a permission reset.
+            canTryUnresolved = canRequestPushPermission(activity) && !showRationale;
+            response.put("receive", showRationale ? "prompt-with-rationale" : "denied");
         }
         response.put("canAttemptFirstTransactionRequest", canTryUnresolved);
         response.put("canAttemptUnresolvedRequest", canTryUnresolved);
@@ -78,31 +70,30 @@ public class TravelBudgetDistributionPlugin extends Plugin {
         AppCompatActivity activity = getActivity();
         if (activity == null) { call.reject("Android notification permission is unavailable"); return; }
         activity.runOnUiThread(() -> {
-            if (activity.isFinishing() || activity.isDestroyed()) {
-                call.reject("Android notification permission is unavailable");
-                return;
-            }
-            boolean rationale = shouldExplainPushPermission(activity);
             boolean firstTransaction = Boolean.TRUE.equals(call.getBoolean("firstTransaction", false));
-            boolean canRequest = canTryUnresolvedPushPermission(activity, rationale)
-                || (!firstTransaction && rationale);
-            if (runtimePushPermissionGranted() || !canRequest) {
+            if (!canRequestPushPermission(activity) || runtimePushPermissionGranted()
+                || (firstTransaction && shouldExplainPushPermission(activity))) {
                 pushPermission(call);
                 return;
             }
-            SharedPreferences history = pushPermissionPreferences();
-            boolean alreadyAttempted = history.getBoolean(SYSTEM_REQUEST_ATTEMPTED, false);
-            history.edit().putBoolean(SYSTEM_REQUEST_ATTEMPTED, true).apply();
+            if (pushPermissionRequestInFlight) {
+                call.reject("Android notification permission request already in progress");
+                return;
+            }
+            pushPermissionRequestInFlight = true;
             try {
+                Log.i(PUSH_PERMISSION_TAG, firstTransaction ? "request:first-transaction" : "request:bell");
                 requestPermissionForAlias("postNotifications", call, "onPushPermission");
             } catch (RuntimeException error) {
-                if (!alreadyAttempted) history.edit().remove(SYSTEM_REQUEST_ATTEMPTED).apply();
+                pushPermissionRequestInFlight = false;
                 call.reject("Android notification permission could not be requested");
             }
         });
     }
 
     @PermissionCallback private void onPushPermission(PluginCall call) {
+        pushPermissionRequestInFlight = false;
+        Log.i(PUSH_PERMISSION_TAG, canDisplayPush() ? "result:granted" : "result:not-granted");
         pushPermission(call);
     }
 

@@ -261,7 +261,7 @@ test('an empty Notifications bell has Android settings without opening À traite
   await expect(dialog.getByRole('button',{name:'Activer les notifications',exact:true})).toBeVisible();
 });
 
-test('the bell resumes registration after Android Settings without reloading', async ({page, baseURL}) => {
+for (const canAttempt of [false, true]) test('the bell resumes registration after Android Settings without reloading, native attempt ' + canAttempt, async ({page, baseURL}) => {
   await installConnectedFixture(page, baseURL);
   await page.routeWebSocket(url => url.origin === baseURL.replace('http','ws'), ws => ws.connectToServer());
   await page.addInitScript(user => {
@@ -277,13 +277,13 @@ test('the bell resumes registration after Android Settings without reloading', a
   });
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
-  await page.evaluate(async () => {
+  await page.evaluate(async canAttempt => {
     window.mockPermission = 'denied';
     window.mockSettingsOpens = 0;
     window.mockPrompts = 0;
     window.Capacitor = {getPlatform:()=> 'android', isNativePlatform:()=>true, Plugins:{TravelBudgetDistribution:{
       inspect:async ()=>({source:'google_play',versionName:'10.5.419'}),
-      pushPermission:async ()=>({receive:window.mockPermission}),
+      pushPermission:async ()=>({receive:window.mockPermission,canAttemptUnresolvedRequest:canAttempt}),
       requestPushPermission:async ()=>{window.mockPrompts++; return {receive:window.mockPermission};},
       openNotificationSettings:async ()=>{window.mockSettingsOpens++;},
       preparePushAccount:async ()=>{},
@@ -291,7 +291,7 @@ test('the bell resumes registration after Android Settings without reloading', a
     }}};
     await window.tbLoadLegacyDomain('inbox');
     await window.tbSaveNotificationPrefs({ ...window.tbGetNotificationPrefs(),serverPush:true,announcementAndroid:false },window.sbUser.id);
-  });
+  }, canAttempt);
   const bell = page.getByRole('button',{name:/^Notifications(?: \(\d+\))?$/});
   if (await bell.getAttribute('aria-expanded') !== 'true') await bell.click();
   await page.getByRole('button',{name:'Notifications Android', exact:true}).click();
@@ -299,6 +299,11 @@ test('the bell resumes registration after Android Settings without reloading', a
   await expect(dialog.getByText('Android : bloquées')).toBeVisible();
   expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
   await dialog.getByRole('button',{name:'Activer les notifications',exact:true}).click();
+  if (canAttempt) {
+    await expect.poll(() => page.evaluate(() => window.mockPrompts)).toBe(1);
+    expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
+    await dialog.getByRole('button',{name:'Ouvrir les réglages Android',exact:true}).click();
+  }
   await expect.poll(() => page.evaluate(() => window.mockSettingsOpens)).toBe(1);
   await page.evaluate(() => {
     window.mockPermission = 'granted';
@@ -307,5 +312,5 @@ test('the bell resumes registration after Android Settings without reloading', a
   await expect(dialog.getByText('Android : autorisées')).toBeVisible();
   await expect(dialog.getByText('Cet appareil est enregistré.')).toBeVisible();
   expect(saved).toMatchObject({user_id:fixtureUser,installation_source:'google_play',app_version:'10.5.419'});
-  expect(await page.evaluate(() => window.mockPrompts)).toBe(0);
+  expect(await page.evaluate(() => window.mockPrompts)).toBe(canAttempt ? 1 : 0);
 });

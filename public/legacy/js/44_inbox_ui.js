@@ -928,6 +928,8 @@
       const osStatus = settings.querySelector("[data-android-push-os]");
       const activate = settings.querySelector("[data-android-push-activate]");
       let busy = false;
+      let settingsFallback = false;
+      const defaultActivate = activate.textContent;
       settings.hidden = false;
 
       async function refresh({enable = false} = {}) {
@@ -941,9 +943,12 @@
           const permissionSnapshot = await adapter?.checkPermissions?.();
           let permission = permissionSnapshot?.receive;
           if (!active()) return;
-          if (enable && prefs.serverPush && (canPromptAndroid(permission) || permissionSnapshot?.canAttemptUnresolvedRequest === true)) {
+          if (permission === "granted") settingsFallback = false;
+          if (enable && prefs.serverPush && !settingsFallback
+            && (canPromptAndroid(permission) || permissionSnapshot?.canAttemptUnresolvedRequest === true)) {
             permission = (await adapter.requestPermissions())?.receive;
-          } else if (enable && prefs.serverPush && (permission === "denied" || !knownAndroidPermission(permission))) {
+            settingsFallback = permission !== "granted";
+          } else if (enable && prefs.serverPush && (settingsFallback || permission === "denied" || !knownAndroidPermission(permission))) {
             const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
             if (!bridge?.openNotificationSettings) throw new Error("android_settings_unavailable");
             status.textContent = t("Autorise les notifications dans les réglages Android, puis reviens ici.",
@@ -975,6 +980,7 @@
                 "Registration not confirmed. Try again with an Internet connection.","Registro no confirmado. Inténtalo de nuevo con conexión a Internet.")
             : enable && !granted ? t("L’autorisation n’a pas été accordée.","Permission wasn't granted.","No se concedió el permiso.")
             : "";
+          activate.textContent = settingsFallback ? t("Ouvrir les réglages Android", "Open Android settings", "Abrir ajustes de Android") : defaultActivate;
           activate.hidden = confirmed || !prefs.serverPush;
         } catch (_) {
           if (!active()) return;
