@@ -1,4 +1,4 @@
-const TB_SW_VERSION = "travelbudget-pwa-10.5.417";
+const TB_SW_VERSION = "travelbudget-pwa-10.5.418";
 const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r12-static`;
 const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r12-runtime`;
 
