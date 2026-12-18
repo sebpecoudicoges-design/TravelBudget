@@ -62,7 +62,7 @@ export function fixtureResponse(url, method = 'GET', headers = {}, tables = fixt
   return headers.accept?.includes('application/vnd.pgrst.object+json') ? (rows[0] || null) : rows;
 }
 
-export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables, time = fixtureTime, account = { id:fixtureUser, email:'startup@example.invalid' } } = {}) {
+export async function installConnectedFixture(page, localOrigin, { tables = fixtureTables, time = fixtureTime, signedIn = true, account = { id:fixtureUser, email:'startup@example.invalid' } } = {}) {
   const calls = [];
   const failures = [];
   // Shift calendar time only; keep native performance marks and real timers.
@@ -90,7 +90,7 @@ export async function installConnectedFixture(page, localOrigin, { tables = fixt
   await page.routeWebSocket('**/*', ws => { failures.push('Unexpected WebSocket request'); ws.close(); });
   const payload = { sub: account.id, aud: 'authenticated', role: 'authenticated', exp: 4070908800 };
   const token = [Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify(payload)).toString('base64url'), 'synthetic-signature'].join('.');
-  await page.addInitScript(({ token, account }) => {
+  if (signedIn) await page.addInitScript(({ token, account }) => {
     localStorage.setItem('sb-obznbrzarhvmlbprcfie-auth-token', JSON.stringify({ access_token: token, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_at: 4070908800, user: { ...account, aud: 'authenticated', role: 'authenticated' } }));
   }, { token, account });
   return { calls, failures };

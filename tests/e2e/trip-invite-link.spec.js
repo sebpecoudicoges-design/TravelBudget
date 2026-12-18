@@ -5,12 +5,10 @@ test.use({serviceWorkers:'block'});
 
 for (const signIn of [false, true]) test('Partage invitation opens from the landing URL, sign-in required: ' + signIn, async ({page,baseURL}) => {
   const tables = {...fixtureTables, transactions:fixtureTables.transactions.slice(0,3)};
-  await installConnectedFixture(page, baseURL, {tables});
-  const authKey = 'sb-obznbrzarhvmlbprcfie-auth-token';
+  await installConnectedFixture(page, baseURL, {tables,signedIn:!signIn});
   const user = {id:fixtureUser,email:'startup@example.invalid',aud:'authenticated',role:'authenticated'};
   const token = ['eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:4070908800})).toString('base64url'),'synthetic'].join('.');
   if (signIn) {
-    await page.addInitScript(key => { Object.defineProperty(Storage.prototype,'setItem',{value:(function(setItem){return function(k,v){if(k!==key || !window.__TB_BOOT_COMPLETED__) { if(k===key)return; } return setItem.call(this,k,v);};})(Storage.prototype.setItem)}); }, authKey);
     await page.route('**/auth/v1/token?grant_type=password', route=>route.fulfill({json:{access_token:token,refresh_token:'synthetic-refresh',token_type:'bearer',expires_at:4070908800,user}}));
   }
   await page.addInitScript(uid=>localStorage.setItem('travelbudget_guided_tour_done_v2_'+uid,'1'),fixtureUser);
