@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `42afaacb217b9bd8aa6bc63abcff80250520194c`
-> Empreinte du snapshot : `4b65b4b1cb6b60cd9029c92cf1a9dc6358353ef0d59d31d17338a44d23acf8d5`
-> Généré le : `2026-12-17T20:57:47.752Z`
+> Commit analysé : `8408227381449ec9f6ceccd76d88dbd4eada97e6`
+> Empreinte du snapshot : `6226b83efe3fca6b510f550098f152ef1e9579d72c91e030ee9ec7b28724f2f1`
+> Généré le : `2026-12-18T08:40:50.551Z`
 
 # Inventaire du projet TravelBudget
 
@@ -11,13 +11,13 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 
 | Élément | Valeur |
 |---|---:|
-| Version | `10.5.421` |
+| Version | `10.5.422` |
 | Écrans déclarés | 20 |
 | Scripts legacy référencés | 55 |
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 287 |
+| Fichiers de tests | 288 |
 | Migrations Supabase | 200 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -749,6 +749,7 @@ Modules :
 - `tests/ui/transactionModalContract.test.js`
 - `tests/ui/transactionsViewContract.test.js`
 - `tests/ui/tripDomainContract.test.js`
+- `tests/ui/tripInviteLink.test.js`
 - `tests/ui/tripModalContract.test.js`
 - `tests/ui/versionSyncContract.test.js`
 - `tests/ui/visualSystemContract.test.js`

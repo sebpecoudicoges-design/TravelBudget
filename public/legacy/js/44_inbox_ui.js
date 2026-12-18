@@ -932,31 +932,68 @@
       const defaultActivate = activate.textContent;
       settings.hidden = false;
 
+      const settingsLabel = t("Ouvrir les réglages Android", "Open Android settings", "Abrir ajustes de Android");
+      const manualSettings = () => t("Réglages Android → Applications → What's Left → Notifications.",
+        "Android Settings → Apps → What's Left → Notifications.",
+        "Ajustes de Android → Aplicaciones → What's Left → Notificaciones.");
+      function offerSettings() {
+        settingsFallback = true;
+        activate.textContent = settingsLabel;
+        status.textContent = manualSettings();
+      }
+      async function openSettings() {
+        const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
+        status.textContent = manualSettings();
+        if (!bridge?.openNotificationSettings) return;
+        androidSettingsIntentUid = actor;
+        try {
+          await bridge.openNotificationSettings();
+        } catch (_) {
+          if (androidSettingsIntentUid === actor) androidSettingsIntentUid = null;
+        }
+      }
       async function refresh({enable = false} = {}) {
         if (busy || !active()) return;
         busy = activate.disabled = true;
-        if (enable) status.textContent = t("Vérification…","Checking…","Comprobando…");
+        if (enable) status.textContent = t("Vérification.","Checking.","Comprobando.");
         try {
           let prefs = getNotificationPrefs();
-          const adapter = (await androidPushAdapter()).permissionAdapter;
-          if (!active()) return;
-          const permissionSnapshot = await adapter?.checkPermissions?.();
-          let permission = permissionSnapshot?.receive;
+          if (enable && prefs.serverPush && settingsFallback) {
+            await openSettings();
+            return;
+          }
+          let permissionSnapshot, adapter, permission;
+          try {
+            adapter = (await androidPushAdapter()).permissionAdapter;
+            if (!active()) return;
+            permissionSnapshot = await adapter?.checkPermissions?.();
+            permission = permissionSnapshot?.receive;
+          } catch (_) {
+            if (!active()) return;
+            osStatus.textContent = t("Android : état indisponible", "Android: status unavailable", "Android: estado no disponible");
+            if (prefs.serverPush) offerSettings();
+            else activate.hidden = true;
+            return;
+          }
           if (!active()) return;
           if (permission === "granted") settingsFallback = false;
-          if (enable && prefs.serverPush && !settingsFallback
+          if (enable && prefs.serverPush
             && (canPromptAndroid(permission) || permissionSnapshot?.canAttemptUnresolvedRequest === true)) {
-            permission = (await adapter.requestPermissions())?.receive;
+            try {
+              permission = (await adapter.requestPermissions())?.receive;
+              if (!active()) return;
+            } catch (_) {
+              if (active()) offerSettings();
+              return;
+            }
             settingsFallback = permission !== "granted";
-          } else if (enable && prefs.serverPush && (settingsFallback || permission === "denied" || !knownAndroidPermission(permission))) {
-            const bridge = window.Capacitor?.Plugins?.TravelBudgetDistribution;
-            if (!bridge?.openNotificationSettings) throw new Error("android_settings_unavailable");
-            status.textContent = t("Autorise les notifications dans les réglages Android, puis reviens ici.",
-              "Allow notifications in Android settings, then return here.", "Autoriza las notificaciones en los ajustes de Android y vuelve aquí.");
-            androidSettingsIntentUid = actor;
-            try { await bridge.openNotificationSettings(); }
-            catch (error) { if (androidSettingsIntentUid === actor) androidSettingsIntentUid = null; throw error; }
-            return;
+          } else if (prefs.serverPush && (permission === "denied" || !knownAndroidPermission(permission))
+            && permissionSnapshot?.canAttemptUnresolvedRequest !== true) {
+            settingsFallback = true;
+            if (enable) {
+              offerSettings();
+              return;
+            }
           }
           if (!active()) return;
           const granted = permission === "granted";
@@ -979,15 +1016,12 @@
             : granted && prefs.announcementAndroid ? t("Enregistrement non confirmé. Réessaie avec une connexion Internet.",
                 "Registration not confirmed. Try again with an Internet connection.","Registro no confirmado. Inténtalo de nuevo con conexión a Internet.")
             : enable && !granted ? t("L’autorisation n’a pas été accordée.","Permission wasn't granted.","No se concedió el permiso.")
-            : "";
-          activate.textContent = settingsFallback ? t("Ouvrir les réglages Android", "Open Android settings", "Abrir ajustes de Android") : defaultActivate;
+            : settingsFallback ? manualSettings() : "";
+          activate.textContent = settingsFallback ? settingsLabel : defaultActivate;
           activate.hidden = confirmed || !prefs.serverPush;
         } catch (_) {
           if (!active()) return;
-          status.textContent = enable ? t("Activation non confirmée. Réessaie, ou ouvre Réglages Android → Applications → What’s Left → Notifications.",
-            "Activation not confirmed. Try again, or open Android Settings → Apps → What’s Left → Notifications.",
-            "Activación no confirmada. Inténtalo de nuevo o abre Ajustes → Aplicaciones → What’s Left → Notificaciones.")
-            : t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
+          status.textContent = t("Enregistrement non confirmé.","Registration not confirmed.","Registro no confirmado.");
         } finally {
           busy = activate.disabled = false;
         }

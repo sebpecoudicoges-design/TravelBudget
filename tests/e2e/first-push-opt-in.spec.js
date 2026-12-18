@@ -258,10 +258,10 @@ test('an empty Notifications bell has Android settings without opening À traite
   const dialog = page.getByRole('dialog',{name:'Notifications Android'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
-  await expect(dialog.getByRole('button',{name:'Activer les notifications',exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Ouvrir les réglages Android',exact:true})).toBeVisible();
 });
 
-for (const canAttempt of [false, true]) test('the bell resumes registration after Android Settings without reloading, native attempt ' + canAttempt, async ({page, baseURL}) => {
+for (const [canAttempt, throws] of [[false,false],[true,false],[true,true]]) test('the bell resumes registration after Android Settings without reloading, native attempt ' + canAttempt + ", bridge error " + throws, async ({page, baseURL}) => {
   await installConnectedFixture(page, baseURL);
   await page.routeWebSocket(url => url.origin === baseURL.replace('http','ws'), ws => ws.connectToServer());
   await page.addInitScript(user => {
@@ -277,33 +277,34 @@ for (const canAttempt of [false, true]) test('the bell resumes registration afte
   });
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => window.__TB_BOOT_COMPLETED__ === true)).toBe(true);
-  await page.evaluate(async canAttempt => {
+  await page.evaluate(async ({canAttempt,throws}) => {
     window.mockPermission = 'denied';
     window.mockSettingsOpens = 0;
     window.mockPrompts = 0;
     window.Capacitor = {getPlatform:()=> 'android', isNativePlatform:()=>true, Plugins:{TravelBudgetDistribution:{
       inspect:async ()=>({source:'google_play',versionName:'10.5.419'}),
       pushPermission:async ()=>({receive:window.mockPermission,canAttemptUnresolvedRequest:canAttempt}),
-      requestPushPermission:async ()=>{window.mockPrompts++; return {receive:window.mockPermission};},
+      requestPushPermission:async ()=>{window.mockPrompts++; if (throws) throw new Error('permission request failed'); return {receive:window.mockPermission};},
       openNotificationSettings:async ()=>{window.mockSettingsOpens++;},
       preparePushAccount:async ()=>{},
       scopedPushToken:async ()=>({value:'synthetic-bell-return-test'}),
     }}};
     await window.tbLoadLegacyDomain('inbox');
     await window.tbSaveNotificationPrefs({ ...window.tbGetNotificationPrefs(),serverPush:true,announcementAndroid:false },window.sbUser.id);
-  }, canAttempt);
+  }, {canAttempt,throws});
   const bell = page.getByRole('button',{name:/^Notifications(?: \(\d+\))?$/});
   if (await bell.getAttribute('aria-expanded') !== 'true') await bell.click();
   await page.getByRole('button',{name:'Notifications Android', exact:true}).click();
   const dialog = page.getByRole('dialog',{name:'Notifications Android'});
   await expect(dialog.getByText('Android : bloquées')).toBeVisible();
   expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
-  await dialog.getByRole('button',{name:'Activer les notifications',exact:true}).click();
   if (canAttempt) {
+    await dialog.getByRole('button',{name:'Activer les notifications',exact:true}).click();
     await expect.poll(() => page.evaluate(() => window.mockPrompts)).toBe(1);
     expect(await page.evaluate(() => window.mockSettingsOpens)).toBe(0);
-    await dialog.getByRole('button',{name:'Ouvrir les réglages Android',exact:true}).click();
+    expect(saved).toBeUndefined();
   }
+  await dialog.getByRole('button',{name:'Ouvrir les réglages Android',exact:true}).click();
   await expect.poll(() => page.evaluate(() => window.mockSettingsOpens)).toBe(1);
   await page.evaluate(() => {
     window.mockPermission = 'granted';

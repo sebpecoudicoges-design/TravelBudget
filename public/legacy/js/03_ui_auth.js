@@ -31,14 +31,16 @@ async function tbMobileAuthRedirectUrl() {
   return `${info.id}://auth-callback`;
 }
 
+const TB_PUBLIC_WEB_ORIGIN = "https://stunning-dieffenbachia-2b2ed0.netlify.app";
+
 function tbAuthWebRedirectUrl() {
   try {
     const origin = window.location.origin && window.location.origin !== "null"
       ? window.location.origin
-      : "https://stunning-dieffenbachia-2b2ed0.netlify.app";
+      : TB_PUBLIC_WEB_ORIGIN;
     return `${origin}${window.location.pathname || "/"}`;
   } catch (_) {
-    return "https://stunning-dieffenbachia-2b2ed0.netlify.app/";
+    return TB_PUBLIC_WEB_ORIGIN + "/";
   }
 }
 

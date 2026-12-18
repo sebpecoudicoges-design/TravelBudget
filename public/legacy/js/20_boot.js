@@ -161,6 +161,12 @@ async function tbHydrateDashboardAfterInitialData() {
 }
 window.tbHydrateDashboardAfterInitialData = tbHydrateDashboardAfterInitialData;
 
+function tbOpenTripInviteAfterAuth() {
+  if (!window.sbUser?.id || !/^#trip&invite=[^&]+$/.test(window.location.hash || "")) return false;
+  showView("trip");
+  return window.activeView === "trip";
+}
+
 window.onload = async function () {
   try { if (window.tbApplyI18nDom) tbApplyI18nDom(); } catch (_) {}
 
@@ -254,7 +260,7 @@ window.onload = async function () {
         await refreshFromServer({ force: false });
         try { if (window.tbRefreshTripInviteNotifications) void window.tbRefreshTripInviteNotifications(); else void window.tbRefreshTripPilotNotices(); } catch (_) {}
         safeShowAuth(false);
-        void window.tbMaybeOpenFirstSteps?.(nextUid);
+        if (!tbOpenTripInviteAfterAuth()) void window.tbMaybeOpenFirstSteps?.(nextUid);
       } catch (e) {
         console.warn('[Boot] auth change refresh failed:', e?.message || e);
       } finally {
@@ -410,7 +416,7 @@ window.onload = async function () {
         history.replaceState(history.state, "", url);
         window.showView?.("settings");
         if (next === "configuration") void window.tbOpenGuidedAccountSetup?.();
-      } else if (document.getElementById("view-dashboard") && window.activeView === "dashboard") {
+      } else if (!tbOpenTripInviteAfterAuth() && document.getElementById("view-dashboard") && window.activeView === "dashboard") {
         void window.tbMaybeOpenFirstSteps?.(window.sbUser?.id);
       }
     } catch (_) {}

@@ -29,8 +29,8 @@
   }
 
   function _tripInviteUrl(token) {
-    const base = window.location.origin + window.location.pathname;
-    return base + "#trip&invite=" + encodeURIComponent(token);
+    // Invitation recipients may not be on the sender’s device or origin.
+    return TB_PUBLIC_WEB_ORIGIN + "/#trip&invite=" + encodeURIComponent(token);
   }
 
   async function _createInviteForExistingMember(memberId, email) {
