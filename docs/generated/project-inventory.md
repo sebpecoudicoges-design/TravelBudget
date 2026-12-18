@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `8408227381449ec9f6ceccd76d88dbd4eada97e6`
-> Empreinte du snapshot : `6226b83efe3fca6b510f550098f152ef1e9579d72c91e030ee9ec7b28724f2f1`
-> Généré le : `2026-12-18T08:40:50.551Z`
+> Commit analysé : `a1df5ef8a4ce743e2f4f87010b3f1e57abedd93f`
+> Empreinte du snapshot : `cc629ccbefba11589cf6066332091b63ae686a2316c7411027ae6c96f97aea67`
+> Généré le : `2026-12-18T08:45:41.697Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 288 |
+| Fichiers de tests | 289 |
 | Migrations Supabase | 200 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -456,6 +456,7 @@ Modules :
 - `tests/e2e/transaction-ledger-performance.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
+- `tests/e2e/trip-invite-link.spec.js`
 - `tests/e2e/trip-localization.spec.js`
 - `tests/e2e/trip-payer-two-accounts.spec.js`
 - `tests/e2e/trip-settlement-forecast.spec.js`
@@ -593,6 +594,7 @@ Modules :
 - `tests/e2e/transaction-ledger-performance.spec.js`
 - `tests/e2e/trip-analysis.spec.js`
 - `tests/e2e/trip-expense-entry.spec.js`
+- `tests/e2e/trip-invite-link.spec.js`
 - `tests/e2e/trip-localization.spec.js`
 - `tests/e2e/trip-payer-two-accounts.spec.js`
 - `tests/e2e/trip-settlement-forecast.spec.js`
