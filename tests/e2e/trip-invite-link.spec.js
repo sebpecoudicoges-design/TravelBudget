@@ -9,7 +9,7 @@ for (const signIn of [false, true]) test('Partage invitation opens from the land
   const user = {id:fixtureUser,email:'startup@example.invalid',aud:'authenticated',role:'authenticated'};
   const token = ['eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:4070908800})).toString('base64url'),'synthetic'].join('.');
   if (signIn) {
-    await page.route('**/auth/v1/token?grant_type=password', route=>route.fulfill({json:{access_token:token,refresh_token:'synthetic-refresh',token_type:'bearer',expires_at:4070908800,user}}));
+    await page.route(url=>url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='password', route=>route.fulfill({json:{access_token:token,refresh_token:'synthetic-refresh',token_type:'bearer',expires_in:3600,expires_at:4070908800,user}}));
   }
   await page.addInitScript(uid=>localStorage.setItem('travelbudget_guided_tour_done_v2_'+uid,'1'),fixtureUser);
   let accepted;
@@ -22,7 +22,10 @@ for (const signIn of [false, true]) test('Partage invitation opens from the land
   if (signIn) {
     await expect.poll(()=>page.evaluate(()=>window.__TB_BOOT_COMPLETED__)).toBe(true);
     expect(accepted).toBeUndefined();
-    await page.evaluate(async ()=>{ await sb.auth.signInWithPassword({email:'startup@example.invalid',password:'synthetic-only'}); });
+    await page.getByRole('textbox',{name:'Email',exact:true}).fill('startup@example.invalid');
+    await page.getByRole('textbox',{name:'Mot de passe',exact:true}).fill('synthetic-only');
+    await page.getByRole('button',{name:'Se connecter',exact:true}).click();
+    await expect.poll(()=>page.evaluate(()=>window.sbUser?.id)).toBe(fixtureUser);
   }
   await expect.poll(()=>accepted).toEqual({p_token:'synthetic&value'});
   await expect(page).toHaveURL(/#trip$/);
