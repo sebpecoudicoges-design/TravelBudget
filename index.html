@@ -4137,6 +4137,8 @@
           <h2>Compte</h2>
           <button class="btn" type="button" data-t="settings.account.guided_setup" onclick="window.tbOpenGuidedAccountSetup?.()">Relancer le paramétrage guidé</button>
           <div id="tb-account-box"></div>
+          <div id="tb-mcp-connection-settings" hidden><h3>ChatGPT</h3><p id="tb-mcp-connection-status" role="status" aria-live="polite">Vérification de la connexion…</p><p class="muted" id="tb-mcp-connection-help">L’intégration est en cours de validation.</p><div id="tb-mcp-connection-actions" class="row" hidden><a class="btn primary" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">Connecter ChatGPT</a><a class="btn" id="tb-mcp-manage-access" href="/connect-chatgpt.html" target="_blank" rel="noopener noreferrer">Gérer mes accès</a></div></div>
+          <script defer src="/mcp-connection-settings.js"></script>
         </div>
 
         <div class="card tb-settings-card tb-settings-card--palette" hidden inert>
