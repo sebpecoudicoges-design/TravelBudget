@@ -22,12 +22,15 @@
       const grants=await response.json();
       const current=await client.auth.getSession();
       if(pass!==generation||current.data.session?.user.id!==data.session.user.id)return;
-      const write=grants.some(g=>g.client_id==='whatsleft-chatgpt'&&g.scope==='finance:read finance:write'&&new Date(g.expires_at)>new Date());
+      const fresh=g=>new Date(g.expires_at)>new Date();
+      const publicWrite=grants.some(g=>g.client_id==='whatsleft-chatgpt'&&g.resource==='https://stunning-dieffenbachia-2b2ed0.netlify.app/chatgpt/mcp'&&g.scope==='finance:read finance:write'&&fresh(g));
+      const publicRead=grants.some(g=>g.client_id==='whatsleft-chatgpt'&&g.resource==='https://stunning-dieffenbachia-2b2ed0.netlify.app/chatgpt/mcp'&&g.scope==='finance:read'&&fresh(g));
+      const write=grants.some(g=>g.client_id==='whatsleft-chatgpt'&&g.resource==='https://mcp-pilote--stunning-dieffenbachia-2b2ed0.netlify.app/mcp'&&g.scope==='finance:read finance:write'&&fresh(g));
       const read=grants.some(g=>g.client_id==='travelbudget-chatgpt'&&g.scope==='finance:read'&&new Date(g.expires_at)>new Date());
-      if(write||read){
-        status.textContent=write?'Connecté à ChatGPT · Lecture et écriture (pilote)':'Connecté à ChatGPT · Lecture seule';
+      if(publicWrite||publicRead||write||read){
+        status.textContent=publicWrite?'Connecté à ChatGPT · Lecture et écriture':publicRead?'Connecté à ChatGPT · Lecture seule':write?'Connecté à ChatGPT · Lecture et écriture (pilote)':'Connecté à ChatGPT · Lecture seule';
         help.textContent='Tu peux consulter ou révoquer tes accès à tout moment.';
-        manage.href=write?'https://mcp-pilote--stunning-dieffenbachia-2b2ed0.netlify.app/connect-chatgpt.html':'/connect-chatgpt.html';
+        manage.href=publicWrite||publicRead?'/connect-chatgpt-public.html':write?'https://mcp-pilote--stunning-dieffenbachia-2b2ed0.netlify.app/connect-chatgpt.html':'/connect-chatgpt.html';
         actions.hidden=false;
       } else {
         status.textContent='Non connecté à ChatGPT';

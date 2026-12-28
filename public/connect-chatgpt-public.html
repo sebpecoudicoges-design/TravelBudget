@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+  <title>Connecter ChatGPT — What’s Left</title>
+  <link rel="stylesheet" href="/connect-chatgpt-public.css">
+  <script defer src="/vendor/supabase-2.110.6.js"></script>
+  <script defer src="/connect-chatgpt-public.js"></script>
+</head>
+<body>
+  <main class="tb-connect">
+    <header><a href="/">What’s Left</a><button id="theme-toggle" type="button" aria-label="Changer de thème">Clair / sombre</button></header>
+    <section class="tb-connect-card">
+      <p id="connection-mode" class="tb-connect-tag">Connexion personnelle · Lecture seule</p>
+      <h1>Connecter ChatGPT à ton budget</h1>
+      <p>Tu choisis de partager les données de ton compte What's Left avec ton propre ChatGPT. L’accès concerne uniquement le compte que tu choisis et les autorisations que tu accordes.</p>
+      <p id="account" class="tb-connect-account">Vérification du compte…</p>
+      <div id="login" hidden>
+        <div id="legacy-login"><p>Connecte-toi à What's Left, puis reviens sur cette page.</p><a href="/" target="_blank" rel="noopener">Ouvrir What's Left</a><button id="refresh-session" type="button">Actualiser ma connexion</button></div>
+        <form id="pilot-login" class="tb-connect-login" hidden>
+          <h2>Connecte-toi à What's Left</h2>
+          <p>Identifie-toi ici avec ton compte What's Left. Cette session de connexion est distincte de celle de l'application.</p>
+          <label for="pilot-email">Adresse e-mail</label><input id="pilot-email" type="email" autocomplete="username" required>
+          <label for="pilot-password">Mot de passe</label><input id="pilot-password" type="password" autocomplete="current-password" required>
+          <button id="pilot-signin" class="tb-connect-primary" type="submit">Se connecter</button>
+          <button id="pilot-google" type="button"><span class="tb-google-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06L5.84 9.9c.87-2.6 3.3-4.52 6.16-4.52z"/></svg></span><span>Continuer avec Google</span></button>
+          <p id="pilot-login-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="tb-connect-scope">
+        <h2>Données que ChatGPT pourra lire</h2>
+        <ul><li>Wallets et soldes, dans leur devise.</li><li id="transaction-scope">Transactions personnelles et leurs libellés.</li><li>Budgets configurés par période.</li><li id="private-trips-scope">Voyages et groupes Trip dont tu es propriétaire.</li></ul>
+        <p><span id="readonly-notice">Aucune modification de transaction ni de solde.</span> <span id="private-extra-scope">Les analyses détaillées, Sport, Nutrition et les documents nécessitent une activation distincte ci-dessous.</span></p>
+        <p>Les réponses contiennent des données financières personnelles qui seront transmises à ChatGPT. Tu peux retirer cet accès à tout moment ci-dessous.</p>
+      </div>
+      <div id="write-scope" class="tb-connect-scope" hidden><h2>Autoriser les écritures directes</h2><p>ChatGPT pourra préparer puis, après ta confirmation personnelle sur une page sécurisée What’s Left, créer, modifier et supprimer des transactions personnelles, des wallets et des abonnements, créer des budgets et des périodes, et modifier des budgets. Ces écritures peuvent modifier immédiatement tes soldes et budgets. Les suppressions sont définitives ; les wallets liés et les transactions verrouillées restent protégés. Effacer un abonnement conserve les transactions payées. Aucun paiement bancaire réel, aucun transfert.</p><p>Ne partage pas de numéro de carte, coordonnées bancaires, secrets, données de santé ou informations personnelles de tiers inutiles.</p></div>
+      <div id="consent" hidden><p>En cliquant sur « Autoriser la lecture », tu autorises cet accès pour 30 jours maximum, renouvelable par une nouvelle autorisation.</p><div class="tb-connect-actions"><button id="approve" class="tb-connect-primary" type="button" disabled>Autoriser la lecture</button><button id="deny" type="button">Refuser</button></div></div>
+      <p id="status" role="status" aria-live="polite">Chargement…</p>
+    </section>
+    <section class="tb-connect-card" aria-labelledby="connections-title"><h2 id="connections-title">Mes accès ChatGPT</h2><p>Révoquer un accès arrête les prochaines lectures et écritures. Les informations déjà transmises restent dans ton historique ChatGPT.</p><p id="pilot-install" hidden><a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">Ajouter le plugin dans ChatGPT</a></p><div id="connections">Connecte-toi pour consulter tes accès.</div></section>
+    <section id="sharing-panel" class="tb-connect-card" aria-labelledby="sharing-title" hidden>
+      <h2 id="sharing-title">Choisir les données supplémentaires</h2>
+      <p>Ces choix s'appliquent à tes accès ChatGPT actifs et futurs. Aucune écriture sur tes finances n'est autorisée.</p>
+      <label class="tb-connect-choice"><input id="finance-sharing" type="checkbox"><span>Partager les analyses budgétaires et projections, les dépenses et remboursements des groupes Trip dont je suis propriétaire, la comptabilité et le patrimoine.</span></label>
+      <label class="tb-connect-choice"><input id="accounting-sharing" type="checkbox"><span>Synchroniser aussi mes réglages comptables enregistrés sur cet appareil. À refaire après une modification de ces réglages.</span></label>
+      <p id="settings-sync-state"></p>
+      <label class="tb-connect-choice"><input id="sport-sharing" type="checkbox"><span>Partager Sport : séances, séries, programmes et performances, y compris poids corporel, fatigue, douleur et notes enregistrées.</span></label>
+      <label class="tb-connect-choice"><input id="nutrition-sharing" type="checkbox"><span>Partager Nutrition : repas, nutriments, eau, sommeil, recettes et préparations enregistrés.</span></label>
+      <h3>Documents autorisés</h3>
+      <label class="tb-connect-choice"><input id="all-documents-sharing" type="checkbox"><span>Autoriser tous mes documents, sans limite de nombre, y compris les futurs ajouts et les documents modifiés. Leur contenu pourra être transmis à ChatGPT.</span></label>
+      <p>Sans cette autorisation globale, seuls les documents cochés sont accessibles (jusqu’à 100 sélections individuelles). Lecture des fichiers texte, PDF, PNG, JPEG et WebP jusqu'à 2 Mio. En sélection individuelle, un document modifié doit être sélectionné à nouveau. Retirer une sélection bloque les prochaines lectures, sans effacer ce qui a déjà été transmis à ChatGPT.</p>
+      <div id="sharing-documents" class="tb-connect-documents"></div>
+      <button id="clear-shared-documents" type="button">Ne partager aucun document</button>
+      <button id="save-sharing" class="tb-connect-primary" type="button">Enregistrer mes choix de partage</button>
+      <p id="sharing-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

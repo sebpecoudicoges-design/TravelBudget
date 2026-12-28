@@ -1,6 +1,6 @@
 const TB_SW_VERSION = "travelbudget-pwa-10.5.422";
-const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r12-static`;
-const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r12-runtime`;
+const TB_STATIC_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r13-static`;
+const TB_RUNTIME_CACHE = `${TB_SW_VERSION}-web-portfolio-liquidation-r13-runtime`;
 
 const APP_SHELL = [
   "/",
@@ -36,7 +36,7 @@ self.addEventListener("activate", (event) => {
 function isPrivateRequest(request) {
   const path = new URL(request.url).pathname;
   return request.headers.has('Authorization') || request.cache === 'no-store' ||
-    /^\/(?:mcp(?:\/|$)|mcp-auth(?:\/|$)|\.well-known\/oauth-|connect-chatgpt\.)/.test(path);
+    /^\/(?:mcp(?:\/|$)|mcp-auth(?:\/|$)|\.well-known\/oauth-|connect-chatgpt(?:-public|-confirm)?\.|chatgpt\/)/.test(path);
 }
 
 function shouldCache(request) {
