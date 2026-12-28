@@ -4,7 +4,7 @@
   const status = message => { byId('status').textContent = message; };
   document.body.classList.toggle('theme-dark', matchMedia('(prefers-color-scheme: dark)').matches);
   byId('theme-toggle').addEventListener('click',()=>document.body.classList.toggle('theme-dark'));
-  let sb, request, displayedUser, busy = false, pilotLogin=false, signingIn=false, callbackUrl='https://chatgpt.com/connector_platform_oauth_redirect';
+  let sb, request, displayedUser, busy = false, pilotLogin=false, signingIn=false, callbackUrls=[];
   let sharingUser=null, selectedDocuments=new Set(), savingSharing=false;
   let pilotConfig;
   const googlePendingKey='whatsleft-mcp-public-google-flow';
@@ -123,7 +123,7 @@
       const result = await call('/authorize',{method:'POST',data:{...request,approved},authenticated:approved});
       const target = new URL(result.redirect_uri);
       // Additional browser guard; the server enforces the exact registered callback.
-      if(target.origin!=='https://chatgpt.com'||target.origin+target.pathname!==callbackUrl) throw new Error('Adresse de retour refusée.');
+      if(target.origin!=='https://chatgpt.com'||target.origin+target.pathname!==request.redirect_uri||!callbackUrls.includes(request.redirect_uri)) throw new Error('Adresse de retour refusée.');
       location.replace(target.href);
     } catch (error) { status(error.message); busy=false; byId('deny').disabled=false; byId('approve').disabled=!(await session()); }
   }
@@ -167,7 +167,7 @@
     const config = await call('/config');
     const project=new URL(config.supabaseUrl);
     if(project.protocol!=='https:'||project.origin!==config.supabaseUrl||!project.hostname.endsWith('.supabase.co')||(legacyPage&&project.origin!=='https://obznbrzarhvmlbprcfie.supabase.co'))throw new Error('Configuration de connexion invalide.');
-    if(config.callbackUrl){const callback=new URL(config.callbackUrl);if(callback.origin!=='https://chatgpt.com'||callback.search||callback.hash)throw new Error('Adresse de retour invalide.');callbackUrl=callback.origin+callback.pathname;}
+    callbackUrls=(Array.isArray(config.callbackUrls)?config.callbackUrls:[config.callbackUrl]).map(value=>{const callback=new URL(value);if(callback.origin!=='https://chatgpt.com'||callback.search||callback.hash||callback.username||callback.password)throw new Error('Adresse de retour invalide.');return callback.origin+callback.pathname;});
     if(config.mode!=='public'||config.clientId!=='whatsleft-chatgpt'||config.resource!=='https://stunning-dieffenbachia-2b2ed0.netlify.app/chatgpt/mcp'||config.issuer!=='https://stunning-dieffenbachia-2b2ed0.netlify.app/chatgpt/auth')throw new Error('Configuration publique non reconnue.');
     pilotLogin=true;
     if(pilotLogin && project.origin!=='https://obznbrzarhvmlbprcfie.supabase.co')throw new Error('Projet What\'s Left non reconnu.');
