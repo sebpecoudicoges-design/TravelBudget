@@ -1,7 +1,7 @@
 > Fichier généré automatiquement. Ne pas modifier manuellement.
-> Commit analysé : `f7d0fb3db8a9694daa84607fb059b48ffe56e61c`
-> Empreinte du snapshot : `fd41ac6116c3962b1d88f5d0a0c064153f7f136fa717205bf5c6290ebe1acbeb`
-> Généré le : `2026-12-18T08:50:59.655Z`
+> Commit analysé : `ba64b3ecdbcdbb12bb607e6d28d47c6e58b19eab`
+> Empreinte du snapshot : `93eed015babc609aa0b7d1c8b04011528e9b32eefb4428f607509fef31a17633`
+> Généré le : `2026-12-28T09:18:24.790Z`
 
 # Inventaire du projet TravelBudget
 
@@ -17,7 +17,7 @@ Cet inventaire décrit uniquement des éléments détectables dans le dépôt. I
 | Modules core | 29 |
 | Modules data | 14 |
 | Modules features | 80 |
-| Fichiers de tests | 289 |
+| Fichiers de tests | 290 |
 | Migrations Supabase | 200 |
 | Fonctions Edge | 15 |
 | Projet Android présent | Oui |
@@ -435,6 +435,7 @@ Modules :
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mcp-public-settings.spec.js`
 - `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-419-corrections.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
@@ -573,6 +574,7 @@ Modules :
 - `tests/e2e/local-vendors.spec.js`
 - `tests/e2e/localization-finance.spec.js`
 - `tests/e2e/mcp-consent.spec.js`
+- `tests/e2e/mcp-public-settings.spec.js`
 - `tests/e2e/member-plus.spec.js`
 - `tests/e2e/mobile-419-corrections.spec.js`
 - `tests/e2e/mobile-quick-transaction.spec.js`
