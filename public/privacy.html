@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head>
+
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
@@ -195,7 +196,7 @@
 <body>
   <header>
     <div class="shell nav">
-      <a class="brand" href="/projet.html">
+      <a class='brand' href='/projet'>
         <img class="brand-mark" src="/pwa-icon.svg" width="38" height="38" alt="" />
         <span>What’s Left</span>
       </a>
@@ -204,7 +205,7 @@
           <button class="lang-btn active" type="button" data-lang="fr">FR</button>
           <button class="lang-btn" type="button" data-lang="en">EN</button>
         </div>
-        <a class="back" href="/projet.html">← <span data-label-fr="Retour au projet" data-label-en="Back to project">Retour au projet</span></a>
+        <a class='back' href='/projet'>← <span data-label-fr="Retour au projet" data-label-en="Back to project">Retour au projet</span></a>
       </div>
     </div>
   </header>
@@ -215,7 +216,7 @@
         <span class="eyebrow">Confidentialité & contrôle</span>
         <h1>Vos données restent les vôtres.</h1>
         <p>Cette politique explique quelles données What’s Left (anciennement TravelBudget, aussi appelé BudgetPacker) traite, pourquoi elles sont nécessaires et comment demander leur suppression.</p>
-        <div class="meta"><span>Version 1.3</span><span>Dernière mise à jour : 16 décembre 2026</span><span>Google Play : fr.pecloud.travelbudget</span><span>APK hors Play : com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.4</span><span>Dernière mise à jour : 28 décembre 2026</span><span>Google Play : fr.pecloud.travelbudget</span><span>APK hors Play : com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Sommaire">
@@ -231,7 +232,7 @@
         <div class="content">
           <section class="card" id="fr-responsable">
             <h2>1. Responsable et périmètre</h2>
-            <p>La présente politique s’applique à l’application Android et web <strong>What’s Left (TravelBudget / BudgetPacker)</strong>, éditée par le même développeur. Pour toute question relative à la confidentialité, écrivez à <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com">seb.pecoud.icoges@gmail.com</a>.</p>
+            <p>La présente politique s’applique à l’application Android et web <strong>What’s Left (TravelBudget / BudgetPacker)</strong>, éditée par Sébastien PECOUD-BOUVET. Pour toute question relative à la confidentialité, écrivez à <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com">seb.pecoud.icoges@gmail.com</a>.</p>
             <p>What’s Left est un outil personnel de pilotage budgétaire, de voyage, de documents, de patrimoine, de sport, de nutrition, de sommeil et de travail. Il ne fournit ni conseil financier réglementé ni diagnostic médical.</p>
           </section>
 
@@ -273,7 +274,7 @@
               <li><strong>Twilio / WhatsApp</strong> : réception de messages et pièces jointes uniquement si vous utilisez cette intégration.</li>
               <li><strong>Netlify</strong> : hébergement web, demandes d’accès au test Alpha et formulaire de support.</li>
               <li><strong>OpenAI</strong> : si l’aide IA est disponible pour votre compte et que vous lui envoyez une question, le texte de la question, la langue et le module sont transmis à OpenAI pour répondre. L’aide ne transmet pas automatiquement vos soldes ni vos transactions. Évitez d’inclure des données personnelles dans votre question.</li>
-              <li><strong>Connecteur ChatGPT</strong> : si vous le connectez et l’autorisez, ChatGPT peut consulter les données de What’s Left couvertes par l’autorisation, par exemple vos wallets, transactions, budgets et voyages. Cette connexion n’est pas requise pour utiliser What’s Left.</li>
+              <li><strong>Connecteur ChatGPT</strong> : cette connexion facultative associe votre compte What’s Left à ChatGPT après votre autorisation. Le connecteur public permet de consulter les soldes de vos portefeuilles, montants, dates et catégories d’écritures, budgets et périodes configurés, catégories et règles d’échéances récurrentes, dans le périmètre du compte que vous avez connecté. Les noms et libellés nécessaires à une opération peuvent être traités et transmis à OpenAI. Le connecteur public n’expose pas les documents ni les données de santé. Si vous autorisez aussi l’accès en écriture, vous pouvez créer, modifier ou supprimer les écritures, portefeuilles et règles d’échéances pris en charge, créer ou modifier des budgets et créer des périodes. Une action d’écriture requiert un aperçu et un lien à durée limitée transmis par ChatGPT vers une page sécurisée What’s Left. Votre session What’s Left doit être vérifiée pour le compte concerné, et vous confirmez sur cette page avant exécution. Le connecteur ne peut pas exécuter une écriture sur la seule base d’un message de confirmation dans ChatGPT ; il peut ensuite consulter le reçu de l’action. Aucun paiement, virement bancaire, achat ni souscription ou résiliation auprès d’un fournisseur n’est effectué. Les identifiants bancaires, numéros complets de carte, mots de passe et codes d’authentification ne doivent jamais être transmis dans une demande. L’authentification de What’s Left est effectuée sur son propre service d’authentification ou, si vous le choisissez, par Google ; votre mot de passe n’est pas communiqué au connecteur ChatGPT. Une éventuelle connexion historique distincte en lecture seule reste régie par ses autorisations propres. Vous pouvez révoquer un accès dans les réglages What’s Left. La révocation empêche les nouveaux accès liés à cette autorisation, mais ne supprime pas les informations déjà enregistrées par OpenAI dans votre historique ChatGPT. Consultez les paramètres de confidentialité et de données de ChatGPT pour gérer cet historique.</li>
               <li><strong>Frankfurter / Banque centrale européenne</strong> : taux de change publics ; aucune donnée de compte n’est volontairement envoyée avec une requête de taux.</li>
             </ul>
             <p>Des données de voyage peuvent être visibles par les membres du groupe concerné selon les fonctions de partage utilisées. Les prestataires peuvent traiter des données dans d’autres pays conformément à leurs conditions et aux garanties applicables.</p>
@@ -281,6 +282,10 @@
 
           <section class="card" id="fr-securite">
             <h2>5. Conservation et sécurité</h2>
+<h3>Autorisations ChatGPT et confirmations d’écriture</h3>
+<p>Pour sécuriser cette connexion, What’s Left conserve une référence technique au compte, la portée autorisée, les dates de délivrance, d’expiration et, le cas échéant, de révocation, ainsi que des empreintes cryptographiques de jetons. Un code d’autorisation expire au bout de 5 minutes, un jeton d’accès au bout de 15 minutes et une autorisation renouvelable au bout de 30 jours maximum. Révoquer une autorisation la rend inutilisable sans attendre son expiration. Les autorisations expirées sont supprimées lors d’un nettoyage déclenché par les requêtes.</p>
+<p>Les aperçus d’écriture contiennent les données strictement nécessaires à l’opération demandée et une référence de confirmation et les informations techniques nécessaires à la vérification du lien et de la session sur la page What’s Left, liées au compte et à son autorisation. Une confirmation expire au bout de 5 minutes. Après une écriture réussie, les données brutes de l’aperçu sont supprimées du registre, qui garde un reçu d’exécution pour éviter les doublons jusqu’au nettoyage de l’autorisation. Les confirmations non achevées sont nettoyées après leur expiration et un délai d’un jour lors d’une demande ultérieure de préparation, ou lors du nettoyage de leur autorisation. Ce nettoyage dépend de l’activité ; il n’est pas garanti à une minute précise. Les écritures effectivement enregistrées restent dans le carnet de budget, selon les règles de conservation du compte.</p>
+<p>Pour protéger le service des abus, des compteurs de requêtes par minute sont liés à une empreinte de l'adresse IP et, selon l’action, à l'identifiant du compte sous forme d’empreinte. Les compteurs de plus de deux minutes sont nettoyés à l’occasion de requêtes ultérieures. Ils servent aux limites de débit et non à la publicité ou au profilage.</p>
             <p>Les données sont conservées pendant que votre compte reste actif ou aussi longtemps qu’elles sont nécessaires aux fonctions demandées. L’application utilise HTTPS (TLS) pour communiquer avec son service d’authentification, de synchronisation et de stockage Supabase. Ce chiffrement protège les échanges pendant le transport ; il ne s’agit pas d’un chiffrement de bout en bout des données. L’accès aux données synchronisées repose sur l’authentification Supabase et des règles de sécurité au niveau des lignes afin de séparer les comptes.</p>
             <p>Après suppression, certaines copies techniques peuvent subsister temporairement dans les sauvegardes du prestataire jusqu’à leur rotation normale. Elles ne sont pas réutilisées pour les fonctions courantes. Les journaux strictement nécessaires à la sécurité ou au respect d’une obligation légale peuvent être conservés pendant la durée justifiée par cette finalité.</p>
             <p>La sécurité absolue n’existe pas : protégez votre mot de passe et ne transmettez jamais d’informations sensibles par e-mail lors d’une demande d’assistance.</p>
@@ -321,7 +326,7 @@
         <span class="eyebrow">Privacy & control</span>
         <h1>Your data remains yours.</h1>
         <p>This policy explains what data What’s Left (formerly TravelBudget, also known as BudgetPacker) processes, why it is needed, and how to request deletion.</p>
-        <div class="meta"><span>Version 1.3</span><span>Last updated: December 16, 2026</span><span>Google Play: fr.pecloud.travelbudget</span><span>APK outside Google Play: com.travelbudget.app</span></div>
+        <div class="meta"><span>Version 1.4</span><span>Last updated: December 28, 2026</span><span>Google Play: fr.pecloud.travelbudget</span><span>APK outside Google Play: com.travelbudget.app</span></div>
       </section>
       <div class="shell layout">
         <nav class="toc" aria-label="Contents">
@@ -337,7 +342,7 @@
         <div class="content">
           <section class="card" id="en-controller">
             <h2>1. Controller and scope</h2>
-            <p>This policy applies to the Android and web application <strong>What’s Left (TravelBudget / BudgetPacker)</strong>, published by the same developer. For privacy questions, contact <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com">seb.pecoud.icoges@gmail.com</a>.</p>
+            <p>This policy applies to the Android and web application <strong>What’s Left (TravelBudget / BudgetPacker)</strong>, published by Sébastien PECOUD-BOUVET. For privacy questions, contact <a class="contact-link" href="mailto:seb.pecoud.icoges@gmail.com">seb.pecoud.icoges@gmail.com</a>.</p>
             <p>What’s Left is a personal tool for budget, travel, documents, assets, sport, nutrition, sleep and work tracking. It does not provide regulated financial advice or medical diagnosis.</p>
           </section>
           <section class="card" id="en-data">
@@ -376,13 +381,17 @@
               <li><strong>Twilio / WhatsApp</strong>: message and attachment reception only when you use this integration.</li>
               <li><strong>Netlify</strong>: web hosting, alpha test access requests and the support form.</li>
               <li><strong>OpenAI</strong>: if AI help is available to your account and you submit a question, the question text, language and module are sent to OpenAI to generate a reply. AI help does not automatically send your balances or transactions. Please do not enter personal information in your question.</li>
-              <li><strong>ChatGPT connector</strong>: if you connect and authorize it, ChatGPT can read the What’s Left data covered by that authorization, such as wallets, transactions, budgets and trips. This connection is not required to use What’s Left.</li>
+              <li><strong>ChatGPT connector</strong>: this optional connection links your What’s Left account to ChatGPT after authorization. The public connector can read wallet balances, ledger amounts, dates and categories, configured budgets and periods, categories and recurring-entry rules for the connected account. Names and labels necessary for an operation may be processed and transmitted to OpenAI. The public connector does not expose documents or health data. If you also authorize write access, you can create, edit or delete supported entries, wallets and recurring rules, create or update budgets and create supported periods. Each write requires a preview and a short-lived link delivered through ChatGPT to a secure What’s Left page. Your What’s Left session must be verified for the connected account, and you confirm on that page before execution. The connector cannot write based on a confirmation message in ChatGPT alone; it can then retrieve the action receipt. No payment, bank transfer, purchase, merchant subscription or merchant cancellation is performed. Never transmit bank login details, full card numbers, passwords or authentication codes in a request. What’s Left authentication is handled by its own authentication service or, if you choose, through Google; your password is not sent to the ChatGPT connector. Any separate legacy read-only connection remains governed by its own permissions. You can revoke access in What’s Left settings. Revocation prevents new access under that authorization, but does not delete information already stored by OpenAI in your ChatGPT history. Use ChatGPT’s own data and privacy settings to manage that history.</li>
               <li><strong>Frankfurter / European Central Bank</strong>: public exchange rates; no account data is intentionally sent with a rate request.</li>
             </ul>
             <p>Trip data may be visible to members of the relevant group depending on the sharing features used. Providers may process data in other countries under their terms and applicable safeguards.</p>
           </section>
           <section class="card" id="en-security">
             <h2>5. Retention and security</h2>
+<h3>ChatGPT authorizations and write confirmations</h3>
+<p>To secure the connection, What’s Left keeps a technical account reference, authorized scope, issue, expiry and, where applicable, revocation timestamps, and cryptographic hashes of tokens. An authorization code expires after 5 minutes, an access token after 15 minutes and a renewable authorization after a maximum of 30 days. Revocation makes an authorization unusable without waiting for expiry. Expired authorizations are removed by cleanup triggered by requests.</p>
+<p>Write previews contain the information strictly needed for the requested operation and a confirmation reference and technical information needed to verify the link and session on the What’s Left page, linked to the account and authorization. A confirmation expires after 5 minutes. On successful execution, the raw preview data is removed from the registry, which keeps an execution receipt to prevent duplicates until the authorization is cleaned up. Incomplete confirmations are cleaned up after expiry plus one day when a later preparation request occurs, or when their authorization is cleaned up. Cleanup depends on activity; it is not guaranteed at an exact minute. Successfully recorded entries remain in the personal ledger under the account retention rules.</p>
+<p>To prevent abuse, per-minute request counters are linked to a hash of the IP address and, depending on the action, a hashed account identifier. Counters older than two minutes are cleaned up on later requests. They are used for rate limiting, not for advertising or profiling.</p>
             <p>Data is retained while your account is active or as long as needed for requested features. The app uses HTTPS (TLS) to communicate with its Supabase authentication, sync and storage service. This protects data in transit; it is not end-to-end encryption. Access to synchronized data relies on Supabase authentication and row-level security rules that separate accounts.</p>
             <p>After deletion, some technical copies may temporarily remain in provider backups until normal rotation. They are not reused for ordinary features. Logs strictly required for security or a legal obligation may be retained for the period justified by that purpose.</p>
             <p>No system is perfectly secure: protect your password and never send sensitive information by email when requesting support.</p>

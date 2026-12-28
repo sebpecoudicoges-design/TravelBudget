@@ -134,3 +134,9 @@
   for = "/connect-chatgpt-confirm.css"
   [headers.values]
     Cache-Control = "no-store"
+
+[[headers]]
+  for = "/.well-known/openai-apps-challenge"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+    Cache-Control = "no-store"
