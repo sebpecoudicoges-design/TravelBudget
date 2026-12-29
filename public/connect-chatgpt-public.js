@@ -39,6 +39,15 @@
   async function refresh() {
     const current = await session();
     displayedUser = current?.user.id;
+    // Presentation only: the existing session/authorize guards remain authoritative.
+    document.body.dataset.session=current?'signed-in':'signed-out';
+    byId('connection-steps').hidden=!request;
+    byId('connections-panel').hidden=!!request;
+    byId('scope-details').open=!!current||!request;
+    byId('step-login').classList.toggle('complete',!!current);
+    byId('step-login').removeAttribute('aria-current');
+    byId('step-consent').removeAttribute('aria-current');
+    byId(current?'step-consent':'step-login').setAttribute('aria-current','step');
     byId('account').textContent = current ? 'Compte connecté : '+(current.user.email || current.user.id) : 'Aucun compte connecté';
     byId('login').hidden = !!current;
     byId('approve').disabled = !current || !request || busy;
